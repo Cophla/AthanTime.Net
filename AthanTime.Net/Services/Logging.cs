@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Globalization;
+using AthanTime.Net.Models;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using Serilog.Core;
@@ -10,10 +12,30 @@ namespace AthanTime.Net.Services;
 public sealed class LoggingLevelController(LoggingLevelSwitch levelSwitch, FileLogSink fileSink,
     ILogger<LoggingLevelController> logger)
 {
+    internal bool StorageFailed { get; private set; }
+
+    /// <summary>Applies the logging preference and reports whether the log folder was accessible.</summary>
+    public bool TrySetEnabled(bool enabled)
+    {
+        try
+        {
+            SetEnabled(enabled);
+            StorageFailed = false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            StorageFailed = true;
+        }
+        return !StorageFailed;
+    }
+
+    /// <summary>Applies the current user's automatic log cleanup policy.</summary>
+    public void ConfigureCleanup(int intervalDays, int retentionDays) =>
+        fileSink.ConfigureCleanup(intervalDays, retentionDays, logger);
+
     /// <summary>Enables logging or closes the sink and deletes only Athan Time log files.</summary>
     public void SetEnabled(bool enabled)
     {
-        if (!enabled && fileSink.Enabled) logger.LogInformation("File logging disabled by the user");
         fileSink.SetEnabled(enabled);
         if (enabled) logger.LogInformation("File logging enabled");
     }
@@ -29,13 +51,24 @@ public sealed class LoggingLevelController(LoggingLevelSwitch levelSwitch, FileL
 /// <summary>Opens the app's file logger only while logging is enabled.</summary>
 public sealed class FileLogSink : ILogEventSink, IDisposable
 {
+    internal const string CleanupMarkerName = "athan-cleanup.utc";
     private readonly object _gate = new();
     private readonly string _directory;
+    private readonly TimeProvider _clock;
     private Serilog.ILogger? _fileLogger;
+    private ILogger<LoggingLevelController>? _cleanupLogger;
+    private ITimer? _cleanupTimer;
+    private int _cleanupGeneration;
+    private int _intervalDays = AppSettings.DefaultLogCleanupDays;
+    private int _retentionDays = AppSettings.DefaultLogCleanupDays;
     private volatile bool _enabled;
 
     /// <summary>Uses only the application's per-user Logs directory.</summary>
-    public FileLogSink(string appDataDirectory) => _directory = Path.Combine(Path.GetFullPath(appDataDirectory), "Logs");
+    public FileLogSink(string appDataDirectory, TimeProvider? clock = null)
+    {
+        _directory = Path.Combine(Path.GetFullPath(appDataDirectory), "Logs");
+        _clock = clock ?? TimeProvider.System;
+    }
 
     /// <summary>Whether any app logging is currently allowed.</summary>
     public bool Enabled => _enabled;
@@ -52,27 +85,47 @@ public sealed class FileLogSink : ILogEventSink, IDisposable
             }
             if (enabled)
             {
+                if (IsLink(_directory) || IsLink(Path.GetDirectoryName(_directory)!))
+                    throw new IOException("The app log directory or its parent is linked.");
                 Directory.CreateDirectory(_directory);
-                _fileLogger = new LoggerConfiguration().MinimumLevel.Verbose()
-                    .WriteTo.File(Path.Combine(_directory, "athan-.log"), rollingInterval: RollingInterval.Day,
-                        retainedFileCountLimit: 14, fileSizeLimitBytes: 5 * 1024 * 1024,
-                        rollOnFileSizeLimit: true, shared: true).CreateLogger();
+                // Directory creation alone cannot detect an existing read-only directory.
+                using (new FileStream(Path.Combine(_directory, Path.GetRandomFileName()), FileMode.CreateNew,
+                    FileAccess.Write, FileShare.None, bufferSize: 1, FileOptions.DeleteOnClose)) { }
                 _enabled = true;
+                ScheduleCleanup();
             }
             else
             {
                 _enabled = false;
-                (_fileLogger as IDisposable)?.Dispose();
-                _fileLogger = null;
+                ScheduleCleanup();
+                CloseLogger();
                 DeleteLogs();
             }
+        }
+    }
+
+    internal void ConfigureCleanup(int intervalDays, int retentionDays, ILogger<LoggingLevelController> logger)
+    {
+        lock (_gate)
+        {
+            _intervalDays = Math.Clamp(intervalDays, 0, AppSettings.MaximumLogCleanupIntervalDays);
+            _retentionDays = Math.Clamp(retentionDays, 1, AppSettings.MaximumLogRetentionDays);
+            _cleanupLogger = logger;
+            ScheduleCleanup();
         }
     }
 
     /// <inheritdoc />
     public void Emit(LogEvent logEvent)
     {
-        lock (_gate) _fileLogger?.Write(logEvent);
+        lock (_gate)
+        {
+            if (!_enabled) return;
+            (_fileLogger ??= new LoggerConfiguration().MinimumLevel.Verbose()
+                .WriteTo.File(Path.Combine(_directory, "athan-.log"), rollingInterval: RollingInterval.Day,
+                    retainedFileCountLimit: null, fileSizeLimitBytes: 5 * 1024 * 1024,
+                    rollOnFileSizeLimit: true, shared: true).CreateLogger()).Write(logEvent);
+        }
     }
 
     /// <summary>Streams app log files into a user-selected ZIP; never includes settings or other files.</summary>
@@ -80,8 +133,8 @@ public sealed class FileLogSink : ILogEventSink, IDisposable
     {
         lock (_gate)
         {
-            if (!_enabled || !Directory.Exists(_directory)) return false;
-            var files = Directory.GetFiles(_directory, "athan-*.log");
+            if (!_enabled || !CanCleanDirectory(_directory)) return false;
+            var files = Directory.EnumerateFiles(_directory, "athan-*.log").Where(path => !IsLink(path)).ToArray();
             if (files.Length == 0) return false;
             using var archive = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
             foreach (var path in files)
@@ -101,8 +154,74 @@ public sealed class FileLogSink : ILogEventSink, IDisposable
         lock (_gate)
         {
             _enabled = false;
-            (_fileLogger as IDisposable)?.Dispose();
-            _fileLogger = null;
+            ScheduleCleanup();
+            CloseLogger();
+        }
+    }
+
+    private void CloseLogger()
+    {
+        (_fileLogger as IDisposable)?.Dispose();
+        _fileLogger = null;
+    }
+
+    private void ScheduleCleanup()
+    {
+        _cleanupGeneration++;
+        _cleanupTimer?.Dispose();
+        _cleanupTimer = _enabled && _intervalDays > 0
+            ? _clock.CreateTimer(state => CleanExpiredLogs((int)state!), _cleanupGeneration,
+                TimeSpan.Zero, Timeout.InfiniteTimeSpan)
+            : null;
+    }
+
+    private void CleanExpiredLogs(int generation)
+    {
+        lock (_gate)
+        {
+            if (generation != _cleanupGeneration) return;
+            var delay = TimeSpan.FromDays(_intervalDays);
+            try
+            {
+                if (!CanCleanDirectory(_directory)) return;
+                var marker = Path.Combine(_directory, CleanupMarkerName);
+                if (IsLink(marker)) return;
+                var now = _clock.GetUtcNow();
+                if (new FileInfo(marker) is { Exists: true, Length: <= 32 } &&
+                    long.TryParse(File.ReadAllText(marker), NumberStyles.None, CultureInfo.InvariantCulture, out var last) &&
+                    last >= 0 && last <= now.UtcTicks)
+                    delay = new TimeSpan(last + delay.Ticks - now.UtcTicks);
+                else
+                    delay = TimeSpan.Zero;
+
+                if (delay <= TimeSpan.Zero)
+                {
+                    delay = TimeSpan.FromDays(_intervalDays);
+                    var cutoff = now.UtcDateTime.AddDays(-_retentionDays);
+                    CloseLogger();
+                    foreach (var path in Directory.EnumerateFiles(_directory, "athan-*.log"))
+                    {
+                        try
+                        {
+                            if (!IsLink(path) && File.GetLastWriteTimeUtc(path) < cutoff)
+                                File.Delete(path);
+                        }
+                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                        {
+                            _cleanupLogger?.LogWarning(exception, "Could not remove an expired app log");
+                        }
+                    }
+                    File.WriteAllText(marker, now.UtcTicks.ToString(CultureInfo.InvariantCulture));
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _cleanupLogger?.LogWarning(exception, "Automatic app log cleanup could not finish");
+            }
+            finally
+            {
+                _cleanupTimer!.Change(delay, Timeout.InfiniteTimeSpan);
+            }
         }
     }
 
@@ -117,11 +236,21 @@ public sealed class FileLogSink : ILogEventSink, IDisposable
 
     private static void DeleteOwnLogs(string directory)
     {
-        if (!Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) return;
-        var parent = Path.GetDirectoryName(directory)!;
-        if ((File.GetAttributes(parent) & FileAttributes.ReparsePoint) != 0) return;
+        if (IsLink(directory) || IsLink(Path.GetDirectoryName(directory)!))
+            throw new IOException("The app log directory or its parent is linked.");
+        if (!Directory.Exists(directory)) return;
         foreach (var file in Directory.EnumerateFiles(directory, "athan-*.log", SearchOption.TopDirectoryOnly))
             File.Delete(file);
+        File.Delete(Path.Combine(directory, CleanupMarkerName));
         if (!Directory.EnumerateFileSystemEntries(directory).Any()) Directory.Delete(directory);
+    }
+
+    private static bool CanCleanDirectory(string path) =>
+        Directory.Exists(path) && !IsLink(path) && !IsLink(Path.GetDirectoryName(path)!);
+
+    private static bool IsLink(string path)
+    {
+        var attributes = new FileInfo(path).Attributes;
+        return attributes != (FileAttributes)(-1) && (attributes & FileAttributes.ReparsePoint) != 0;
     }
 }

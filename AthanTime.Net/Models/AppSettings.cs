@@ -6,6 +6,9 @@ public sealed class AppSettings
     public const int DefaultReadingHighlightSpeed = 8;
     public const int MinimumReadingHighlightSpeed = 2;
     public const int MaximumReadingHighlightSpeed = 20;
+    public const int DefaultLogCleanupDays = 7;
+    public const int MaximumLogCleanupIntervalDays = 30;
+    public const int MaximumLogRetentionDays = 365;
 
     public int SchemaVersion { get; set; } = 5;
     public string LocationId { get; set; } = "geonames-276781";
@@ -18,10 +21,16 @@ public sealed class AppSettings
     public HighLatitudeRule HighLatitudeRule { get; set; } = HighLatitudeRule.AngleBased;
     public bool Use24HourClock { get; set; }
     public bool UseDarkMode { get; set; }
-    /// <summary>Number of visible text characters highlighted per second in reading reminders.</summary>
+    /// <summary>Highlight pace from 2 to 20. The default pace advances one word per second.</summary>
     public int ReadingHighlightSpeed { get; set; } = DefaultReadingHighlightSpeed;
     public bool StartMinimized { get; set; }
     public bool StartOnLogin { get; set; }
+    /// <summary>Allows an anonymous background release check on this device.</summary>
+    public bool NotifyAboutUpdates { get; set; }
+    /// <summary>Limits background checks across app restarts, including when GitHub cannot be reached.</summary>
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
+    /// <summary>Suppresses repeat automatic notices for the same version on this device.</summary>
+    public string? LastNotifiedUpdateVersion { get; set; }
     public bool CloseToTray { get; set; } = true;
     public bool NotificationsEnabled { get; set; } = true;
     public bool PrayerAudioEnabled { get; set; } = true;
@@ -29,6 +38,10 @@ public sealed class AppSettings
     public int NotificationPauseMinutes { get; set; } = 60;
     public bool DebugLoggingEnabled { get; set; }
     public bool LoggingEnabled { get; set; } = true;
+    /// <summary>Days between automatic log cleanups. Zero disables automatic cleanup.</summary>
+    public int LogCleanupIntervalDays { get; set; } = DefaultLogCleanupDays;
+    /// <summary>Minimum age in days a log must exceed before automatic deletion.</summary>
+    public int LogRetentionDays { get; set; } = DefaultLogCleanupDays;
     /// <summary>Per-event reminder choices; the persisted Sunrise key identifies a time marker, not a prayer.</summary>
     public Dictionary<Prayer, PrayerNotificationSettings> PrayerNotifications { get; set; } = [];
     public int HijriAdjustment { get; set; }

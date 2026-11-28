@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private FileLogSink? _fileLogs;
     private bool _emailBusy;
     private bool _settingsTransferBusy;
+    private Window? _updateNotice;
     private readonly UserProfileCleanup? _profileCleanup;
     private readonly SingleInstanceGuard? _instance;
     private bool _profileReset;
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
         Deactivated += (_, _) => SaveWindowPosition();
         ScalingChanged += (_, _) => QueueWindowFit();
         Screens.Changed += OnScreensChanged;
+        Closed += (_, _) => _updateNotice?.Close();
         if (OperatingSystem.IsWindows()) Win32Properties.AddWndProcHookCallback(this, ObserveWindowsMoveResize);
     }
 
@@ -425,11 +427,41 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Selects the location represented by the clicked search result.</summary>
+    /// <summary>Uses the clicked city as the active location or as the custom draft's time zone.</summary>
     private void OnLocationClicked(object? sender, RoutedEventArgs eventArgs)
     {
-        if (sender is Button { DataContext: LocationResult result })
-            ViewModel.SelectLocation(result);
+        if (sender is not Button { DataContext: LocationResult result }) return;
+        if (ViewModel.IsPickingManualTimeZone)
+        {
+            ViewModel.PickManualTimeZone(result);
+            FocusLocationControl(PickTimeZoneByCityButton);
+        }
+        else ViewModel.SelectLocation(result);
+    }
+
+    private void OnPickTimeZoneByCity(object? sender, RoutedEventArgs args)
+    {
+        ViewModel.BeginPickingManualTimeZone();
+        FocusLocationControl(LocationSearchInput);
+    }
+
+    private void OnCancelPickTimeZone(object? sender, RoutedEventArgs args)
+    {
+        ViewModel.CancelPickingManualTimeZone();
+        FocusLocationControl(PickTimeZoneByCityButton);
+    }
+
+    private void OnManualLocationCollapsing(object? sender, RoutedEventArgs args)
+    {
+        if (ReferenceEquals(args.Source, sender)) ViewModel.CancelPickingManualTimeZone();
+    }
+
+    private void OnUseComputerTimeZone(object? sender, RoutedEventArgs args) => ViewModel.UseComputerTimeZone();
+
+    private static void FocusLocationControl(Control control)
+    {
+        control.Focus();
+        control.BringIntoView();
     }
 
     /// <summary>Moves the displayed schedule to the previous day.</summary>
@@ -455,6 +487,22 @@ public partial class MainWindow : Window
     private async void OnSuggestion(object? sender, RoutedEventArgs args) => await OpenEmailAsync(SupportMessage.Suggestion);
     private async void OnOpenProjectPage(object? sender, RoutedEventArgs args) => await OpenProjectPageAsync(App.ProjectUrl);
     private async void OnOpenReleasesPage(object? sender, RoutedEventArgs args) => await OpenProjectPageAsync(App.ReleasesUrl);
+
+    private async void OnCheckForUpdates(object? sender, RoutedEventArgs args) => await ViewModel.CheckForUpdatesAsync();
+
+    private async void OnViewUpdate(object? sender, RoutedEventArgs args)
+    {
+        if (ViewModel.AvailableUpdateUrl is { } url) await OpenProjectPageAsync(url);
+    }
+
+    internal void ShowUpdateNotice(PublishedUpdate release)
+    {
+        _updateNotice?.Close();
+        var notice = new ReleaseNoticeWindow(ViewModel, release, OpenProjectPageAsync);
+        _updateNotice = notice;
+        notice.Closed += (_, _) => _updateNotice = null;
+        notice.Show();
+    }
 
     private async Task OpenProjectPageAsync(string url)
     {

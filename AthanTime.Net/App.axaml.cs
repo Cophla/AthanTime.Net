@@ -16,7 +16,8 @@ namespace AthanTime.Net;
 public partial class App : Application
 {
     /// <summary>Public project home, opened only when the user chooses an external link.</summary>
-    public const string ProjectUrl = "https://github.com/Cophla/AthanTime.Net";
+    public const string ProjectUrl = "https://github.com/" + ProjectRepository;
+    internal const string ProjectRepository = "Cophla/AthanTime.Net";
     /// <summary>All published releases, including beta downloads.</summary>
     public const string ReleasesUrl = ProjectUrl + "/releases";
 
@@ -69,6 +70,7 @@ public partial class App : Application
             _window.ViewModel.PrayerDue += (_, alert) => ShowPrayerAlert(alert);
             _window.ViewModel.TextAdhkarChanged += (_, text) => ShowTextAdhkar(text);
             _window.ViewModel.MovementBreakChanged += (_, text) => ShowMovementBreak(text);
+            _window.ViewModel.NewReleaseAvailable += (_, release) => _window.ShowUpdateNotice(release);
             _window.ViewModel.NotificationsPausedChanged += (_, _) => { _notification?.Close(); _textAdhkarWindow?.Close(); };
             desktop.MainWindow = _window;
             CreateTrayIcon();
@@ -202,6 +204,7 @@ public partial class App : Application
         _singleInstance?.RegisterShutdownHandler(() => Dispatcher.UIThread.Post(() =>
         {
             if (_exiting) return;
+            _logger.LogInformation("Desktop exit requested by setup or uninstall");
             _window!.ForceClose = true;
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.Shutdown();
         }));
@@ -271,7 +274,7 @@ public partial class App : Application
             }
         };
         notification.Show();
-        _logger.LogInformation("Displayed {Moment} reminder for {Prayer} in {Location}", alert.Moment, alert.PrayerName, alert.LocationName);
+        _logger.LogDebug("Displayed {Moment} prayer or sunrise notification", alert.Moment);
     }
 
     private void ShowTextAdhkar(string? text)
@@ -309,5 +312,6 @@ public partial class App : Application
             _window.ViewModel.DismissMovementBreak();
         };
         popup.Show();
+        _logger.LogDebug("Displayed a movement break reminder");
     }
 }

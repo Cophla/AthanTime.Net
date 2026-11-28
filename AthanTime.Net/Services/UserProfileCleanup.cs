@@ -34,7 +34,10 @@ public sealed class UserProfileCleanup(string directory, ILoginStartupService lo
                 "window-position.json", "window-position.json.tmp", "movement-reminders.db", "movement-reminders.db-journal",
                 "movement-reminders.db-wal", "movement-reminders.db-shm" }.Select(name => Path.Combine(root, name)).ToList();
             foreach (var logs in logDirectories)
+            {
+                files.Add(Path.Combine(logs, FileLogSink.CleanupMarkerName));
                 if (Directory.Exists(logs)) files.AddRange(Directory.EnumerateFiles(logs, "athan-*.log", SearchOption.TopDirectoryOnly));
+            }
             // Remove the primary settings file last so an earlier failure keeps the active settings.
             files.Add(Path.Combine(root, "settings.json"));
             // Validate before deleting anything; never traverse linked profile/log locations.

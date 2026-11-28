@@ -553,17 +553,14 @@ UAC cancellation/alternate credentials and legacy manual fallback. Compilation a
 headless tests do not certify native Restart Manager or token launch behavior.
 
 
-An optional in-app version checker is a proposed feature, with these possible
-user-visible steps: opt in, check on startup/at most daily, compare the installed
-version with published GitHub versions, show an update notice, and open the
-appropriate download. Calculation/reminders continue offline when checks fail.
-The checker needs public release-list access, bounded requests and beta-aware
-version comparison, including beta11/beta.11 spelling compatibility. GitHub's
-[latest-release endpoint](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
-excludes prereleases, so a beta checker should inspect the release list instead.
+The optional in-app version check uses GitHub's [public release list](https://docs.github.com/en/rest/releases/releases#list-releases).
+Users can check manually or opt in to daily background notices from Settings >
+General. The app compares the installed version with published stable and beta
+versions and opens the release page on request. Installers remain user-run.
+Calculation and reminders continue offline when checks fail. See the
+[version-check requirements](REQUIREMENTS.md#version-checks).
 GitHub's [Watch notification settings](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications)
 also let users subscribe specifically to releases through GitHub/email.
-In-app polling remains proposed; setup lifecycle behavior is implemented above.
 
 ## Reminder test buttons (2026-11-15)
 
@@ -2474,3 +2471,17 @@ integrity and native architecture checks. The Windows Setup payload matched the
 executable launchers and required native runtime, UI, audio and SQLite libraries.
 Native desktop and installer smoke tests remain pending. Windows Setup is
 unsigned and macOS builds are unsigned and lack notarization.
+
+## Beta.17 calculation and reminder update (2026-11-25)
+
+The pinned Adhan build advances calculated times to the next UTC minute when
+seconds remain. The UI and reminders use the same scheduled minute. At-time
+notifications show Stop audio only when configured audio is available.
+Avalonia and Avalonia.Headless use 12.2.0.
+
+Debug and Release built with zero warnings on Windows x64. Each suite passed
+602 of 609 tests, with seven symbolic-link permission skips. The five portable
+archives passed integrity, runtime, architecture, launcher and license checks.
+Windows Setup passed integrity checks and matched the 285 files common to
+the Windows portable payload.
+Native desktop smoke tests remain pending.

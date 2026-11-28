@@ -17,7 +17,10 @@
   "prayerAudioEnabled": true,
   "notificationPauseMinutes": 60,
   "debugLoggingEnabled": false,
+  "notifyAboutUpdates": false,
   "loggingEnabled": true,
+  "logCleanupIntervalDays": 7,
+  "logRetentionDays": 7,
   "prayerNotifications": {
     "Fajr": { "notifyBefore": true, "minutesBefore": 15, "notifyAtTime": true, "notifyAfter": false, "minutesAfter": 5, "audioEnabled": true },
     "Sunrise": { "notifyBefore": false, "minutesBefore": 15, "notifyAtTime": false, "notifyAfter": false, "minutesAfter": 5 },

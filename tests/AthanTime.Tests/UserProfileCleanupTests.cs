@@ -58,6 +58,7 @@ public sealed class UserProfileCleanupTests
             File.WriteAllText(Path.Combine(profile.FullName, "personal.db"), "keep");
             Directory.CreateDirectory(Path.Combine(profile.FullName, "Logs"));
             File.WriteAllText(Path.Combine(profile.FullName, "Logs", "athan-20261115.log"), "owned");
+            File.WriteAllText(Path.Combine(profile.FullName, "Logs", "athan-cleanup.utc"), "owned");
             File.WriteAllText(Path.Combine(profile.FullName, "Logs", "other.log"), "keep");
             File.WriteAllText(Path.Combine(profile.FullName, "recording.ogg"), "keep");
             var startup = new FakeLoginStartupService();
@@ -69,6 +70,7 @@ public sealed class UserProfileCleanupTests
             Assert.All(ownedNames, name => Assert.False(File.Exists(Path.Combine(profile.FullName, name))));
             Assert.Equal("keep", File.ReadAllText(Path.Combine(profile.FullName, "personal.db")));
             Assert.False(File.Exists(Path.Combine(profile.FullName, "Logs", "athan-20261115.log")));
+            Assert.False(File.Exists(Path.Combine(profile.FullName, "Logs", "athan-cleanup.utc")));
             Assert.Equal("keep", File.ReadAllText(other));
             Assert.Equal("keep", File.ReadAllText(Path.Combine(profile.FullName, "recording.ogg")));
             Assert.Equal("keep", File.ReadAllText(Path.Combine(profile.FullName, "Logs", "other.log")));

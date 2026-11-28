@@ -31,6 +31,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     public Task ReminderMomentsHaveIndependentSwitchesAndTiming(Prayer prayer, bool before, bool atTime, bool after, int minutesBefore, int minutesAfter) => ui.Run(() =>
     {
         ConfigurePrayer(prayer);
+        harness.Settings.Value.PrayerNotifications[prayer].AudioPath = "bundled:adhan";
         var prayerUtc = new DateTimeOffset(2026, 9, 26, prayer == Prayer.Sunrise ? 6 : 12, 0, 0, TimeSpan.Zero);
         harness.Clock.Now = prayerUtc.AddMinutes(-minutesBefore).AddSeconds(-1);
         using var vm = harness.Create();
@@ -57,6 +58,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
         if (atTime) expected.Add(PrayerAlertMoment.AtTime);
         if (after) expected.Add(PrayerAlertMoment.After);
         Assert.Equal(expected, alerts.Select(alert => alert.Moment));
+        Assert.All(alerts, alert => Assert.Equal(alert.Moment == PrayerAlertMoment.AtTime, alert.HasAudio));
         Assert.Equal(expected.Count, harness.Settings.Value.RecentPrayerAlerts.Count);
         Assert.Equal(atTime ? 1 : 0, harness.Audio.Played.Count);
     });

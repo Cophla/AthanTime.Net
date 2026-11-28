@@ -10,11 +10,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
-    <PackageReference Include="Adhan" Version="0.9.0" />
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.0" />
+    <ProjectReference Include="..\ThirdParty\Adhan\Adhan.csproj" />
     <PackageReference Include="SoundFlow" Version="1.4.2" GeneratePathProperty="true" />
     <PackageReference Include="NVorbis" Version="0.10.5" GeneratePathProperty="true" />
     <PackageReference Include="NodaTime" Version="3.3.7" />
@@ -40,6 +40,7 @@
     <None Update="appsettings*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\packaging\README.txt" Link="README.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\THIRD-PARTY-NOTICES.md" Link="licenses\ATHAN-THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\ThirdParty\Adhan\LICENSE.txt" Link="licenses\ADHAN-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PkgSoundFlow)\LICENSE.md" Link="licenses\SOUNDFLOW-LICENSE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="$(PkgNVorbis)\LICENSE" Link="licenses\NVORBIS-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="licenses\NODATIME-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -68,6 +69,7 @@
     <ItemGroup>
       <RequiredPayload Include="$(PublishDir)Assets/Audio/adhan.ogg;$(PublishDir)Assets/Audio/takbeer.ogg;$(PublishDir)NVorbis.dll;$(PublishDir)SoundFlow.dll" />
       <RequiredPayload Include="$(PublishDir)licenses/SOUNDFLOW-LICENSE.md;$(PublishDir)licenses/SOUNDFLOW-THIRD-PARTY-NOTICES.txt" />
+      <RequiredPayload Include="$(PublishDir)Adhan.dll;$(PublishDir)licenses/ADHAN-LICENSE.txt" />
       <RequiredPayload Include="$(PublishDir)$(AudioNative)" Condition="'$(AudioNative)' != ''" />
       <RequiredPayload Include="$(PublishDir)Data/locations.db;$(PublishDir)Data/desktop-control.json;$(PublishDir)Microsoft.Data.Sqlite.dll" />
       <RequiredPayload Include="$(PublishDir)Data/movement-breaks.json" />

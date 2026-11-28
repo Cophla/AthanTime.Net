@@ -5,7 +5,7 @@ macOS and Linux.
 
 [Project website](https://github.com/Cophla/AthanTime.Net) · [Releases and downloads](https://github.com/Cophla/AthanTime.Net/releases)
 
-**Version: 1.0.2-beta.16 — Beta candidate**
+**Development version: 1.0.2-beta.17** · [Published beta.16](https://github.com/Cophla/AthanTime.Net/releases/tag/v1.0.2-beta.16)
 
 ## Technology
 
@@ -35,9 +35,11 @@ Choose the download that matches your computer:
 - **Works offline:** prayer times, city search and reminders need no internet connection.
 - **No account required:** no registration, API keys or online service is needed.
 - **Local settings:** your preferences stay on your computer.
+- **Automatic log cleanup** checks every seven days and removes app logs older than seven days by default. Change both limits in Settings > General.
 - **Flexible reminders:** enable or disable notifications before, at and after each prayer, with adjustable before/after times.
 - **Prayer times and sunrise:** shows the five prayers, with Shoroq/sunrise as a separate time marker.
 - **Audio and Adhkar:** bundled recordings, custom Ogg Vorbis audio and text Adhkar, with Test buttons to try reminders immediately.
+- **Word-by-word highlighting** helps you follow text Adhkar and movement reminders at an adjustable pace.
 - **Eight languages:** English, Arabic, French, Spanish, Turkish, German, Indonesian and Urdu.
 - **Comfortable interface:** light and dark themes, plus right-to-left support for Arabic and Urdu.
 - **Fits your screen:** adjusts the window for the monitor's available space and display scaling.
@@ -62,10 +64,19 @@ on Linux, use the included launcher. See the
 [beta.16 release description](docs/releases/v1.0.2-beta.16.md#release-description).
 
 On first launch, confirm or change the suggested city before reminders start.
+When you choose a city, Athan Time sets its time zone automatically. Custom
+locations start with your computer's time zone. Choose a city to use a different zone.
 When updating, use Windows Setup or quit the app before replacing Mac/Linux files.
+In **Settings → General**, choose **Check for updates** or turn on **Notify me about
+new versions**. The app checks GitHub without signing in. Use **View release** to
+open the download page in your browser. Automatic checks are off by default.
 Uninstall keeps settings by default; optional settings removal is explained in the
 included README. Windows uninstall confirms when removal succeeds.
 Calculated prayer times may differ from your local mosque's timetable.
+If you need troubleshooting details, turn on **Save logs** in **Settings → General**.
+**Diagnostic logging** adds more detail. Review exported logs before sharing them.
+In beta.17, calculated times with seconds advance to the next minute.
+The reminder uses the displayed time, and silent popups show only a dismiss button.
 
 ## Movement breaks
 

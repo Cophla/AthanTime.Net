@@ -2,6 +2,7 @@ using AthanTime.Net.Models;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using NodaTime;
+using NodaTime.TimeZones;
 
 namespace AthanTime.Net.Services;
 
@@ -30,6 +31,17 @@ public sealed class TimeZoneService(IDateTimeZoneProvider provider, ILogger<Time
     public string Version => _provider.VersionId;
     /// <summary>Offline identifiers, including aliases, usable on every supported operating system.</summary>
     public IReadOnlyList<string> Ids { get; } = provider.Ids.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    /// <summary>Maps the computer's time zone through the bundled rules, or returns null if it is unknown.</summary>
+    public string? GetSystemZoneId()
+    {
+        try { return _provider.GetSystemDefault().Id; }
+        catch (DateTimeZoneNotFoundException exception)
+        {
+            _logger.LogWarning(exception, "OS time zone could not be mapped to TZDB");
+            return null;
+        }
+    }
 
     /// <summary>Resolves an identifier case-insensitively; invalid legacy IDs fall back visibly to UTC.</summary>
     public DateTimeZone Find(string id)

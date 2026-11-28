@@ -47,8 +47,10 @@ returns a failure if any tracked export is missing or differs, without writing.
 To stage an export before replacing the tracked icons, append
 `-- --output artifacts/icon-preview` instead.
 
-The tool uses SkiaSharp 4.157.0 and bundled Windows/macOS/Linux native libraries.
-Beta.16 regenerated the PNG/ICO exports from the existing SVGs with that version.
+The tool uses SkiaSharp 4.158.0 and bundled Windows/macOS/Linux native libraries.
+Beta.16 regenerated the PNG/ICO exports from the existing SVGs with SkiaSharp 4.157.0.
+On 2026-11-28, SkiaSharp 4.158.0 reproduced those exports byte for byte on
+Windows x64. The Linux and macOS native library architectures were inspected.
 The app's Avalonia renderer has its own SkiaSharp dependency.
 The tool supports square, single-path SVGs at origin 0,0 with explicit
 fill/stroke colors, evenodd fill and round joins. It rejects CSS, transforms and

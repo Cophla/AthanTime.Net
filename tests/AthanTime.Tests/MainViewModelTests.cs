@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -11,6 +12,10 @@ using AthanTime.Net.Models;
 using AthanTime.Net.Services;
 using AthanTime.Net.ViewModels;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using NodaTime;
+using NodaTime.TimeZones;
+using System.Collections.ObjectModel;
 using System.Reflection;
 using System.Threading.Channels;
 
@@ -20,6 +25,86 @@ namespace AthanTime.Tests;
 [Collection("UI")]
 public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, ILogger<MainWindow> logger)
 {
+    [Theory]
+    [InlineData("America/New_York")]
+    [InlineData("Etc/UTC")]
+    [InlineData(null)]
+    public Task CustomLocationUsesTheMappedComputerZoneOrRequiresAChoice(string? computerZone) => ui.Run(() =>
+    {
+        var zones = new TimeZoneService(new TestZoneProvider(computerZone), NullLogger<TimeZoneService>.Instance);
+        using var vm = harness.Create(zoneService: zones);
+        vm.ManualName = "Custom place";
+        vm.ManualLatitude = 40.25m;
+        vm.ManualLongitude = -74.75m;
+        Assert.Equal(computerZone ?? "", vm.ManualTimeZone);
+        var count = vm.SavedLocations.Count;
+        vm.AddManualLocation();
+        if (computerZone is null)
+        {
+            Assert.Equal(vm["ChooseManualTimeZone"], vm.ManualTimeZoneLabel);
+            Assert.Equal(vm["InvalidTimeZone"], vm.LocationError);
+            Assert.Equal(count, vm.SavedLocations.Count);
+            vm.ManualTimeZone = "Europe/London";
+            vm.AddManualLocation();
+        }
+        Assert.Equal(count + 1, vm.SavedLocations.Count);
+        Assert.Equal(computerZone ?? "Europe/London", vm.SelectedSavedLocation!.TimeZoneId);
+        vm.ManualTimeZone = "Asia/Beirut";
+        vm.UseComputerTimeZone();
+        Assert.Equal(computerZone ?? "", vm.ManualTimeZone);
+    });
+
+    [Fact]
+    public Task CustomTimeZonePickerUsesTheSharedSearchWithoutSelectingTheCity() => ui.RunAsync(async () =>
+    {
+        using var locations = new ControlledSearchRepository();
+        using var vm = harness.Create(locations);
+        var window = new MainWindow(vm, logger) { ForceClose = true };
+        window.Show();
+        try
+        {
+            ShowSettings(window, 1);
+            var editor = window.FindControl<Expander>("ManualLocationEditor")!;
+            editor.IsExpanded = true;
+            vm.ManualName = "Home";
+            vm.ManualLatitude = 41.25m;
+            vm.ManualLongitude = -74.75m;
+            var previousLocation = harness.Settings.Value.LocationId;
+            var search = window.FindControl<TextBox>("LocationSearchInput")!;
+            var pick = window.FindControl<Button>("PickTimeZoneByCityButton")!;
+            pick.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.True(vm.IsPickingManualTimeZone);
+            Assert.True(search.IsFocused);
+            vm.SearchText = "Sidon";
+            var lookup = await locations.NextAsync();
+            var completion = SearchCompletion(vm);
+            Assert.Equal("Sidon", lookup.Query);
+            lookup.Result.SetResult([new("sidon", "Sidon", "LB", 33.56, 35.37, "Asia/Beirut")]);
+            await completion.WaitAsync(TimeSpan.FromSeconds(10));
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var result = Assert.Single(window.GetVisualDescendants().OfType<Button>(),
+                button => button.DataContext is LocationResult);
+            result.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(vm.IsPickingManualTimeZone);
+            Assert.Equal("", vm.SearchText);
+            Assert.Equal(previousLocation, harness.Settings.Value.LocationId);
+            Assert.Equal("Home", vm.ManualName);
+            Assert.Equal(41.25m, vm.ManualLatitude);
+            Assert.Equal(-74.75m, vm.ManualLongitude);
+            Assert.Equal("Asia/Beirut", vm.ManualTimeZone);
+            Assert.Equal(string.Format(vm["TimeZoneName"], "Beirut"), vm.ManualTimeZoneLabel);
+            vm.AddManualLocation();
+            Assert.Equal("Asia/Beirut", vm.SelectedSavedLocation!.TimeZoneId);
+            Assert.Equal(1, locations.CallCount);
+            pick.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            editor.IsExpanded = false;
+            Assert.False(vm.IsPickingManualTimeZone);
+            Assert.Equal("Asia/Beirut", vm.ManualTimeZone);
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public Task VolumeSavesOnlyActualClampedChanges() => ui.Run(() =>
     {
@@ -759,11 +844,14 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         using var vm = harness.Create();
         vm.FajrAdjustment = 4;
         vm.LoggingEnabled = false;
+        vm.LogCleanupIntervalDays = 3;
+        vm.LogRetentionDays = 14;
         var original = harness.Settings.Value;
         var imported = new AppSettings
         {
             Language = "ar", LocationId = original.LocationId, SavedLocations = original.SavedLocations,
-            StartOnLogin = true, LoggingEnabled = true, DebugLoggingEnabled = true,
+            StartOnLogin = true, LoggingEnabled = true, DebugLoggingEnabled = true, NotifyAboutUpdates = true,
+            LastUpdateCheckUtc = DateTimeOffset.UnixEpoch, LastNotifiedUpdateVersion = "9.0.0",
             UseAutomaticConvention = false,
             MinuteAdjustments = new() { [Prayer.Fajr] = 9 },
             PrayerNotifications = Enum.GetValues<Prayer>().ToDictionary(prayer => prayer, _ => new PrayerNotificationSettings())
@@ -774,8 +862,13 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         Assert.Equal(9, vm.FajrAdjustment);
         Assert.Equal(FlowDirection.RightToLeft, vm.FlowDirection);
         Assert.False(imported.StartOnLogin);
+        Assert.False(imported.NotifyAboutUpdates);
+        Assert.Null(imported.LastUpdateCheckUtc);
+        Assert.Null(imported.LastNotifiedUpdateVersion);
         Assert.False(imported.LoggingEnabled);
         Assert.False(imported.DebugLoggingEnabled);
+        Assert.Equal(3, imported.LogCleanupIntervalDays);
+        Assert.Equal(14, imported.LogRetentionDays);
         Assert.NotEmpty(vm.SettingsStatus);
         vm.NotificationRows[0].NotifyAfter = true;
         Assert.True(imported.PrayerNotifications[Prayer.Fajr].NotifyAfter);
@@ -925,6 +1018,13 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(12, vm.ReadingHighlightSpeed);
             Assert.Equal(12, harness.Settings.Value.ReadingHighlightSpeed);
+            var cleanupInterval = window.FindControl<NumericUpDown>("LogCleanupIntervalInput")!;
+            var retention = window.FindControl<NumericUpDown>("LogRetentionInput")!;
+            cleanupInterval.Value = 3;
+            retention.Value = 14;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(3, harness.Settings.Value.LogCleanupIntervalDays);
+            Assert.Equal(14, harness.Settings.Value.LogRetentionDays);
             foreach (var language in vm.Languages)
             foreach (var dark in new[] { false, true })
             {
@@ -944,12 +1044,30 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
                         .Where(button => button.IsEffectivelyVisible &&
                             (Equals(button.Content, vm["ExportSettings"]) || Equals(button.Content, vm["ImportSettings"])));
                     Assert.Equal(section == 0 ? 2 : 0, transferButtons.Count());
+                    if (section == 1)
+                    {
+                        var manual = window.FindControl<Expander>("ManualLocationEditor")!;
+                        manual.IsExpanded = true;
+                        Dispatcher.UIThread.RunJobs();
+                        window.UpdateLayout();
+                        var pick = window.FindControl<Button>("PickTimeZoneByCityButton")!;
+                        var advanced = window.FindControl<Expander>("AdvancedTimeZoneEditor")!;
+                        Assert.True(pick.IsEffectivelyVisible);
+                        Assert.Equal(vm["PickTimeZoneByCityButton"], pick.Content);
+                        Assert.Equal(vm["AdvancedTimeZone"], advanced.Header);
+                        Assert.False(advanced.IsExpanded);
+                        Assert.False(window.FindControl<AutoCompleteBox>("ManualTimeZoneInput")!.IsEffectivelyVisible);
+                        manual.IsExpanded = false;
+                    }
                 }
                 ShowSettings(window, 0);
                 var pace = window.FindControl<NumericUpDown>("ReadingHighlightSpeedInput")!;
                 Assert.Equal(vm.ReadingHighlightSpeed, (int)pace.Value!.Value);
                 Assert.Equal(FlowDirection.LeftToRight, pace.FlowDirection);
                 Assert.Equal(vm["ReadingHighlightSpeed"], Avalonia.Automation.AutomationProperties.GetName(pace));
+                Assert.Equal(vm["NotifyAboutUpdates"], window.FindControl<CheckBox>("NotifyAboutUpdatesInput")!.Content);
+                Assert.Equal(vm["CheckForUpdates"], window.FindControl<Button>("CheckForUpdatesButton")!.Content);
+                Assert.False(window.FindControl<Button>("ViewUpdateButton")!.IsEffectivelyVisible);
                 var scope = window.FindControl<ComboBox>("SettingsBackupScope")!;
                 Assert.Equal("All", Assert.IsType<ComboBoxItem>(scope.SelectedItem).Tag);
                 string[] scopes = ["All", "General", "Location", "PrayerClock", "AudioAdhkar", "MovementBreaks"];
@@ -1126,6 +1244,18 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
     // Await the owned worker to assert absence of late results without machine-dependent sleeps.
     private static Task SearchCompletion(MainViewModel viewModel) => (Task)typeof(MainViewModel)
         .GetField("_searchTask", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewModel)!;
+
+    private sealed class TestZoneProvider(string? systemZone) : IDateTimeZoneProvider
+    {
+        private static IDateTimeZoneProvider Catalog => DateTimeZoneProviders.Tzdb;
+        public string VersionId => Catalog.VersionId;
+        public ReadOnlyCollection<string> Ids => Catalog.Ids;
+        public DateTimeZone this[string id] => Catalog[id];
+        public DateTimeZone? GetZoneOrNull(string id) => Catalog.GetZoneOrNull(id);
+        public DateTimeZone GetSystemDefault() => systemZone is null
+            ? throw new DateTimeZoneNotFoundException("Test computer zone is unmappable.")
+            : Catalog[systemZone];
+    }
 
     private sealed record SearchCall(string? Query, string Language)
     {

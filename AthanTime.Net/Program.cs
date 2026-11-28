@@ -71,33 +71,28 @@ static void RunApplication(string[] arguments, SingleInstanceGuard instance)
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "AthanTime");
 
-    Log.Logger = new LoggerConfiguration()
-        .MinimumLevel.Information()
-        .CreateBootstrapLogger();
-
+    using var host = Program.CreateHost(arguments, appDataDirectory, singleInstance: instance);
+    var logger = host.Services.GetRequiredService<ILogger<Program>>();
     try
     {
-        using var host = Program.CreateHost(arguments, appDataDirectory, singleInstance: instance);
-        host.Start();
         var savedSettings = host.Services.GetRequiredService<ISettingsService>().Load();
         var logging = host.Services.GetRequiredService<LoggingLevelController>();
-        logging.SetEnabled(savedSettings.LoggingEnabled);
+        logging.ConfigureCleanup(savedSettings.LogCleanupIntervalDays, savedSettings.LogRetentionDays);
         logging.SetDebug(savedSettings.DebugLoggingEnabled);
-        Log.Information(
-            "Starting Athan Time {Version} in {Environment}", App.ReleaseVersion,
-            host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
+        logging.TrySetEnabled(savedSettings.LoggingEnabled);
+        logger.LogInformation("Starting Athan Time {Version} in {Environment} on {Platform}",
+            App.ReleaseVersion, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName,
+            System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier);
+        host.Start();
         BuildAvaloniaApp(host.Services).StartWithClassicDesktopLifetime(arguments);
         host.StopAsync().GetAwaiter().GetResult();
+        logger.LogInformation("Athan Time stopped");
     }
     catch (Exception exception)
     {
-        Log.Fatal(exception, "Athan Time terminated unexpectedly");
+        // The host and its sink must remain alive until the fatal event has been written.
+        logger.LogCritical(exception, "Athan Time terminated unexpectedly");
         throw;
-    }
-    finally
-    {
-        Log.Information("Athan Time stopped");
-        Log.CloseAndFlush();
     }
 }
 
@@ -129,9 +124,8 @@ public partial class Program
                     .ReadFrom.Configuration(context.Configuration)
                     .MinimumLevel.ControlledBy(levelSwitch)
                     .Filter.ByIncludingOnly(_ => fileSink.Enabled)
-                    .Enrich.FromLogContext()
                     .WriteTo.Sink(fileSink);
-            })
+            }, preserveStaticLogger: true)
             .ConfigureServices(services =>
             {
                 // Externally owned: the composition root releases this mutex on its acquiring thread after host disposal.
@@ -163,12 +157,22 @@ public partial class Program
                     Path.Combine(appDataDirectory, "movement-reminders.db"),
                     Path.Combine(AppContext.BaseDirectory, "Data", "movement-breaks.json")));
                 services.AddSingleton<LoggingLevelSwitch>();
-                services.AddSingleton<FileLogSink>(_ => new FileLogSink(appDataDirectory));
+                services.AddSingleton<FileLogSink>(provider => new FileLogSink(appDataDirectory,
+                    provider.GetRequiredService<TimeProvider>()));
                 services.AddSingleton<LoggingLevelController>();
                 services.AddSingleton<ILoginStartupService, LoginStartupService>();
                 services.AddSingleton<UserProfileCleanup>(provider => new UserProfileCleanup(appDataDirectory,
                     provider.GetRequiredService<ILoginStartupService>(), provider.GetRequiredService<ILogger<UserProfileCleanup>>()));
                 services.AddSingleton<SupportService>();
+                services.AddSingleton(_ => new ReleaseChecker(new HttpClient(new HttpClientHandler
+                {
+                    UseCookies = false,
+                    AllowAutoRedirect = false
+                })
+                {
+                    Timeout = TimeSpan.FromSeconds(8),
+                    MaxResponseContentBufferSize = 2 * 1024 * 1024
+                }));
                 services.AddSingleton<WindowPositionService>(provider => new WindowPositionService(
                     provider.GetRequiredService<ILogger<WindowPositionService>>(),
                     Path.Combine(appDataDirectory, "window-position.json")));

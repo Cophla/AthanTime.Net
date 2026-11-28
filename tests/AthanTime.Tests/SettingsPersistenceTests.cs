@@ -54,6 +54,50 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         Assert.Equal("SettingsLoadFailed", store.StatusKey);
     }
 
+    [Fact]
+    public void LogCleanupSettingsDefaultAndClampAndStayOutOfWholeAppBackups()
+    {
+        var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
+        var settings = store.Load();
+        Assert.Equal(7, settings.LogCleanupIntervalDays);
+        Assert.Equal(7, settings.LogRetentionDays);
+        settings.LogCleanupIntervalDays = -1;
+        settings.LogRetentionDays = 400;
+        store.Save(settings);
+        settings = store.Load();
+        Assert.Equal(0, settings.LogCleanupIntervalDays);
+        Assert.Equal(365, settings.LogRetentionDays);
+        var backup = Path.Combine(_directory, "backup.json");
+        Assert.True(store.ExportBackup(settings, new MovementBreakPreferences(), "All", backup));
+        Assert.DoesNotContain(nameof(AppSettings.LogCleanupIntervalDays), File.ReadAllText(backup));
+        Assert.DoesNotContain(nameof(AppSettings.LogRetentionDays), File.ReadAllText(backup));
+    }
+
+    [Fact]
+    public void UpdateConsentAndHistoryAreDeviceLocal()
+    {
+        var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
+        var settings = store.Load();
+        Assert.False(settings.NotifyAboutUpdates);
+        Assert.Null(settings.LastUpdateCheckUtc);
+        Assert.Null(settings.LastNotifiedUpdateVersion);
+        var checkedAt = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
+        settings.NotifyAboutUpdates = true;
+        settings.LastUpdateCheckUtc = checkedAt;
+        settings.LastNotifiedUpdateVersion = "2.0.0";
+        store.Save(settings);
+        var loaded = store.Load();
+        Assert.True(loaded.NotifyAboutUpdates);
+        Assert.Equal(checkedAt, loaded.LastUpdateCheckUtc);
+        Assert.Equal("2.0.0", loaded.LastNotifiedUpdateVersion);
+        var backup = Path.Combine(_directory, "backup.json");
+        Assert.True(store.ExportBackup(loaded, new MovementBreakPreferences(), "All", backup));
+        var json = File.ReadAllText(backup);
+        Assert.DoesNotContain(nameof(AppSettings.NotifyAboutUpdates), json);
+        Assert.DoesNotContain(nameof(AppSettings.LastUpdateCheckUtc), json);
+        Assert.DoesNotContain(nameof(AppSettings.LastNotifiedUpdateVersion), json);
+    }
+
     [Theory]
     [InlineData("General")]
     [InlineData("All")]

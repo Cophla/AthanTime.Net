@@ -31,9 +31,17 @@ FIRST LAUNCH
 
 Review the suggested city, calculation method and reminder settings. Confirm or
 change the city before automatic prayer reminders begin. Existing settings stay
-unchanged. Sunrise/Shoroq is a time marker, not a prayer.
+unchanged. Sunrise/Shoroq remains a separate time marker. Calculated times with
+seconds advance to the next minute. Silent reminders show only a dismiss button.
+
+Choosing a city sets its time zone automatically. For a custom location, the
+computer's time zone is the default. Search by city to choose a different zone.
 
 UPDATING AND REMOVING
+
+Under Settings > General, use Check for updates or turn on Notify me about new
+versions. The check uses GitHub over the internet without an account. View release
+opens the download page. Automatic checks are off by default.
 
 On Windows, use the latest setup to update. Updated apps receive a graceful exit
 request; an older app may need Exit from its tray menu once. On macOS/Linux, fully
@@ -65,7 +73,11 @@ Movement settings and ideas are stored in your own local movement-reminders.db.
 Open Settings > General to export or import a backup. Choose All settings or a
 section. Choose Movement breaks to back up just its timing, ideas and
 translations. Import asks for confirmation. Review custom text before sharing.
-General also lets you adjust the reading highlight speed for both text popups.
+General lets you adjust the word highlight speed for both text popups.
+The default highlights one word per second.
+General also lets you choose when to check for old app logs and how many days
+to keep them. Both default to seven days. Set the check interval to 0 to turn
+off automatic cleanup.
 
 To start over, use Restore factory settings in Settings > General. After
 confirmation, Athan Time clears your local preferences and closes. Open it again

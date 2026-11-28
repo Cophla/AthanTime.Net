@@ -50,6 +50,8 @@ public sealed partial class SettingsService
                 if (movement is null) throw new InvalidDataException("Movement preferences are unavailable.");
                 movement = MovementBreakRepository.Normalize(movement);
                 foreach (var key in new[] { nameof(AppSettings.StartOnLogin), nameof(AppSettings.LoggingEnabled), nameof(AppSettings.DebugLoggingEnabled),
+                    nameof(AppSettings.NotifyAboutUpdates), nameof(AppSettings.LastUpdateCheckUtc), nameof(AppSettings.LastNotifiedUpdateVersion),
+                    nameof(AppSettings.LogCleanupIntervalDays), nameof(AppSettings.LogRetentionDays),
                     nameof(AppSettings.RecentPrayerAlerts), nameof(AppSettings.NotificationsPausedUntilUtc) }) values.Remove(key);
             }
             else
@@ -63,6 +65,7 @@ public sealed partial class SettingsService
                 throw new InvalidDataException("The settings backup exceeds the size limit.");
             WriteAtomic(destination, json);
             SetStatus("SettingsExported");
+            _logger.LogInformation("Exported a settings backup for {Section}", section);
             return true;
         }
         catch (Exception exception) when (IsStorageFailure(exception) || exception is InvalidDataException or InvalidOperationException)

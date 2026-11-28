@@ -23,4 +23,11 @@ The user confirmed that IslamicFinder's only manual change was `Maghrib +5`; eve
 
 Sunrise and Dhuhr match exactly, so the discrepancy is not caused by the coordinates, civil date, time zone, or daylight-saving conversion. Because the adjustment state is now known, the remaining values are differences between IslamicFinder's legacy engine and Adhan's Meeus implementation. Both identify the method as Egyptian, but a closed legacy executable does not expose enough information to isolate each difference further into solar formula, refraction constants, method parameters, or minute rounding.
 
-The application must not silently modify the standard Egyptian preset to imitate one legacy timetable. To reproduce the final screenshot in this application, use `Fajr +4`, `Asr +1`, `Maghrib +6` (the one-minute engine difference plus IslamicFinder's configured five minutes), and `Isha -2`. `PrayerCalculatorTests.Calculate_SidonIslamicFinderReference_IsMatchedByExplicitCorrections` locks this comparison to the supplied date and coordinates.
+The table records the previous nearest-minute policy. Starting with beta.17,
+each calculated instant with seconds advances to the next whole minute. For
+this date the unadjusted times are now 04:52, 06:26, 12:33, 16:00, 18:39 and 20:02.
+The Egyptian preset keeps the same astronomy and preset offsets. For this
+reference only, the explicit corrections to reproduce the screenshot are
+Fajr +4, Sunrise −1, Asr +1, Maghrib +5 and Isha −3.
+`PrayerCalculatorTests.Calculate_SidonIslamicFinderReference_IsMatchedByExplicitCorrections`
+checks those values for the supplied date and coordinates.

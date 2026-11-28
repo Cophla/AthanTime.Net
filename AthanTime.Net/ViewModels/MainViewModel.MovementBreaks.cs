@@ -97,12 +97,12 @@ public sealed partial class MainViewModel
         try
         {
             _movementRepository.Export(_movementPreferences, path);
-            _logger.LogInformation("Exported movement reminders to {Path}", path);
+            _logger.LogInformation("Exported movement reminders");
             return true;
         }
         catch (Exception exception) when (MovementStorageException(exception))
         {
-            _logger.LogWarning(exception, "Movement reminder export failed at {Path}", path);
+            _logger.LogWarning(exception, "Movement reminder export failed");
             return false;
         }
     }
@@ -113,12 +113,12 @@ public sealed partial class MainViewModel
         try
         {
             var imported = _movementRepository.ReadImport(path);
-            _logger.LogInformation("Validated movement reminder import from {Path}; it has not been applied", path);
+            _logger.LogInformation("Validated movement reminder import");
             return imported;
         }
         catch (Exception exception) when (MovementStorageException(exception))
         {
-            _logger.LogWarning(exception, "Movement reminder import was rejected at {Path}", path);
+            _logger.LogWarning(exception, "Movement reminder import was rejected");
             return null;
         }
     }
@@ -135,6 +135,7 @@ public sealed partial class MainViewModel
             ResetMovementBreaks();
             RefreshMovementTexts();
             SelectedMovementPractice = MovementPractices.FirstOrDefault();
+            _logger.LogInformation("Applied movement reminder import with {PracticeCount} ideas", imported.Practices.Count);
             return true;
         }
         catch (Exception exception) when (MovementStorageException(exception))
@@ -270,6 +271,7 @@ public sealed partial class MainViewModel
         {
             _movementRepository.Save(_movementPreferences);
             _movementStorageFailed = false;
+            _logger.LogDebug("Saved movement preferences with {PracticeCount} ideas", _movementPreferences.Practices.Count);
         }
         catch (Exception exception) when (MovementStorageException(exception))
         {

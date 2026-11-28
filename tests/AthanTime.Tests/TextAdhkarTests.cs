@@ -114,12 +114,14 @@ public sealed class TextAdhkarTests(UiTestHost ui, ViewModelHarness harness, Tex
     });
 
     [Theory]
-    [InlineData(false, "e\u0301 lan", 2)]
-    [InlineData(true, "سُبحان الله", 2)]
-    public Task ReadingAccentUsesTheFirstWholeCharacter(bool movement, string text, int firstLength) => ui.Run(() =>
+    [InlineData(false, " \te\u0301lan,\n  calme ", "e\u0301lan,", "calme", 8, 1000)]
+    [InlineData(true, "سُبحان\u00a0الله", "سُبحان", "الله", 4, 2000)]
+    [InlineData(false, "Read slowly", "Read", "slowly", 16, 500)]
+    public Task ReadingAccentHighlightsWholeWordsAtTheSelectedPace(
+        bool movement, string text, string firstWord, string secondWord, int speed, int milliseconds) => ui.Run(() =>
     {
         using var vm = harness.Create();
-        vm.ReadingHighlightSpeed = movement ? 4 : 16;
+        vm.ReadingHighlightSpeed = speed;
         Window popup = movement ? new MovementBreakWindow(vm, text) : new TextAdhkarWindow(vm, text);
         var name = movement ? "MovementText" : "AdhkarReadingText";
         popup.Show();
@@ -128,21 +130,23 @@ public sealed class TextAdhkarTests(UiTestHost ui, ViewModelHarness harness, Tex
             var accent = popup.GetVisualDescendants().OfType<SelectableTextBlock>().Single(node => node.Name == name);
             var clock = Assert.IsType<DispatcherTimer>(accent.GetType().GetField("_timer",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(accent));
-            Assert.Equal(TimeSpan.FromMilliseconds(movement ? 250 : 62.5), clock.Interval);
+            Assert.True(clock.IsEnabled);
+            Assert.Equal(TimeSpan.FromMilliseconds(milliseconds), clock.Interval);
             Assert.Equal(text, accent.Text);
             Assert.Equal(TextAdhkarWindow.ReadingDirection(text), accent.FlowDirection);
             Assert.IsAssignableFrom<IBrush>(accent.SelectionForegroundBrush);
-            Assert.Equal(text[..firstLength], accent.SelectedText);
+            Assert.Equal(firstWord, accent.SelectedText);
             var width = accent.TextLayout.Width;
             accent.ClearSelection();
             Assert.Equal(width, accent.TextLayout.Width, 1);
             // Step the open popup without sleeping or depending on dispatcher timing.
             accent.GetType().GetMethod("Advance", System.Reflection.BindingFlags.Instance |
                 System.Reflection.BindingFlags.NonPublic)!.Invoke(accent, null);
-            var next = text[firstLength] == ' ' ? firstLength + 1 : firstLength;
-            Assert.Equal(text[next].ToString(), accent.SelectedText);
+            Assert.Equal(secondWord, accent.SelectedText);
+            popup.Close();
+            Assert.False(clock.IsEnabled);
         }
-        finally { popup.Close(); }
+        finally { if (popup.IsVisible) popup.Close(); }
     });
 
     private void AdvanceSeconds(MainViewModel vm, int seconds)

@@ -14,10 +14,9 @@ you try an idea without enabling automatic reminders or changing their rotation.
 Restarting the app starts a new full pause. Testing or snoozing a test while
 automatic reminders are off never turns them on.
 
-A colored character advances through the text in its reading direction, at
-eight characters per second by default. Change the pace in Settings > General.
-Increase the display duration
-for instructions that need more reading time. Saved durations are retained.
+The highlight moves one word at a time in the text's reading direction. The
+default gives each word one second, and the pace is adjustable in Settings >
+General. The display duration controls when the popup closes.
 
 The ideas include simple prompts to stand, walk if comfortable, rest the eyes,
 relax shoulders or gently change posture. Move only as comfortably as you can;

@@ -1,5 +1,40 @@
 # Code simplicity and resource review
 
+## Log retention
+
+The existing file sink owns the single cleanup timer. It records the last check
+in the per-user Logs directory and rearms the timer for the next due check.
+It reads UTC file ages on that check. Log writes and application ticks do no
+retention scans. The sink lock serializes cleanup with log writes and exports.
+Shutdown and logging disable cancel the timer. The
+explicit profile cleanup also removes the local marker.
+
+On 2026-11-28, Debug and Release built with zero warnings on Windows x64.
+Each passed 606 tests, with seven symbolic-link permission skips. A manual
+clock covered the strict age boundary, restart timing, updated policies, and
+disabling cleanup without waiting for a real timer.
+
+## Reminder file organization
+
+`AppWindows.cs` contains the two reading popups and the shared highlight control
+they use. The highlight timer stops at the end of the text or when either popup
+closes. `Services/ReminderSchedulers.cs` groups the audio Adhkar, text Adhkar
+and movement-break clocks while keeping their individual timing rules. The
+schedulers use the existing app tick. Storage and playback retain their own files.
+
+On 2026-11-25, Debug and Release built with zero warnings and each passed 602
+tests on Windows x64. Seven symbolic-link tests required permissions unavailable
+on this host. The reading tests cover whole characters, configured speed and
+timer shutdown on close for both popups.
+
+The word-highlighting update scans to the next whitespace boundary with a
+single cursor. Both popups use the same timer, and the saved pace scale still
+applies. The default pace advances once per second.
+
+On 2026-11-28, Debug and Release each passed 603 tests with seven Windows
+symbolic-link permission skips. The reading tests cover accented words,
+Arabic, whitespace, speed and closing both popups.
+
 ## Factory reset - 2026-11-20
 
 Reuse the current-user cleanup and themed confirmation. Close the log sink

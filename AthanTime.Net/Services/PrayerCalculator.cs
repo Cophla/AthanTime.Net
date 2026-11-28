@@ -27,7 +27,7 @@ public interface IPrayerCalculator
 }
 
 /// <summary>
-/// Calculates prayer times with the open-source Adhan engine and converts its UTC results
+/// Calculates prayer times with Adhan, rounds up to whole UTC minutes, and converts the results
 /// to the selected location's civil time.
 /// </summary>
 public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneService timeZones) : IPrayerCalculator
@@ -71,11 +71,7 @@ public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneS
         };
 
         var nextDate = date.AddDays(1);
-        var nextParameters = CreateParameters(method);
-        nextParameters.Madhab = parameters.Madhab;
-        nextParameters.HighLatitudeRule = parameters.HighLatitudeRule;
-        ApplyAdjustments(nextParameters, adjustments);
-        var nextCalculated = CalculateAdhan(nextDate, coordinates, nextParameters);
+        var nextCalculated = CalculateAdhan(nextDate, coordinates, parameters);
         var midnightEnd = new DateTimeOffset(DateTime.SpecifyKind(nextCalculated.Sunrise, DateTimeKind.Utc));
         var midnightUtc = maghrib.UtcTime!.Value.AddTicks((midnightEnd - maghrib.UtcTime.Value).Ticks / 2);
         var midnight = _timeZones.ToLocal(midnightUtc, timeZone, summerTime);

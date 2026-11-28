@@ -1,19 +1,37 @@
 # Release checklist
 
-Published baseline: **v1.0.2-beta.15**. Its existing release and downloaded assets
-are preserved. [Release notes](releases/v1.0.2-beta.15.md) may contain an uncommitted
-local proposal; do not treat a changed working file as the published description.
+Published baseline: **v1.0.2-beta.16**. Its existing release and downloaded assets
+are preserved. See the [published release](https://github.com/Cophla/AthanTime.Net/releases/tag/v1.0.2-beta.16)
+for its current description and downloads.
 Before any commit or GitHub mutation, obtain confirmation of the reviewed proposal
 under [AGENTS.md](../AGENTS.md#working-rules). Never reuse earlier publication
 authorization for a later description edit or replacement binary.
 The native desktop, signing and recording-rights limits below remain applicable.
 
-The [beta.16 candidate](releases/v1.0.2-beta.16.md) adds movement breaks, central
-backups, reading highlights and a factory reset. Keep beta.15's published assets.
+The [beta.16 release](releases/v1.0.2-beta.16.md) adds movement breaks, central
+backups, reading highlights and a factory reset. Preserve the published assets.
+For beta.17, verify exact-minute and fractional-minute inputs, a real scheduled
+reminder at the rounded instant, and the action buttons on audible and silent popups.
+Check whole-word highlighting in both reading popups, the default one-second
+pace, whitespace, RTL text and timer shutdown when the popup closes. Every
+payload must carry the pinned Adhan assembly and its MIT license.
+In Settings > Location, check the computer-zone default, city-based zone choice,
+and collapsed Advanced editor in all eight languages. Verify that picking a zone
+preserves the active location and custom coordinates, and that an unmapped
+computer zone requires a choice before the custom location can be saved.
+Verify that file logging stays off when disabled, Debug detail can be toggled
+at runtime, and an inaccessible log folder leaves the app usable. Check that
+recent and unrelated files survive retention cleanup and export skips links.
+Check manual and opted-in version checks with controlled GitHub responses.
+Verify beta and stable channel ordering, device-local consent, request cancellation,
+daily throttling across restarts, and the official release link. Native desktop
+smoke checks should include a notice while the main window is hidden.
 For dependency updates, compare direct packages against stable NuGet versions,
 review the restored transitive graph and advisories, and check native payloads
-for every supported architecture. Verify availability of the audio licenses
-and run IconBuilder's asset check when its renderer changes.
+for every supported architecture. Check parent-library compatibility before
+overriding a transitive dependency. Verify availability of the audio licenses
+and run IconBuilder's asset check when its renderer changes. Keep its native
+SkiaSharp libraries separate from the Avalonia runtime graph.
 Before a separately confirmed release, follow [its verification checklist](MOVEMENT-BREAKS.md#verification)
 for database persistence/failures, exact due/expiry/snooze behavior, priority and
 pause/clock-gap reset, manual-test isolation, all languages/themes and payload
@@ -59,8 +77,9 @@ helper only in a disposable supported Ubuntu/Debian environment. Confirm all
 launchers use the bundled apphost and keep the self-contained runtime guard.
 Automatic DST reports need the city, comparison dates and observed prayer times.
 
-Run this for every release, including data-only updates. No runtime updater or
-network access is required. A completed build is not a completed desktop test.
+Run this for every release, including data-only updates. Verify the core
+features with network access unavailable as well as the optional release check.
+A completed build is not a completed desktop test.
 
 For Windows setup, verify automatic graceful exit from tray and playback before update, unchanged profile/login settings, visible interactive completion, silent no-launch, both scopes and alternate-admin UAC launch identity in Sandbox. Confirm cancelled/failed setup does not launch, legacy shutdown refusal retains Retry/Cancel, and missing shell/token gives a manual Start-menu fallback. On macOS/Linux verify the documented quit/replace/desktop-launch workflow.
 

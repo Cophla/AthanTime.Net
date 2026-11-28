@@ -24,6 +24,7 @@ public sealed class ReminderPreviewTests(UiTestHost ui, ViewModelHarness harness
         await vm.TestPrayerReminderAsync();
         Assert.Single(alerts);
         Assert.Equal(PrayerAlertMoment.AtTime, alerts[0].Moment);
+        Assert.True(alerts[0].HasAudio);
         Assert.Equal(new[] { BundledAudio.Athan }, harness.Audio.Played);
         Assert.Empty(harness.Settings.Value.RecentPrayerAlerts);
         Assert.Equal(saves, harness.Settings.Saves);
@@ -32,7 +33,26 @@ public sealed class ReminderPreviewTests(UiTestHost ui, ViewModelHarness harness
         harness.Settings.Value.PrayerAudioEnabled = false;
         await vm.TestPrayerReminderAsync();
         Assert.Equal(2, alerts.Count);
+        Assert.False(alerts[^1].HasAudio);
         Assert.Single(harness.Audio.Played);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task PrayerTestIsSilentForDisabledOrMissingRecording(bool enabled) => ui.RunAsync(async () =>
+    {
+        using var vm = harness.Create();
+        harness.Settings.Value.PrayerAudioEnabled = true;
+        foreach (var row in harness.Settings.Value.PrayerNotifications.Values)
+        {
+            row.AudioEnabled = enabled;
+            row.AudioPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.ogg");
+        }
+        var alerts = new List<PrayerAlert>();
+        vm.PrayerDue += (_, alert) => alerts.Add(alert);
+        await vm.TestPrayerReminderAsync();
+        Assert.False(Assert.Single(alerts).HasAudio);
     });
 
     [Fact]

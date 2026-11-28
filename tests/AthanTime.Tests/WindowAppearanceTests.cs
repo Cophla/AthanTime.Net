@@ -163,7 +163,7 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
         foreach (var dark in new[] { false, true })
         {
             vm.SelectedLanguage = language; vm.UseDarkMode = dark;
-            var alert = new PrayerAlert(PrayerAlertMoment.AtTime, vm["PrayerReminder"], vm["Dhuhr"], vm["Dhuhr"], "12:00", vm.LocationName, vm.OkLabel);
+            var alert = new PrayerAlert(PrayerAlertMoment.AtTime, vm["PrayerReminder"], vm["Dhuhr"], vm["Dhuhr"], "12:00", vm.LocationName, vm.OkLabel, HasAudio: true);
             var popup = new PrayerNotificationWindow(vm, alert);
             popup.Show();
             try
@@ -214,6 +214,25 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
             }
             finally { popup.Close(); }
         }
+    });
+
+    [Theory]
+    [InlineData(PrayerAlertMoment.Before)]
+    [InlineData(PrayerAlertMoment.AtTime)]
+    [InlineData(PrayerAlertMoment.After)]
+    public Task SilentPrayerPopupShowsOnlyDismiss(PrayerAlertMoment moment) => ui.Run(() =>
+    {
+        using var vm = harness.Create();
+        var alert = new PrayerAlert(moment, vm["PrayerReminder"], vm["Dhuhr"], vm["Dhuhr"], "12:00", vm.LocationName, vm.OkLabel);
+        var popup = new PrayerNotificationWindow(vm, alert);
+        popup.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var button = Assert.Single(popup.GetVisualDescendants().OfType<Button>());
+            Assert.Equal(alert.DismissLabel, button.Content);
+        }
+        finally { popup.Close(); }
     });
 
     [Fact]

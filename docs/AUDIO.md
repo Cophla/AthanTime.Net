@@ -125,9 +125,9 @@ Enable reading reminders and choose a display duration (5–600 seconds, initial
 2. It closes after the reading duration (or when dismissed early).
 3. A full pause follows, then the next entry appears. The list wraps.
 
-A colored character moves at eight characters per second by default. Change
-the pace under Settings > General. For longer readings, increase the time the
-popup stays open.
+The highlight moves one word at a time. The default pace gives each word one
+second. Change the pace in Settings > General and set the popup duration for
+the length of the reading.
 
 Disable or edit settings to close any current reading and restart the cycle.
 Sleep/resume never queues missed windows. Prayer reminders dismiss the reading

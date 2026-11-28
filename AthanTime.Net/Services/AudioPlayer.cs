@@ -86,7 +86,7 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
                         _player.Play();
                         _device.Start();
                         Report("AudioPlaying");
-                        _logger.LogInformation("Playing local audio {FileName}", Path.GetFileName(path));
+                        _logger.LogInformation("Started playback of a local Ogg recording");
                     }
                     catch (Exception exception)
                     {

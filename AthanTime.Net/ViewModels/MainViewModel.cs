@@ -34,7 +34,7 @@ public sealed record PrayerRow(string Name, string Time, string Status, double E
 /// <summary>Identifies when a configured reminder occurs relative to a scheduled prayer or sunrise.</summary>
 public enum PrayerAlertMoment { Before, AtTime, After }
 
-/// <summary>Contains localized popup text for a prayer or sunrise reminder.</summary>
+/// <summary>Contains localized popup text and audio availability for a prayer or sunrise reminder.</summary>
 public sealed record PrayerAlert(
     PrayerAlertMoment Moment,
     string Title,
@@ -42,7 +42,8 @@ public sealed record PrayerAlert(
     string PrayerName,
     string Time,
     string LocationName,
-    string DismissLabel);
+    string DismissLabel,
+    bool HasAudio = false);
 
 /// <summary>Provides editable reminder settings and event-specific captions for one prayer or sunrise row.</summary>
 public sealed class PrayerNotificationRow : INotifyPropertyChanged
@@ -180,7 +181,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         LoggingLevelController loggingLevel,
         ILoginStartupService loginStartup,
         TimeZoneService timeZones,
-        IMovementBreakRepository movementRepository)
+        IMovementBreakRepository movementRepository,
+        ReleaseChecker? releaseChecker = null)
     {
         _prayerCalculator = prayerCalculator;
         _prayerConventionRepository = prayerConventionRepository;
@@ -193,11 +195,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _audioPlayer = audioPlayer;
         _adhkarScheduler = adhkarScheduler;
         _timeProvider = timeProvider;
+        _releaseChecker = releaseChecker;
         _textAdhkarScheduler = textAdhkarScheduler;
         _defaultAdhkar = defaultAdhkar;
         _loggingLevel = loggingLevel;
+        _loggingError = loggingLevel.StorageFailed;
         _loginStartup = loginStartup;
         _timeZones = timeZones;
+        _computerTimeZone = new(timeZones.GetSystemZoneId);
         _settings = _settingsService.Load();
         _movementRepository = movementRepository;
         _movementEditorLanguage = Languages.FirstOrDefault(item => item.Code.Equals(_settings.Language, StringComparison.OrdinalIgnoreCase)) ?? Languages[0];
@@ -249,7 +254,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string this[string key] => T(key);
 
     /// <summary>Starts timers only after the desktop is ready (construction is testable without a UI loop).</summary>
-    public void Start() => _timer.Start();
+    public void Start()
+    {
+        _backgroundUpdateStartUtc = _timeProvider.GetUtcNow().AddSeconds(15);
+        _timer.Start();
+    }
 
     public LanguageOption SelectedLanguage
     {
@@ -411,26 +420,53 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         set
         {
             if (value == _settings.LoggingEnabled) return;
-            try
-            {
-                _loggingLevel.SetEnabled(value);
-                _settings.LoggingEnabled = value;
-                _loggingError = false;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // Disabling closes the file before deletion, so stay disabled even if deletion fails.
-                _settings.LoggingEnabled = false;
-                _loggingError = true;
-                _logger.LogError(exception, "Could not create or remove the app's Logs folder");
-            }
+            _loggingError = !_loggingLevel.TrySetEnabled(value);
+            // A failed startup enable can be retried by toggling logging off and back on.
+            _settings.LoggingEnabled = value && !_loggingError;
             SaveAndRefresh(calculationChanged: false);
+            OnPropertyChanged(nameof(LoggingEnabled));
             OnPropertyChanged(nameof(LoggingError));
         }
     }
 
     /// <summary>Shows when OS permissions or another process prevented log cleanup.</summary>
     public string LoggingError => _loggingError ? T("LoggingError") : "";
+
+    /// <summary>Days between automatic cleanup checks. Zero turns off automatic cleanup.</summary>
+    public int LogCleanupIntervalDays
+    {
+        get => _settings.LogCleanupIntervalDays;
+        set
+        {
+            value = Math.Clamp(value, 0, AppSettings.MaximumLogCleanupIntervalDays);
+            if (value == _settings.LogCleanupIntervalDays) return;
+            _settings.LogCleanupIntervalDays = value;
+            SaveLogCleanupSettings();
+        }
+    }
+
+    /// <summary>Age in days that an app log must exceed before it is removed.</summary>
+    public int LogRetentionDays
+    {
+        get => _settings.LogRetentionDays;
+        set
+        {
+            value = Math.Clamp(value, 1, AppSettings.MaximumLogRetentionDays);
+            if (value == _settings.LogRetentionDays) return;
+            _settings.LogRetentionDays = value;
+            SaveLogCleanupSettings();
+        }
+    }
+
+    private void SaveLogCleanupSettings()
+    {
+        _loggingLevel.ConfigureCleanup(_settings.LogCleanupIntervalDays, _settings.LogRetentionDays);
+        _settingsService.Save(_settings);
+        _logger.LogInformation("Log cleanup policy changed: check interval {IntervalDays} days, retain {RetentionDays} days",
+            _settings.LogCleanupIntervalDays, _settings.LogRetentionDays);
+        OnPropertyChanged(nameof(LogCleanupIntervalDays));
+        OnPropertyChanged(nameof(LogRetentionDays));
+    }
 
     public string PauseButtonLabel => T(NotificationsPaused ? "ResumeNotifications" : "PauseNotifications");
     public string DefaultAdhkarPreview => string.Join("\n\n", _defaultAdhkar.GetTexts(_settings.Language, LocationNow().Hour));
@@ -474,7 +510,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         set { if (value != _settings.UseDarkMode) { _settings.UseDarkMode = value; SaveAndRefresh(calculationChanged: false); } }
     }
 
-    /// <summary>Shared reading pace for new Text Adhkar and Movement breaks popups.</summary>
+    /// <summary>Shared word highlight pace for new Text Adhkar and Movement breaks popups.</summary>
     public int ReadingHighlightSpeed
     {
         get => _settings.ReadingHighlightSpeed;
@@ -681,8 +717,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private void KeepDeviceSettings(AppSettings imported)
     {
         imported.StartOnLogin = _settings.StartOnLogin;
+        imported.NotifyAboutUpdates = _settings.NotifyAboutUpdates;
+        imported.LastUpdateCheckUtc = _settings.LastUpdateCheckUtc;
+        imported.LastNotifiedUpdateVersion = _settings.LastNotifiedUpdateVersion;
         imported.LoggingEnabled = _settings.LoggingEnabled;
         imported.DebugLoggingEnabled = _settings.DebugLoggingEnabled;
+        imported.LogCleanupIntervalDays = _settings.LogCleanupIntervalDays;
+        imported.LogRetentionDays = _settings.LogRetentionDays;
         imported.RecentPrayerAlerts = _settings.RecentPrayerAlerts;
     }
 
@@ -693,6 +734,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _selectedAdhkarText = null;
         _adhkarTextDraft = "";
         _locationErrorKey = "";
+        CancelPickingManualTimeZone();
         _location = _settings.SavedLocations.FirstOrDefault(item => item.Id.Equals(_settings.LocationId, StringComparison.OrdinalIgnoreCase))
             ?? _locationRepository.Get(_settings.LocationId);
         _selectedSavedLocation = _settings.SavedLocations.FirstOrDefault(item => item.Id.Equals(_location.Id, StringComparison.OrdinalIgnoreCase));
@@ -766,6 +808,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _updateRequest?.Cancel();
         _timer.Stop();
         _searchTimer?.Stop();
         _pendingSearch = null;
@@ -851,6 +894,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             // Setters notify changed values on every refresh path, including date/clock jumps.
             RefreshDynamicValues(localNow, nowUtc);
         }
+        if (_settings.NotifyAboutUpdates && _backgroundUpdateStartUtc is { } start && nowUtc >= start
+            && !IsCheckingForUpdates && (_settings.LastUpdateCheckUtc is not { } last || nowUtc - last >= TimeSpan.FromDays(1)))
+            _ = CheckForUpdatesAsync(automatic: true);
         // Explicit text tests expire even while automatic reminders are paused or disabled.
         var textPreview = _textAdhkarScheduler.IsPreview;
         if (textPreview && _textAdhkarScheduler.Tick(_settings.TextAdhkar, nowUtc))
@@ -988,6 +1034,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private void UpdateTimeZone()
     {
         _timeZone = _timeZones.Find(_location.TimeZoneId);
+        OnPropertyChanged(nameof(LocationTimeZoneLabel));
     }
 
     private CultureInfo Culture()
@@ -1110,17 +1157,25 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         _settingsService.Save(_settings);
 
-        var notification = _settings.PrayerNotifications[prayer.Prayer];
-        if (moment == PrayerAlertMoment.AtTime && _settings.PrayerAudioEnabled && notification.AudioEnabled)
-            _ = _audioPlayer.PlayAsync(BundledAudio.Resolve(string.IsNullOrWhiteSpace(notification.AudioPath)
-                ? "bundled:adhan" : notification.AudioPath), _settings.AudioVolume);
+        var audioPath = GetPrayerAudioPath(prayer.Prayer, moment);
+        var alert = CreatePrayerAlert(prayer, moment, audioPath);
+        if (audioPath is not null)
+            _ = _audioPlayer.PlayAsync(audioPath, _settings.AudioVolume);
         _movementPrayerRaisedThisTick = true;
         DismissMovementBreak();
-        PrayerDue?.Invoke(this, CreatePrayerAlert(prayer, moment));
+        PrayerDue?.Invoke(this, alert);
         _logger.LogInformation("Raised {Moment} reminder for {Prayer} at {LocationId}", moment, prayer.Prayer, _location.Id);
     }
 
-    private PrayerAlert CreatePrayerAlert(PrayerTime prayer, PrayerAlertMoment moment)
+    private string? GetPrayerAudioPath(Prayer prayer, PrayerAlertMoment moment)
+    {
+        var notification = _settings.PrayerNotifications[prayer];
+        return moment == PrayerAlertMoment.AtTime && _settings.PrayerAudioEnabled && notification.AudioEnabled
+            ? BundledAudio.Resolve(string.IsNullOrWhiteSpace(notification.AudioPath) ? "bundled:adhan" : notification.AudioPath)
+            : null;
+    }
+
+    private PrayerAlert CreatePrayerAlert(PrayerTime prayer, PrayerAlertMoment moment, string? audioPath)
     {
         var prayerName = PrayerName(prayer.Prayer);
         var notification = _settings.PrayerNotifications[prayer.Prayer];
@@ -1138,7 +1193,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             : string.Format(Culture(), T(messageKey), prayerName, minutes);
         return new PrayerAlert(moment, T(sunrise ? "SunriseReminder" : "PrayerReminder"), message, prayerName,
             prayer.LocalTime.ToString(_settings.Use24HourClock ? "HH:mm" : "h:mm tt", Culture()),
-            LocationName, T("OK"));
+            LocationName, T("OK"), AudioPlayer.IsSupportedFile(audioPath));
     }
 
     private void UpdateSearchResults()
@@ -1180,7 +1235,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "Offline location search failed for {Query}", request.Query);
+                _logger.LogError(exception, "Offline location search failed");
             }
         }
     }

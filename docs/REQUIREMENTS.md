@@ -9,7 +9,8 @@ in [packaging](PACKAGING.md) and the [release checklist](RELEASE-CHECKLIST.md).
 ## Scope
 
 A simple, accurate, offline-first Avalonia/.NET 11 desktop app for Windows, Ubuntu/Linux
-and macOS. Runtime needs no network, account, API key or paid service. Prefer trusted,
+and macOS. The optional version check needs internet access. Prayer times and
+reminders work offline. No account, API key or paid service is required. Prefer trusted,
 free/open-source, business-usable .NET dependencies and keep logic understandable.
 Do not promise every IslamicFinder feature or every settlement without verified coverage.
 Prefer direct code and existing helpers; retain the failure handling and desktop
@@ -63,14 +64,16 @@ preserve existing published versions and binaries unless their exact change is c
   Center the city search placeholder and typed text vertically with space on both sides.
   Action buttons share the main window's green palette, rounded bordered shape,
   readable labels and hover/pressed/disabled states, with visible keyboard focus.
-- Public links: use https://github.com/Cophla/AthanTime.Net for the project and https://github.com/Cophla/AthanTime.Net/releases for downloads, including betas. General settings opens these through the OS browser on explicit user action. About provides a concise localized feature summary and explicitly clickable, visibly underlined project/download URLs. About renders the version in a separate LTR block so RTL text cannot reorder it. About, support drafts and package metadata carry the same approved links. Automatic online version checking remains a proposed optional feature.
+- Public links: use https://github.com/Cophla/AthanTime.Net for the project and https://github.com/Cophla/AthanTime.Net/releases for downloads, including betas. General settings opens these through the OS browser on explicit user action. About provides a concise localized feature summary and explicitly clickable, visibly underlined project/download URLs. About renders the version in a separate LTR block so RTL text cannot reorder it. About, support drafts and package metadata carry the same approved links.
 - Release identity: `Directory.Build.props` owns the semantic version. Current
-  source preparation is **1.0.2-beta.15**. Beta builds show a translated Beta label in the
+  source preparation is **1.0.2-beta.17**. Beta builds show a translated Beta label in the
   main header/window title in every language/theme. About, support drafts and
   package/setup display names retain the prerelease version; hide source-revision
   metadata in user-facing version strings. Keep install/profile/login/single-instance
   identities stable so release channels reuse the existing update/settings flow.
 - Calculation: Adhan astronomy, Sunni presets, Standard/Hanafi Asr, high-latitude rules.
+  After corrections, advance any remaining seconds to the next whole UTC minute.
+  Keep exact minutes. Display, countdowns and reminders use that same minute.
   Country conventions select only visible method/Asr/high-latitude options; manual
   choice stays available. No hidden corrections or timetable substitution.
 - Corrections: explicit ±60 minutes for each of the six rows, stored per stable
@@ -80,7 +83,12 @@ preserve existing published versions and binaries unless their exact change is c
   Hijri day correction remains global (±2).
 - Offline locations: bundled GeoNames `cities500`, country/place search, coordinates,
   population ranking and translated alternate names where available. Also allow
-  saved manual coordinates with a validated IANA zone and optional country code.
+  saved manual coordinates with an optional country code. Catalog cities use their
+  stored zones automatically. A custom location defaults to the computer's zone
+  mapped offline through bundled TZDB. Users can pick a zone from a catalog city
+  without changing their coordinates or the active location. The IANA ID editor
+  lives under Advanced and validates IDs before saving. When detection fails, the
+  form asks the user to choose a zone. Saving stores the zone with the location.
   Use a prebuilt read-only SQLite catalog with bounded query memory; do not load all
   places or build the search index at startup. Existing prayer settings and transfers remain JSON;
   movement-break settings and instructions use their separate per-user SQLite store.
@@ -98,8 +106,9 @@ preserve existing published versions and binaries unless their exact change is c
   case-insensitive; unknown languages use English and unknown keys remain visible.
   Switching language/theme preserves selections, prayer rows, values and drafts.
 - Prayer reminders: independent before/at/after settings for every row, including
-  sunrise; before/after durations 1–180 minutes. Before-prayer popups default to
-  15 minutes and are enabled for the five prayers; sunrise stays opt-in. Users
+  sunrise. Before/after durations range from 1 to 180 minutes. Show Stop audio
+  in an at-time popup only when audio is enabled and the recording exists.
+  Before-prayer popups default to 15 minutes for the five prayers. Sunrise stays opt-in. Users
   can choose 30 minutes or another supported value per row. Preserve saved choices.
   Notification settings must clearly separate before, exactly at the displayed
   prayer time, and after. Each has an independent enable switch; before/after
@@ -190,8 +199,19 @@ preserve existing published versions and binaries unless their exact change is c
   Tray, title-bar and taskbar icons use size-appropriate versions of the same green
   crescent/minaret motif; tiny details must not fragment at small display sizes.
 - Diagnostics/support: optional per-user `AthanTime/Logs`; disabling logging closes
-  the sink and deletes only app-owned logs, removing the directory only when empty.
-  Cleanup failures stay visible. Debug verbosity changes at runtime, not via a
+  the sink and deletes only app-owned logs and their cleanup marker. Remove the directory only when empty.
+  Log directory failures leave the app usable and show a localized message in
+  General. Export includes only app-owned log files and skips linked files.
+  Operation outcomes and failures go through the same setting-controlled sink
+  on all supported desktops. No routine event records raw searches, custom text
+  or user paths. Exception details may contain local information.
+  General controls the cleanup interval (0–30 days) and log retention (1–365 days).
+  Both default to seven days. Zero disables automatic deletion. The first check runs
+  with logging enabled and later checks resume from the last recorded UTC run,
+  including a catch-up check if the app was closed when due. Automatic cleanup deletes
+  app logs whose last write is strictly older than the retention period. Its schedule
+  and preferences are local to the device. Manual cleanup failures stay visible, and
+  automatic failures are reported through the logger. Debug verbosity changes at runtime, not via a
   separate user edition. Localized email drafts use the user's mail app and the
   public project mailbox `athantimedotnet@gmail.com` for suggestions, complaints
   and log sharing. Shipped configuration and its missing-setting fallback must agree.
@@ -305,6 +325,26 @@ preserve existing published versions and binaries unless their exact change is c
   startup. See [installation and updates](PACKAGING.md#installation-and-updates).
   Optional five-RID public-repository
   CI is build infrastructure, not a runtime dependency or installation test.
+
+## Version checks
+
+- Settings > General offers a manual check and an automatic notification opt-in.
+  Both use the public GitHub release list over HTTPS without authentication,
+  cookies or application settings in the request. GitHub receives the usual
+  network connection information. Core features continue to work offline.
+- Automatic checks start after the desktop opens and attempt at most once per
+  24 hours while the app runs, including minimized or in the tray. Persist the
+  attempt time even on failure. Cancel on exit or when automatic checks are
+  switched off. Keep one request in flight across both entry points.
+- Compare the most recent 30 releases by numeric version and beta number.
+  Recognize both `beta11` and `beta.11`. Ignore drafts, unknown tag formats and
+  betas on stable builds. Automatic notices appear once for each newer
+  discovered version. A manual result remains available in General until the
+  next check. Open the official release page only when the user clicks.
+- Limit network requests and response size. Show an offline or server error
+  in General without interrupting the clock or reminders. Automatic consent,
+  attempt time and notice history stay local to the profile and are cleared by
+  factory reset. Updates are downloaded and installed by the user.
 
 ## Linux desktop registration
 
@@ -442,8 +482,8 @@ See [movement-break help and design references](MOVEMENT-BREAKS.md).
   choices and reminder history stay local. Backups do not contain audio or logs.
 - New text Adhkar settings show readings for five seconds. Preserve saved display
   durations in both features. Settings > General controls the shared reading
-  highlight speed for new popups from 2 to 20 characters per second, initially 8.
-  Advance by grapheme, following the string direction and skipping spaces. Include
+  word highlight pace for new popups on a scale from 2 to 20. The default of 8
+  gives each word one second. Follow the text's direction and advance across whitespace. Include
   the speed in General and whole-app backups and preserve it when importing an older
   backup without the field. The popup's
   own short-lived timer controls the highlight and the existing app clock controls
@@ -462,8 +502,8 @@ See [movement-break help and design references](MOVEMENT-BREAKS.md).
   visible on every page; successful export or cancelled import cannot hide them.
 - Import reads/validates without applying, requires a resolvable selected location
   and user confirmation. Reject unrelated/malformed/future-schema JSON. Preserve
-  device `StartOnLogin`, `LoggingEnabled`, `DebugLoggingEnabled` and
-  `RecentPrayerAlerts`; clear imported pause/media selections/unapplied drafts,
+  device login, logging and log-retention preferences and `RecentPrayerAlerts`.
+  Clear imported pause/media selections/unapplied drafts,
   reset interval clocks, stop media and clear calculation caches before refresh.
 - Export cannot overwrite the active profile/backup/temp paths. JSON contains saved
   coordinates and local audio paths, not recordings or log files; disclose/review

@@ -39,7 +39,7 @@ public sealed class LocationRepository : ILocationRepository
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT value FROM metadata WHERE key = 'count'";
         Count = Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
-        _logger.LogInformation("Opened {LocationCount} offline places from SQLite {DatabasePath}", Count, path);
+        _logger.LogInformation("Opened {LocationCount} offline places from SQLite", Count);
     }
 
     /// <inheritdoc />
@@ -125,7 +125,7 @@ public sealed class LocationRepository : ILocationRepository
         var results = new List<LocationInfo>();
         using var reader = command.ExecuteReader();
         while (reader.Read()) results.Add(Read(reader));
-        _logger.LogDebug("Offline search for {Query} in {Language} returned {ResultCount} places", query, language, results.Count);
+        _logger.LogDebug("Offline search in {Language} returned {ResultCount} places", language, results.Count);
         return results;
     }
 

@@ -13,6 +13,20 @@ public sealed class PrayerCalculatorTests(IPrayerCalculator prayerCalculator)
 {
     private readonly IPrayerCalculator _prayerCalculator = prayerCalculator;
 
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(0, 1, 1)]
+    [InlineData(1, 0, 1)]
+    [InlineData(30, 0, 1)]
+    [InlineData(59, 0, 1)]
+    public void AdhanRoundingAdvancesOnlyWhenThereIsAFraction(int seconds, long ticks, int minutes)
+    {
+        var minute = new DateTime(2026, 11, 25, 23, 59, 0, DateTimeKind.Utc);
+        var scheduled = CalendarUtil.RoundedMinute(minute.AddSeconds(seconds).AddTicks(ticks));
+        Assert.Equal(minute.AddMinutes(minutes), scheduled);
+        Assert.Equal(DateTimeKind.Utc, scheduled.Kind);
+    }
+
     /// <summary>Checks chronology, qibla normalization, and solar-noon sanity in multiple hemispheres.</summary>
     [Theory]
     [InlineData("Makkah", "SA", 21.3891, 39.8579, "Asia/Riyadh", "Makkah", 2026, 9, 20)]
@@ -122,9 +136,9 @@ public sealed class PrayerCalculatorTests(IPrayerCalculator prayerCalculator)
         var calculationDifferences = new Dictionary<Prayer, int>
         {
             [Prayer.Fajr] = 4,
+            [Prayer.Sunrise] = -1,
             [Prayer.Asr] = 1,
-            [Prayer.Maghrib] = 1,
-            [Prayer.Isha] = -2
+            [Prayer.Isha] = -3
         };
         var correctionsForThisApp = Enum.GetValues<Prayer>().ToDictionary(
             prayer => prayer,

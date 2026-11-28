@@ -15,7 +15,9 @@ public sealed partial class MainViewModel
     private DispatcherTimer? _searchTimer;
     private string _manualName = "";
     private string _manualCountry = "";
-    private string _manualTimeZone = "Etc/UTC";
+    private readonly Lazy<string?> _computerTimeZone;
+    private string? _manualTimeZone;
+    private bool _isPickingManualTimeZone;
     private decimal? _manualLatitude;
     private decimal? _manualLongitude;
     private string _locationErrorKey = "";
@@ -251,7 +253,68 @@ public sealed partial class MainViewModel
 
     public string ManualName { get => _manualName; set => Set(ref _manualName, value); }
     public string ManualCountry { get => _manualCountry; set => Set(ref _manualCountry, value); }
-    public string ManualTimeZone { get => _manualTimeZone; set => Set(ref _manualTimeZone, value); }
+    /// <summary>The custom location's proposed IANA zone, initially mapped from this computer.</summary>
+    public string ManualTimeZone
+    {
+        get => _manualTimeZone ?? _computerTimeZone.Value ?? "";
+        set
+        {
+            if (!Set(ref _manualTimeZone, value ?? "")) return;
+            OnPropertyChanged(nameof(ManualTimeZoneLabel));
+            if (_locationErrorKey != "InvalidTimeZone") return;
+            _locationErrorKey = "";
+            OnPropertyChanged(nameof(LocationError));
+        }
+    }
+
+    /// <summary>Shows the current zone independently of the custom location draft.</summary>
+    public string LocationTimeZoneLabel => FormatTimeZone(_timeZone.Id);
+
+    /// <summary>Shows the proposed zone or explains how to choose one if detection fails.</summary>
+    public string ManualTimeZoneLabel => string.IsNullOrWhiteSpace(ManualTimeZone)
+        ? T("ChooseManualTimeZone") : FormatTimeZone(ManualTimeZone);
+
+    /// <summary>Routes the shared city search to the custom form while choosing a zone.</summary>
+    public bool IsPickingManualTimeZone
+    {
+        get => _isPickingManualTimeZone;
+        private set => Set(ref _isPickingManualTimeZone, value);
+    }
+
+    private string FormatTimeZone(string id)
+    {
+        // Etc/GMT IDs use the opposite sign from ordinary GMT offset labels.
+        if (id.StartsWith("Etc/GMT+", StringComparison.OrdinalIgnoreCase)
+            || id.StartsWith("Etc/GMT-", StringComparison.OrdinalIgnoreCase))
+            return string.Format(T("TimeZoneName"), id);
+        var name = id[(id.LastIndexOf('/') + 1)..].Replace('_', ' ');
+        return string.Format(T("TimeZoneName"), name);
+    }
+
+    /// <summary>Uses the existing catalog search to pick a zone without changing the active location.</summary>
+    public void BeginPickingManualTimeZone() => IsPickingManualTimeZone = true;
+
+    /// <summary>Restores normal city selection and preserves the custom form's draft.</summary>
+    public void CancelPickingManualTimeZone()
+    {
+        if (!IsPickingManualTimeZone) return;
+        IsPickingManualTimeZone = false;
+        SearchText = "";
+    }
+
+    /// <summary>Uses the catalog city's zone only, preserving the coordinates the user entered.</summary>
+    public void PickManualTimeZone(LocationResult result)
+    {
+        ManualTimeZone = result.Location.TimeZoneId;
+        CancelPickingManualTimeZone();
+    }
+
+    /// <summary>Resets the proposed zone to the computer's detected time zone.</summary>
+    public void UseComputerTimeZone()
+    {
+        ManualTimeZone = _timeZones.GetSystemZoneId() ?? "";
+        CancelPickingManualTimeZone();
+    }
     public decimal? ManualLatitude { get => _manualLatitude; set => Set(ref _manualLatitude, value); }
     public decimal? ManualLongitude { get => _manualLongitude; set => Set(ref _manualLongitude, value); }
     public IReadOnlyList<string> TimeZones => _manualLocations.TimeZones;
@@ -396,10 +459,10 @@ public sealed partial class MainViewModel
         var prayer = FindCurrentAndNext(daily, now).Next
             ?? Calculate(daily.Date.AddDays(1)).Times.First(time => time.Prayer == Prayer.Fajr);
         DismissTextAdhkar();
-        PrayerDue?.Invoke(this, CreatePrayerAlert(prayer, PrayerAlertMoment.AtTime));
-        var notification = _settings.PrayerNotifications[prayer.Prayer];
-        if (PrayerAudioEnabled && notification.AudioEnabled)
-            await PreviewAudioAsync(string.IsNullOrWhiteSpace(notification.AudioPath) ? "bundled:adhan" : notification.AudioPath);
+        var audioPath = GetPrayerAudioPath(prayer.Prayer, PrayerAlertMoment.AtTime);
+        PrayerDue?.Invoke(this, CreatePrayerAlert(prayer, PrayerAlertMoment.AtTime, audioPath));
+        if (audioPath is not null)
+            await _audioPlayer.PlayAsync(audioPath, AudioVolume);
         _logger.LogDebug("Tested prayer reminder for {Prayer}", prayer.Prayer);
     }
 

@@ -58,7 +58,7 @@ public sealed partial class SettingsService(ILogger<SettingsService> logger, Man
         SetStatus("", profile: true, clearTransfer: true);
         if (TryRead(_path, out var settings, out var futureSchema, out var primaryFailed))
         {
-            _logger.LogDebug("Loaded settings from {Path}", _path);
+            _logger.LogDebug("Loaded user settings");
             return settings!;
         }
 
@@ -66,7 +66,7 @@ public sealed partial class SettingsService(ILogger<SettingsService> logger, Man
         var backupFailed = false;
         if (!futureSchema && TryRead(_path + ".bak", out settings, out _, out backupFailed))
         {
-            _logger.LogWarning("Recovered settings from the last-known-good backup at {Path}", _path + ".bak");
+            _logger.LogWarning("Recovered user settings from the last-known-good backup");
             SetStatus("SettingsRecovered", profile: true);
             return settings!;
         }
@@ -74,7 +74,7 @@ public sealed partial class SettingsService(ILogger<SettingsService> logger, Man
         if (primaryFailed || backupFailed)
             SetStatus("SettingsLoadFailed", profile: true);
         else
-            _logger.LogInformation("No settings file exists at {Path}; defaults are used", _path);
+            _logger.LogInformation("No user settings file exists; defaults are used");
         var defaults = Normalize(LoadDefaults());
         // Never re-detect preferences after corruption, recovery or a schema mismatch.
         if (!primaryFailed && !backupFailed && !futureSchema) initializeFirstRun?.Invoke(defaults);
@@ -100,11 +100,11 @@ public sealed partial class SettingsService(ILogger<SettingsService> logger, Man
             if (string.Equals(_profileStatusKey, "SettingsSaveFailed", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(_profileStatusKey, "SettingsLoadFailed", StringComparison.OrdinalIgnoreCase))
                 SetStatus("", profile: true);
-            _logger.LogDebug("Saved settings to {Path}", _path);
+            _logger.LogDebug("Saved user settings");
         }
         catch (Exception exception) when (IsStorageFailure(exception))
         {
-            _logger.LogError(exception, "Settings could not be saved to {Path}", _path);
+            _logger.LogError(exception, "User settings could not be saved");
             SetStatus("SettingsSaveFailed", profile: true);
         }
     }
@@ -132,7 +132,7 @@ public sealed partial class SettingsService(ILogger<SettingsService> logger, Man
         }
         catch (Exception exception) when (IsStorageFailure(exception))
         {
-            _logger.LogWarning(exception, "Settings could not be read from {Path}", path);
+            _logger.LogWarning(exception, "Could not read {ProfileFile}", path == _path ? "the user settings file" : "the user settings backup");
             settings = null;
             failed = true;
             return false;
@@ -222,6 +222,8 @@ public sealed partial class SettingsService(ILogger<SettingsService> logger, Man
         settings.ReadingHighlightSpeed = Math.Clamp(settings.ReadingHighlightSpeed,
             AppSettings.MinimumReadingHighlightSpeed, AppSettings.MaximumReadingHighlightSpeed);
         settings.NotificationPauseMinutes = Math.Clamp(settings.NotificationPauseMinutes, 1, 1440);
+        settings.LogCleanupIntervalDays = Math.Clamp(settings.LogCleanupIntervalDays, 0, AppSettings.MaximumLogCleanupIntervalDays);
+        settings.LogRetentionDays = Math.Clamp(settings.LogRetentionDays, 1, AppSettings.MaximumLogRetentionDays);
         settings.SummerTimeOverrides = (settings.SummerTimeOverrides ?? [])
             .Where(pair => !string.IsNullOrWhiteSpace(pair.Key) && pair.Value is not null)
             .GroupBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)

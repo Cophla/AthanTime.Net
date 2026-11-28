@@ -26,6 +26,7 @@ coverage.opencover.xml
 *.gcdump
 *.dSYM/
 *.log
+athan-cleanup.utc
 AthanTime-logs*.zip
 AthanTime-settings*.json
 AthanTime-movement-breaks*.json

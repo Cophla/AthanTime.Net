@@ -249,6 +249,17 @@
               <CheckBox Content="{Binding DarkModeLabel}" IsChecked="{Binding UseDarkMode}" />
               <CheckBox Content="{Binding [EnableLogging]}" IsChecked="{Binding LoggingEnabled}" />
               <TextBlock Text="{Binding LoggingError}" Classes="caption" />
+              <StackPanel Spacing="6" IsEnabled="{Binding LoggingEnabled}">
+                <TextBlock Text="{Binding [LogCleanupIntervalDays]}" />
+                <NumericUpDown Name="LogCleanupIntervalInput" Value="{Binding LogCleanupIntervalDays}" Minimum="0" Maximum="30"
+                               Width="140" HorizontalAlignment="Left" FlowDirection="LeftToRight"
+                               AutomationProperties.Name="{Binding [LogCleanupIntervalDays]}" />
+                <TextBlock Text="{Binding [LogCleanupHelp]}" Classes="caption" />
+                <TextBlock Text="{Binding [LogRetentionDays]}" />
+                <NumericUpDown Name="LogRetentionInput" Value="{Binding LogRetentionDays}" Minimum="1" Maximum="365"
+                               Width="140" HorizontalAlignment="Left" FlowDirection="LeftToRight"
+                               AutomationProperties.Name="{Binding [LogRetentionDays]}" />
+              </StackPanel>
               <CheckBox Content="{Binding [DebugLogging]}" IsChecked="{Binding DebugLoggingEnabled}" IsEnabled="{Binding LoggingEnabled}" />
               <Button Name="EmailLogsButton" Content="{Binding [EmailLogs]}" Click="OnEmailLogs" />
               <CheckBox Content="{Binding CloseToTrayLabel}" IsChecked="{Binding CloseToTray}" />
@@ -264,6 +275,15 @@
                 <Button Name="ProjectPageButton" Content="{Binding [ProjectPage]}" Click="OnOpenProjectPage" Margin="0,4,8,4" />
                 <Button Name="ReleasesPageButton" Content="{Binding [ReleasesPage]}" Click="OnOpenReleasesPage" Margin="0,4,8,4" />
               </WrapPanel>
+              <CheckBox Name="NotifyAboutUpdatesInput" Content="{Binding [NotifyAboutUpdates]}" IsChecked="{Binding NotifyAboutUpdates}" />
+              <TextBlock Classes="caption" Text="{Binding [UpdateCheckHelp]}" TextWrapping="Wrap" />
+              <WrapPanel>
+                <Button Name="CheckForUpdatesButton" Content="{Binding [CheckForUpdates]}" Click="OnCheckForUpdates"
+                        IsEnabled="{Binding !IsCheckingForUpdates}" Margin="0,4,8,4" />
+                <Button Name="ViewUpdateButton" Content="{Binding [ViewUpdate]}" Click="OnViewUpdate"
+                        IsVisible="{Binding HasAvailableUpdate}" Margin="0,4,8,4" />
+              </WrapPanel>
+              <TextBlock Name="UpdateCheckStatus" Text="{Binding UpdateStatus}" TextWrapping="Wrap" />
               <Expander Header="{Binding [Feedback]}" Margin="0,5">
                 <StackPanel Spacing="10" Margin="0,10">
                   <TextBlock Text="{Binding [EmailHelp]}" Classes="caption" />
@@ -288,6 +308,10 @@
                   <TextBlock Classes="caption" Text="{Binding OfflineLabel}" Foreground="{DynamicResource AccentTextBrush}" />
                 </Border>
               </Grid>
+              <StackPanel IsVisible="{Binding IsPickingManualTimeZone}" Spacing="8">
+                <TextBlock Text="{Binding [PickTimeZoneByCity]}" TextWrapping="Wrap" />
+                <Button Content="{Binding [Cancel]}" Click="OnCancelPickTimeZone" />
+              </StackPanel>
               <TextBox Name="LocationSearchInput" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                        PlaceholderText="{Binding SearchPlaceLabel}" PlaceholderForeground="{DynamicResource MutedTextBrush}"
                        VerticalContentAlignment="Center" Padding="12,0" />
@@ -307,7 +331,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl></ScrollViewer>
               <TextBlock Text="{Binding NoResultsLabel}" IsVisible="{Binding ShowNoResults}" FontSize="12" Foreground="#8C6254" />
-              <Expander Header="{Binding [ManualLocation]}">
+              <Expander Name="ManualLocationEditor" Header="{Binding [ManualLocation]}" Collapsing="OnManualLocationCollapsing">
                 <StackPanel Spacing="8" Margin="0,10">
                   <TextBlock Text="{Binding [CoordinateHelp]}" Classes="caption" />
                   <TextBlock Text="{Binding [LocationName]}" />
@@ -316,12 +340,23 @@
                   <NumericUpDown Name="ManualLatitudeInput" Minimum="-90" Maximum="90" Increment="0.0001" FormatString="0.####" Value="{Binding ManualLatitude}" />
                   <TextBlock Text="{Binding [Longitude]}" />
                   <NumericUpDown Name="ManualLongitudeInput" Minimum="-180" Maximum="180" Increment="0.0001" FormatString="0.####" Value="{Binding ManualLongitude}" />
-                  <TextBlock Text="{Binding [TimeZone]}" />
-                  <AutoCompleteBox ItemsSource="{Binding TimeZones}" Text="{Binding ManualTimeZone, Mode=TwoWay}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" FlowDirection="LeftToRight" />
+                  <TextBlock Text="{Binding ManualTimeZoneLabel}" TextWrapping="Wrap" />
+                  <WrapPanel>
+                    <Button Content="{Binding [UseComputerTimeZone]}" Click="OnUseComputerTimeZone" Margin="0,0,8,8" />
+                    <Button Name="PickTimeZoneByCityButton" Content="{Binding [PickTimeZoneByCityButton]}" Click="OnPickTimeZoneByCity" Margin="0,0,8,8" />
+                  </WrapPanel>
+                  <Expander Name="AdvancedTimeZoneEditor" Header="{Binding [AdvancedTimeZone]}">
+                    <AutoCompleteBox Name="ManualTimeZoneInput" ItemsSource="{Binding TimeZones}"
+                                     IsVisible="{Binding #AdvancedTimeZoneEditor.IsExpanded}"
+                                     Text="{Binding ManualTimeZone, Mode=TwoWay}" FilterMode="ContainsOrdinal"
+                                     MinimumPrefixLength="0" FlowDirection="LeftToRight"
+                                     AutomationProperties.Name="{Binding [TimeZone]}" />
+                  </Expander>
                   <TextBlock Text="{Binding [CountryCode]}" />
                   <TextBox Text="{Binding ManualCountry}" MaxLength="2" FlowDirection="LeftToRight" />
                   <TextBlock Text="{Binding LocationError}" Foreground="{DynamicResource AccentTextBrush}" />
-                  <Button Content="{Binding [SaveLocation]}" Click="OnAddLocation" HorizontalAlignment="Stretch" />
+                  <Button Content="{Binding [SaveLocation]}" Click="OnAddLocation"
+                          IsEnabled="{Binding !IsPickingManualTimeZone}" HorizontalAlignment="Stretch" />
                 </StackPanel>
               </Expander>
               <Expander Header="{Binding [SavedLocations]}">
@@ -336,6 +371,7 @@
                 <StackPanel Spacing="3">
                   <TextBlock Text="{Binding LocationName}" FontWeight="Bold" />
                   <TextBlock Text="{Binding CountryName}" Foreground="{DynamicResource MutedTextBrush}" />
+                  <TextBlock Text="{Binding LocationTimeZoneLabel}" TextWrapping="Wrap" />
                   <TextBlock Text="{Binding Coordinates}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
                 </StackPanel>
               </Border>

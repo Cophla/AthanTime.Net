@@ -2,7 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
+using AthanTime.Net.Models;
+using AthanTime.Net.Services;
 using AthanTime.Net.ViewModels;
 
 namespace AthanTime.Net;
@@ -23,6 +27,34 @@ public class AppWindow : Window
     {
         var card = new Border { Classes = { "card" }, Margin = new Thickness(12), Child = body };
         Content = scroll ? new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = card } : card;
+    }
+}
+
+/// <summary>Shows a release notice without taking focus from the current activity.</summary>
+internal sealed class ReleaseNoticeWindow : AppWindow
+{
+    public ReleaseNoticeWindow(MainViewModel viewModel, PublishedUpdate release, Func<string, Task> openLink) : base(viewModel)
+    {
+        Width = 400;
+        SizeToContent = SizeToContent.Height;
+        ShowActivated = false;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Title = viewModel["UpdatesTitle"];
+        var message = new TextBlock
+        {
+            Text = string.Format(viewModel["NewVersionAvailable"], release.Version),
+            TextWrapping = TextWrapping.Wrap
+        };
+        var view = new Button { Content = viewModel["ViewUpdate"], Margin = new Thickness(0, 4, 8, 4) };
+        view.Click += async (_, _) =>
+        {
+            Close();
+            await openLink(release.Url);
+        };
+        var dismiss = new Button { Content = viewModel.OkLabel, Margin = new Thickness(0, 4, 8, 4) };
+        dismiss.Click += (_, _) => Close();
+        var buttons = new WrapPanel { Children = { view, dismiss } };
+        SetBody(new StackPanel { Spacing = 12, Children = { message, buttons } }, scroll: false);
     }
 }
 
@@ -92,15 +124,16 @@ public sealed class PrayerNotificationWindow : AppWindow
         var heading = new TextBlock { Text = alert.Title, Classes = { "caption" } };
         var message = new TextBlock { Text = alert.Message, FontSize = 22, FontWeight = FontWeight.Bold };
         var location = new TextBlock { Text = $"{alert.Time} · {alert.LocationName}", Classes = { "caption" } };
-        var stop = new Button();
-        stop.Bind(ContentControl.ContentProperty, new Binding("[StopAudio]"));
-        stop.Click += async (_, _) => await viewModel.StopAudioAsync();
-        var dismiss = new Button { Content = alert.DismissLabel };
-        dismiss.Click += (_, _) => Close();
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
-        stop.Margin = new Thickness(4);
-        dismiss.Margin = new Thickness(4);
-        buttons.Children.Add(stop);
+        if (alert.HasAudio)
+        {
+            var stop = new Button { Margin = new Thickness(4) };
+            stop.Bind(ContentControl.ContentProperty, new Binding("[StopAudio]"));
+            stop.Click += async (_, _) => await viewModel.StopAudioAsync();
+            buttons.Children.Add(stop);
+        }
+        var dismiss = new Button { Content = alert.DismissLabel, Margin = new Thickness(4) };
+        dismiss.Click += (_, _) => Close();
         buttons.Children.Add(dismiss);
         SetBody(new StackPanel { Spacing = 12, Children = { heading, message, location, buttons } });
     }
@@ -189,5 +222,54 @@ public sealed class TextAdhkarWindow : AppWindow
         var letter = text.FirstOrDefault(char.IsLetter);
         return letter is >= '\u0590' and <= '\u08ff' or >= '\ufb1d' and <= '\ufdff' or >= '\ufe70' and <= '\ufeff'
             ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+    }
+}
+
+/// <summary>Moves the reading highlight one whole word at a time.</summary>
+internal sealed class ReadingHighlight : SelectableTextBlock
+{
+    private readonly DispatcherTimer _timer;
+    private int _nextWordStart;
+
+    public ReadingHighlight(Window window, string text, double size, string name, int speed)
+    {
+        // The default pace gives each word one full second.
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds((double)AppSettings.DefaultReadingHighlightSpeed / speed) };
+        Text = text;
+        Name = name;
+        FontSize = size;
+        TextWrapping = TextWrapping.Wrap;
+        FlowDirection = TextAdhkarWindow.ReadingDirection(text);
+        Focusable = false;
+        IsHitTestVisible = false;
+        SelectionBrush = Brushes.Transparent;
+        this.Bind(SelectionForegroundBrushProperty, new DynamicResourceExtension("AccentTextBrush"));
+
+        window.Opened += (_, _) =>
+        {
+            _timer.Start();
+            Advance();
+        };
+        window.Closed += (_, _) => _timer.Stop();
+        _timer.Tick += (_, _) => Advance();
+    }
+
+    private void Advance()
+    {
+        var text = Text!;
+        while (_nextWordStart < text.Length && char.IsWhiteSpace(text[_nextWordStart]))
+            _nextWordStart++;
+        if (_nextWordStart == text.Length)
+        {
+            ClearSelection();
+            _timer.Stop();
+            return;
+        }
+
+        var start = _nextWordStart;
+        while (_nextWordStart < text.Length && !char.IsWhiteSpace(text[_nextWordStart]))
+            _nextWordStart++;
+        SelectionStart = start;
+        SelectionEnd = _nextWordStart;
     }
 }

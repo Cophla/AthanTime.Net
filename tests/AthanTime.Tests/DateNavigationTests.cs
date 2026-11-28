@@ -1,5 +1,6 @@
 using AthanTime.Net.Models;
 using AthanTime.Net.Services;
+using AthanTime.Net.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -10,6 +11,37 @@ namespace AthanTime.Tests;
 [Collection("UI")]
 public sealed class DateNavigationTests(UiTestHost ui, ViewModelHarness harness, IPrayerCalculator calculator)
 {
+    [Fact]
+    public Task SidonMaghribUsesTheRoundedMinuteForDisplayAndReminder() => ui.Run(() =>
+    {
+        var location = new LocationInfo("sidon-rounding", "Sidon", "LB", 33.5631, 35.3689, "Asia/Beirut");
+        var settings = harness.Settings.Value;
+        settings.LocationId = location.Id;
+        settings.SavedLocations = [location];
+        settings.LocationNeedsConfirmation = false;
+        settings.UseAutomaticConvention = false;
+        settings.MethodId = "Egypt";
+        settings.Use24HourClock = true;
+        settings.NotificationsEnabled = true;
+        settings.PrayerAudioEnabled = false;
+        foreach (var pair in settings.PrayerNotifications)
+        {
+            pair.Value.NotifyBefore = false;
+            pair.Value.NotifyAtTime = pair.Key == Prayer.Maghrib;
+            pair.Value.NotifyAfter = false;
+        }
+        harness.Clock.Now = new DateTimeOffset(2026, 9, 20, 15, 38, 59, TimeSpan.Zero);
+        using var vm = harness.Create(calculator: calculator);
+        var alerts = new List<PrayerAlert>();
+        vm.PrayerDue += (_, alert) => alerts.Add(alert);
+        vm.Tick();
+        Assert.Equal("18:39", vm.NextPrayerTime);
+        Assert.Empty(alerts);
+        harness.Clock.Now = harness.Clock.Now.AddSeconds(1);
+        vm.Tick();
+        Assert.Equal("18:39", Assert.Single(alerts).Time);
+    });
+
     [Fact]
     public Task PcDateJumpRefreshesSidonNextAthanAndRenderedCountdown() => ui.Run(() =>
     {
