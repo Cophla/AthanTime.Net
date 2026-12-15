@@ -29,7 +29,7 @@ public sealed class PortablePackageTests
             File.WriteAllText(Path.Combine(publish.FullName, "README.txt"), "User guide fixture");
             var plan = InstallerPlan.Create("portable", runtime, "1.2.3-beta.4", BuildHost.Windows);
             var archivePath = Path.Combine(directory.FullName, "test.zip");
-            PortablePackage.Create(publish.FullName, archivePath, plan, RecipeRepository(directory.FullName));
+            PortablePackage.Create(publish.FullName, archivePath, plan, _recipeRepository(directory.FullName));
             if (runtime != "win-x64")
             {
                 using var stream = File.OpenRead(archivePath);
@@ -82,7 +82,7 @@ public sealed class PortablePackageTests
                 File.Copy(Path.Combine(AppContext.BaseDirectory, "ShellRecipes", "linux", name), Path.Combine(folder, name));
             File.WriteAllText(Path.Combine(folder, "athan-time.png"), "Desktop icon fixture");
             File.WriteAllText(Path.Combine(folder, "AthanTime.Net"), "#!/bin/bash\nfor i in {1..100}; do\n if [ -f release ]; then echo survived > completed; exit 0; fi\n sleep .05\ndone\nexit 1\n");
-            await Run(directory.FullName, """
+            await _run(directory.FullName, """
                 uname() { echo Linux; }
                 export -f uname
                 bash "$APP/Install-Shortcut.sh"
@@ -114,7 +114,7 @@ public sealed class PortablePackageTests
             foreach (var name in new[] { "Launch-Athan-Time.sh", "Install-Shortcut.sh" })
                 File.Copy(Path.Combine(AppContext.BaseDirectory, "ShellRecipes", "linux", name), Path.Combine(directory.FullName, name));
             File.WriteAllText(Path.Combine(directory.FullName, "AthanTime.Net"), "fixture; never executed");
-            await Run(directory.FullName, """
+            await _run(directory.FullName, """
                 uname() { echo Linux; }
                 export -f uname
                 if bash "$APP/Install-Shortcut.sh"; then exit 1; fi
@@ -135,7 +135,7 @@ public sealed class PortablePackageTests
             Directory.CreateDirectory(executable);
             File.WriteAllText(Path.Combine(executable, "AthanTime.Net"), "fixture");
             File.Copy(Path.Combine(AppContext.BaseDirectory, "ShellRecipes", "macos", "Launch-Athan-Time.command"), Path.Combine(folder, "Launch-Athan-Time.command"));
-            await Run(directory.FullName, """
+            await _run(directory.FullName, """
                 uname() { echo Darwin; }
                 # exec cannot invoke an exported function, so place a fake open command on PATH.
                 mkdir "$APP/mock-bin"
@@ -169,7 +169,7 @@ public sealed class PortablePackageTests
                 export -f uname sudo apt-get apt-cache
                 bash "$APP/Install-Requirements.sh"
                 """.Replace("@ICU@", icu).Replace("@SSL@", ssl).Replace("@ALSA@", alsa);
-            await Run(directory.FullName, wrapper, directory.FullName);
+            await _run(directory.FullName, wrapper, directory.FullName);
             var commands = File.ReadAllLines(Path.Combine(directory.FullName, "apt-commands"));
             Assert.Equal("update", commands[0]);
             Assert.Contains(icu, commands[1]);
@@ -191,7 +191,7 @@ public sealed class PortablePackageTests
         {
             File.Copy(Path.Combine(AppContext.BaseDirectory, "ShellRecipes", "Remove-My-Settings.sh"), Path.Combine(directory.FullName, "Remove-My-Settings.sh"));
             File.WriteAllText(Path.Combine(directory.FullName, "AthanTime.Net"), "#!/bin/bash\nprintf '%s' \"$*\" > called\nexit " + result + "\n");
-            await Run(directory.FullName, """
+            await _run(directory.FullName, """
                 uname() { echo Linux; }
                 export -f uname
                 cd "$APP"
@@ -214,7 +214,7 @@ public sealed class PortablePackageTests
         finally { directory.Delete(true); }
     }
 
-    private static string RecipeRepository(string directory)
+    private static string _recipeRepository(string directory)
     {
         var assets = Directory.CreateDirectory(Path.Combine(directory, "AthanTime.Net", "Assets"));
         File.WriteAllText(Path.Combine(assets.FullName, "athan-icon.png"), "Desktop icon fixture");
@@ -229,7 +229,7 @@ public sealed class PortablePackageTests
         return directory;
     }
 
-    private static async Task Run(string directory, string script, string folder)
+    private static async Task _run(string directory, string script, string folder)
     {
         var wrapper = Path.Combine(directory, "fixture.sh");
         File.WriteAllText(wrapper, "set -e\n" + """

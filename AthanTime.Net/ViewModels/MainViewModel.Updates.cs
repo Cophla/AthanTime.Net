@@ -26,7 +26,7 @@ public sealed partial class MainViewModel
             _settings.NotifyAboutUpdates = value;
             if (!value && _automaticUpdateRequest) _updateRequest?.Cancel();
             _settingsService.Save(_settings);
-            OnPropertyChanged();
+            _onPropertyChanged();
         }
     }
 
@@ -35,7 +35,7 @@ public sealed partial class MainViewModel
 
     /// <summary>Shows the latest check result and refreshes when the app language changes.</summary>
     public string UpdateStatus => _availableUpdate is { } release
-        ? string.Format(T("NewVersionAvailable"), release.Version) : T(_updateStatusKey);
+        ? string.Format(_t("NewVersionAvailable"), release.Version) : _t(_updateStatusKey);
 
     /// <summary>Shows the release link only when a newer compatible release is available.</summary>
     public bool HasAvailableUpdate => _availableUpdate is not null;
@@ -44,16 +44,16 @@ public sealed partial class MainViewModel
     public string? AvailableUpdateUrl => _availableUpdate?.Url;
 
     /// <summary>Checks GitHub now on explicit user request.</summary>
-    public Task CheckForUpdatesAsync() => CheckForUpdatesAsync(automatic: false);
+    public Task CheckForUpdatesAsync() => _checkForUpdatesAsync(automatic: false);
 
-    private async Task CheckForUpdatesAsync(bool automatic)
+    private async Task _checkForUpdatesAsync(bool automatic)
     {
         if (_disposed || _releaseChecker is null || IsCheckingForUpdates) return;
         using var request = new CancellationTokenSource();
         _automaticUpdateRequest = automatic;
         _updateRequest = request;
-        OnPropertyChanged(nameof(IsCheckingForUpdates));
-        SetUpdateStatus("CheckingForUpdates");
+        _onPropertyChanged(nameof(IsCheckingForUpdates));
+        _setUpdateStatus("CheckingForUpdates");
         try
         {
             // Save the attempt before sending it so restarting the app cannot bypass the daily limit.
@@ -61,7 +61,7 @@ public sealed partial class MainViewModel
             _settingsService.Save(_settings);
             var release = await _releaseChecker.FindNewerAsync(App.ReleaseVersion, request.Token);
             if (_disposed || request.IsCancellationRequested) return;
-            SetUpdateStatus(release is null ? "NoUpdateAvailable" : "", release);
+            _setUpdateStatus(release is null ? "NoUpdateAvailable" : "", release);
             if (release is null || !ReleaseChecker.IsNewerThan(release.Version, _settings.LastNotifiedUpdateVersion)) return;
             _settings.LastNotifiedUpdateVersion = release.Version;
             _settingsService.Save(_settings);
@@ -72,7 +72,7 @@ public sealed partial class MainViewModel
             or InvalidOperationException or OperationCanceledException)
         {
             _logger.LogDebug("GitHub release check could not complete: {ErrorType}", exception.GetType().Name);
-            if (!_disposed) SetUpdateStatus("UpdateCheckUnavailable");
+            if (!_disposed) _setUpdateStatus("UpdateCheckUnavailable");
         }
         finally
         {
@@ -80,17 +80,17 @@ public sealed partial class MainViewModel
             _automaticUpdateRequest = false;
             if (!_disposed)
             {
-                if (request.IsCancellationRequested) SetUpdateStatus("");
-                OnPropertyChanged(nameof(IsCheckingForUpdates));
+                if (request.IsCancellationRequested) _setUpdateStatus("");
+                _onPropertyChanged(nameof(IsCheckingForUpdates));
             }
         }
     }
 
-    private void SetUpdateStatus(string key, PublishedUpdate? release = null)
+    private void _setUpdateStatus(string key, PublishedUpdate? release = null)
     {
         _updateStatusKey = key;
         _availableUpdate = release;
-        OnPropertyChanged(nameof(UpdateStatus));
-        OnPropertyChanged(nameof(HasAvailableUpdate));
+        _onPropertyChanged(nameof(UpdateStatus));
+        _onPropertyChanged(nameof(HasAvailableUpdate));
     }
 }

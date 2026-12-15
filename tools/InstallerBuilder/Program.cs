@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO.Compression;
 using System.Xml.Linq;
 using InstallerBuilder;
 
@@ -44,74 +43,7 @@ try
     Console.WriteLine($"{plan.Format}: {plan.Runtime} -> {output}");
     if (dryRun) return 0;
 
-    string signScript = Path.Combine(repository, "packaging", "windows", "Sign-Code.ps1");
-    if (plan.SignWindowsBinaries)
-    {
-        int result = Run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", signScript, "-CheckOnly"], repository);
-        if (result != 0) return result;
-    }
-
-    if (plan.Format == "portable")
-    {
-        string publishParent = Path.Combine(repository, "artifacts", "publish");
-        Directory.CreateDirectory(publishParent);
-        string publishDirectory = Path.Combine(publishParent, $"portable-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(publishDirectory);
-        try
-        {
-            int result = Run("dotnet", ["publish", Path.Combine(repository, "AthanTime.Net", "AthanTime.Net.csproj"),
-                "-c", "Release", "-r", plan.Runtime, "--self-contained", "true",
-                $"-p:Version={plan.Version}", "-p:PublishSingleFile=false", "-p:DebugType=None",
-                "-o", publishDirectory], repository);
-            if (result != 0) return result;
-            if (plan.SignWindowsBinaries)
-            {
-                // Publish can copy dependencies from NuGet; sign this final tree before archiving it.
-                result = Run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", signScript, "-Path", publishDirectory], repository);
-                if (result != 0) return result;
-            }
-            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-            string temporaryArchive = Path.Combine(Path.GetDirectoryName(output)!, Path.GetRandomFileName());
-            try
-            {
-                PortablePackage.Create(publishDirectory, temporaryArchive, plan, repository);
-                File.Move(temporaryArchive, output, true);
-            }
-            finally { if (File.Exists(temporaryArchive)) File.Delete(temporaryArchive); }
-        }
-        finally { Directory.Delete(publishDirectory, true); }
-    }
-    else
-    {
-        string? nsisCompiler = null;
-        if (host == BuildHost.Windows)
-        {
-            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
-            nsisCompiler = await new NsisCompiler(client).ResolveAsync(
-                Path.Combine(repository, "artifacts", "tools"), NsisCompiler.InstalledCandidates());
-            Console.WriteLine($"Using NSIS: {nsisCompiler}");
-        }
-        string script = host switch
-        {
-            BuildHost.Windows => Path.Combine(repository, "packaging", "windows", "build-installer.ps1"),
-            BuildHost.Linux => Path.Combine(repository, "packaging", "linux", "build-deb.sh"),
-            _ => Path.Combine(repository, "packaging", "macos", "build-app.sh")
-        };
-        string command = host == BuildHost.Windows ? "powershell.exe" : "bash";
-        string[] arguments = host switch
-        {
-            BuildHost.Windows => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script,
-                "-Version", plan.Version, "-NsisCompiler", nsisCompiler!],
-            BuildHost.Linux => [script, plan.Version, plan.Runtime == "linux-arm64" ? "arm64" : "amd64"],
-            _ => [script, plan.Version, plan.Runtime]
-        };
-        int result = Run(command, arguments, repository);
-        if (result != 0) return result;
-    }
-
-    if (!File.Exists(output)) throw new IOException($"Packaging finished without creating {output}.");
-    Console.WriteLine($"Created {output}");
-    return 0;
+    return await new InstallerBuild(Run, ResolveNsisAsync, Console.Out).ExecuteAsync(plan, repository, output);
 }
 catch (Exception exception)
 {
@@ -138,4 +70,11 @@ static int Run(string command, IEnumerable<string> arguments, string workingDire
     process.Start();
     process.WaitForExit();
     return process.ExitCode;
+}
+
+
+static async Task<string> ResolveNsisAsync(string cacheDirectory)
+{
+    using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+    return await new NsisCompiler(client).ResolveAsync(cacheDirectory, NsisCompiler.InstalledCandidates());
 }

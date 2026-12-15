@@ -30,7 +30,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [InlineData(Prayer.Sunrise, true, true, true, 15, 5)]
     public Task ReminderMomentsHaveIndependentSwitchesAndTiming(Prayer prayer, bool before, bool atTime, bool after, int minutesBefore, int minutesAfter) => ui.Run(() =>
     {
-        ConfigurePrayer(prayer);
+        _configurePrayer(prayer);
         harness.Settings.Value.PrayerNotifications[prayer].AudioPath = "bundled:adhan";
         var prayerUtc = new DateTimeOffset(2026, 9, 26, prayer == Prayer.Sunrise ? 6 : 12, 0, 0, TimeSpan.Zero);
         harness.Clock.Now = prayerUtc.AddMinutes(-minutesBefore).AddSeconds(-1);
@@ -42,17 +42,17 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
         vm.PrayerDue += (_, alert) => alerts.Add(alert);
         vm.Tick();
         Assert.Empty(alerts);
-        AdvanceSeconds(vm, 1); vm.Tick();
+        _advanceSeconds(vm, 1); vm.Tick();
         Assert.Equal(before ? 1 : 0, alerts.Count);
         Assert.Empty(harness.Audio.Played);
-        AdvanceSeconds(vm, minutesBefore * 60 - 1);
+        _advanceSeconds(vm, minutesBefore * 60 - 1);
         Assert.Equal(before ? 1 : 0, alerts.Count);
-        AdvanceSeconds(vm, 1); vm.Tick();
+        _advanceSeconds(vm, 1); vm.Tick();
         Assert.Equal((before ? 1 : 0) + (atTime ? 1 : 0), alerts.Count);
         Assert.Equal(atTime ? 1 : 0, harness.Audio.Played.Count);
-        AdvanceSeconds(vm, minutesAfter * 60 - 1);
+        _advanceSeconds(vm, minutesAfter * 60 - 1);
         Assert.DoesNotContain(alerts, alert => alert.Moment == PrayerAlertMoment.After);
-        AdvanceSeconds(vm, 1); vm.Tick();
+        _advanceSeconds(vm, 1); vm.Tick();
         var expected = new List<PrayerAlertMoment>();
         if (before) expected.Add(PrayerAlertMoment.Before);
         if (atTime) expected.Add(PrayerAlertMoment.AtTime);
@@ -70,7 +70,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [InlineData(30, false)]
     public Task BeforePrayerUsesConfiguredMinutesAndRespectsItsSwitch(int minutes, bool enabled) => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Dhuhr);
+        _configurePrayer(Prayer.Dhuhr);
         var prayerUtc = new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero);
         harness.Clock.Now = prayerUtc.AddMinutes(-minutes).AddSeconds(-1);
         using var vm = harness.Create();
@@ -82,7 +82,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
         vm.Tick();
         Assert.Empty(alerts);
         Assert.Empty(harness.Audio.Played);
-        AdvanceSeconds(vm, 1);
+        _advanceSeconds(vm, 1);
         vm.Tick();
         if (enabled)
         {
@@ -92,7 +92,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
         }
         else Assert.Empty(alerts);
         Assert.Empty(harness.Audio.Played);
-        AdvanceSeconds(vm, minutes * 60);
+        _advanceSeconds(vm, minutes * 60);
         vm.Tick();
         Assert.Single(alerts, alert => alert.Moment == PrayerAlertMoment.AtTime);
         Assert.Equal(enabled ? 2 : 1, alerts.Count);
@@ -109,7 +109,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [InlineData(Prayer.Sunrise, PrayerAlertMoment.After, 5)]
     public Task RestartWithinReminderMinuteDoesNotRepeatAudioOrNotification(Prayer prayer, PrayerAlertMoment moment, int offsetMinutes) => ui.Run(() =>
     {
-        ConfigurePrayer(prayer);
+        _configurePrayer(prayer);
         var notification = harness.Settings.Value.PrayerNotifications[prayer];
         notification.NotifyBefore = true;
         notification.NotifyAfter = true;
@@ -147,7 +147,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [Fact]
     public Task ClockReversalDoesNotRepeatDeliveredPrayer() => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Dhuhr);
+        _configurePrayer(Prayer.Dhuhr);
         harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero);
         using var vm = harness.Create();
         var alerts = new List<PrayerAlert>();
@@ -165,7 +165,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [Fact]
     public Task PrayerDoesNotFireBeforeItsExactUtcInstant() => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Fajr);
+        _configurePrayer(Prayer.Fajr);
         harness.Calculator.Fajr = new TimeOnly(12, 0, 30);
         harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 12, 0, 29, TimeSpan.Zero);
         using var vm = harness.Create();
@@ -173,7 +173,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
         vm.PrayerDue += (_, _) => delivered++;
         vm.Tick();
         Assert.Equal(0, delivered);
-        AdvanceSeconds(vm, 1);
+        _advanceSeconds(vm, 1);
         Assert.Equal(1, delivered);
         Assert.Single(harness.Audio.Played);
     });
@@ -182,7 +182,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [Fact]
     public Task RestoredReminderIdentityIgnoresCase() => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Dhuhr);
+        _configurePrayer(Prayer.Dhuhr);
         harness.Settings.Value.RecentPrayerAlerts = ["MANUAL-TEST:DHUHR:ATTIME:202609261200"];
         harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 12, 0, 15, TimeSpan.Zero);
         using var vm = harness.Create();
@@ -195,7 +195,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [Fact]
     public Task ReminderIdentityDoesNotDependOnSystemCalendar() => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Dhuhr);
+        _configurePrayer(Prayer.Dhuhr);
         harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero);
         var originalCulture = CultureInfo.CurrentCulture;
         try
@@ -214,7 +214,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [InlineData(20, 0)]
     public Task TimerGapSkipsMissedPrayerButAllowsAnEventDueAtResume(int resumedSecond, int expectedAlerts) => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Dhuhr);
+        _configurePrayer(Prayer.Dhuhr);
         harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 11, 59, 40, TimeSpan.Zero);
         using var vm = harness.Create();
         var alerts = 0;
@@ -235,14 +235,15 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [InlineData(-10)]
     public Task ClockGapRestartsAudioAndTextIntervalsWithoutCatchUp(int clockShiftMinutes) => ui.Run(() =>
     {
-        DisablePrayerAlerts();
+        _disablePrayerAlerts();
         harness.Settings.Value.Adhkar = new() { Enabled = true, IntervalMinutes = 1, AudioFiles = ["interval.ogg"] };
-        harness.Settings.Value.TextAdhkar = new() { Enabled = true, PauseMinutes = 1, DisplaySeconds = 120, Texts = ["First", "Second"] };
+        harness.Settings.Value.TextAdhkar = new() { Enabled = true, PauseMinutes = 1, DisplaySeconds = 120 };
+        harness.Settings.Value.TextAdhkar.Categories[AdhkarCategory.General].Texts = ["First", "Second"];
         using var vm = harness.Create();
         string? visible = null;
         vm.TextAdhkarChanged += (_, text) => visible = text;
         vm.Tick();
-        AdvanceSeconds(vm, 60);
+        _advanceSeconds(vm, 60);
         Assert.Equal("First", visible);
         Assert.Single(harness.Audio.Played);
         harness.Audio.IsBusy = false;
@@ -250,10 +251,10 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
         vm.Tick(); vm.Tick();
         Assert.Null(visible);
         Assert.Single(harness.Audio.Played);
-        AdvanceSeconds(vm, 59);
+        _advanceSeconds(vm, 59);
         Assert.Null(visible);
         Assert.Single(harness.Audio.Played);
-        AdvanceSeconds(vm, 1);
+        _advanceSeconds(vm, 1);
         Assert.Equal("First", visible);
         Assert.Equal(2, harness.Audio.Played.Count);
     });
@@ -264,7 +265,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [InlineData(true)]
     public Task ResumingPauseDoesNotReleaseSuppressedPrayerWithinItsMinute(bool manually) => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Dhuhr);
+        _configurePrayer(Prayer.Dhuhr);
         harness.Settings.Value.PrayerNotifications[Prayer.Dhuhr].NotifyAfter = true;
         harness.Settings.Value.PrayerNotifications[Prayer.Dhuhr].MinutesAfter = 1;
         harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 11, 59, 20, TimeSpan.Zero);
@@ -274,13 +275,13 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
         var alerts = new List<PrayerAlert>();
         vm.PrayerDue += (_, alert) => alerts.Add(alert);
         vm.Tick();
-        AdvanceSeconds(vm, 60);
+        _advanceSeconds(vm, 60);
         if (manually) vm.ToggleNotificationsPause();
         vm.Tick();
         Assert.False(vm.NotificationsPaused);
         Assert.Empty(alerts);
         Assert.Empty(harness.Audio.Played);
-        AdvanceSeconds(vm, 40);
+        _advanceSeconds(vm, 40);
         Assert.Equal(PrayerAlertMoment.After, Assert.Single(alerts).Moment);
         Assert.Empty(harness.Audio.Played);
     });
@@ -289,7 +290,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [Fact]
     public Task MidnightDoesNotClearDeliveredAdjacentDayIdentities() => ui.Run(() =>
     {
-        DisablePrayerAlerts();
+        _disablePrayerAlerts();
         harness.Calculator.Fajr = new TimeOnly(0, 5);
         harness.Calculator.Isha = new TimeOnly(23, 55);
         harness.Settings.Value.PrayerNotifications[Prayer.Fajr].NotifyBefore = true;
@@ -318,7 +319,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [Fact]
     public Task London2026AutumnRepeatedHourDoesNotRepeatPrayer() => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Fajr);
+        _configurePrayer(Prayer.Fajr);
         var london = new LocationInfo("london-fold", "London", "GB", 51.5074, -0.1278, "Europe/London");
         harness.Settings.Value.SavedLocations = [london];
         harness.Settings.Value.LocationId = london.Id;
@@ -340,7 +341,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [Fact]
     public Task DeliveredReminderLedgerKeepsOnlyTheLatest128Identities() => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Dhuhr);
+        _configurePrayer(Prayer.Dhuhr);
         harness.Settings.Value.RecentPrayerAlerts = Enumerable.Range(0, 128).Select(index => $"old-{index}").ToList();
         harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero);
         using var vm = harness.Create();
@@ -355,7 +356,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [Fact]
     public Task ReminderMessagesUseAllEightSelectedLanguages() => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Dhuhr);
+        _configurePrayer(Prayer.Dhuhr);
         harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero);
         using var vm = harness.Create();
         PrayerAlert? delivered = null;
@@ -381,7 +382,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
     [InlineData(PrayerAlertMoment.After, 6, 5, "AfterSunriseMessage")]
     public Task SunriseRemindersUseSunriseWordingInEveryLanguage(PrayerAlertMoment moment, int hour, int minute, string messageKey) => ui.Run(() =>
     {
-        ConfigurePrayer(Prayer.Sunrise);
+        _configurePrayer(Prayer.Sunrise);
         harness.Settings.Value.Use24HourClock = true;
         var settings = harness.Settings.Value.PrayerNotifications[Prayer.Sunrise];
         settings.NotifyBefore = moment == PrayerAlertMoment.Before;
@@ -412,16 +413,16 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
         Assert.Equal(moment == PrayerAlertMoment.AtTime ? 8 : 0, harness.Audio.Played.Count);
     });
 
-    private void ConfigurePrayer(Prayer prayer)
+    private void _configurePrayer(Prayer prayer)
     {
-        DisablePrayerAlerts();
+        _disablePrayerAlerts();
         var notification = harness.Settings.Value.PrayerNotifications[prayer];
         notification.NotifyAtTime = true;
         notification.AudioEnabled = true;
         notification.AudioPath = "prayer.ogg";
     }
 
-    private void DisablePrayerAlerts()
+    private void _disablePrayerAlerts()
     {
         foreach (var notification in harness.Settings.Value.PrayerNotifications.Values)
         {
@@ -431,7 +432,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
         }
     }
 
-    private void AdvanceSeconds(MainViewModel vm, int seconds)
+    private void _advanceSeconds(MainViewModel vm, int seconds)
     {
         for (var second = 0; second < seconds; second++)
         {

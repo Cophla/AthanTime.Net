@@ -30,7 +30,7 @@ public sealed class LocalizationServiceTests(ILocalizationService localizationSe
             {
                 Assert.True(languages[language.Code].TryGetValue(key, out var value), $"Missing {key} in {language.Code}");
                 Assert.False(string.IsNullOrWhiteSpace(value));
-                Assert.Equal(value, _localizationService.Get(language.Code.ToUpperInvariant(), key.ToLowerInvariant()));
+                Assert.Equal(value, _localizationService[language.Code.ToUpperInvariant(), key.ToLowerInvariant()]);
             }
         }
     }
@@ -40,15 +40,15 @@ public sealed class LocalizationServiceTests(ILocalizationService localizationSe
     [InlineData("en-US", "SunriseReminder")]
     [InlineData("", "AboutText")]
     public void UnknownLanguagesUseEnglish(string language, string key) =>
-        Assert.Equal(_localizationService.Get("en", key), _localizationService.Get(language, key));
+        Assert.Equal(_localizationService["en", key], _localizationService[language, key]);
 
     [Fact]
     public void UnknownKeysRemainVisible()
     {
         const string key = "Unknown.Caption";
         foreach (var language in LocalizationService.Languages)
-            Assert.Equal(key, _localizationService.Get(language.Code, key));
-        Assert.Equal(key, _localizationService.Get("unknown-language", key));
+            Assert.Equal(key, _localizationService[language.Code, key]);
+        Assert.Equal(key, _localizationService["unknown-language", key]);
     }
 
     /// <summary>Checks that every language provides each text used by the main screen.</summary>
@@ -88,13 +88,13 @@ public sealed class LocalizationServiceTests(ILocalizationService localizationSe
     [InlineData("ur", "طلوع آفتاب کی یاد دہانی", "نماز")]
     public void SunriseCaptionsDescribeATimeMarker(string language, string expectedTitle, string prayerWord)
     {
-        Assert.Equal(expectedTitle, _localizationService.Get(language, "SunriseReminder"));
-        Assert.NotEqual(_localizationService.Get(language, "PrayerReminder"), expectedTitle);
+        Assert.Equal(expectedTitle, _localizationService[language, "SunriseReminder"]);
+        Assert.NotEqual(_localizationService[language, "PrayerReminder"], expectedTitle);
         string[] keys = ["NotifyBeforeSunrise", "NotifyAtSunrise", "NotifyAfterSunrise", "AtSunriseTiming",
             "SunriseReminder", "BeforeSunriseMessage", "AtSunriseMessage", "AfterSunriseMessage"];
         foreach (string key in keys)
         {
-            string text = _localizationService.Get(language, key);
+            string text = _localizationService[language, key];
             Assert.NotEqual(key, text);
             Assert.False(text.Contains(prayerWord, StringComparison.OrdinalIgnoreCase), $"Prayer wording in {language}/{key}: {text}");
         }

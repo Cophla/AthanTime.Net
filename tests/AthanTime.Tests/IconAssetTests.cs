@@ -11,7 +11,7 @@ public sealed class IconAssetTests
     [InlineData("athan-icon-small.svg", "0 0 32 32")]
     public void SvgSources_AreSelfContainedVectorArtwork(string name, string viewport)
     {
-        var svg = XDocument.Load(Asset(name)).Root!;
+        var svg = XDocument.Load(_asset(name)).Root!;
         XNamespace ns = "http://www.w3.org/2000/svg";
         Assert.Equal(ns + "svg", svg.Name);
         Assert.Equal(viewport, (string?)svg.Attribute("viewBox"));
@@ -27,7 +27,7 @@ public sealed class IconAssetTests
     [Fact]
     public void Png_PreservesMintArtworkAndTransparentOpenings()
     {
-        using var bitmap = SKBitmap.Decode(Asset("athan-icon.png"));
+        using var bitmap = SKBitmap.Decode(_asset("athan-icon.png"));
         Assert.Equal(910, bitmap.Width);
         Assert.Equal(910, bitmap.Height);
         Assert.Equal(new SKColor(0x79, 0xD8, 0xB4), bitmap.GetPixel(90, 470));
@@ -39,7 +39,7 @@ public sealed class IconAssetTests
     [Fact]
     public void Ico_ContainsDecodableTransparentFramesForDesktopSizes()
     {
-        byte[] bytes = File.ReadAllBytes(Asset("athan-icon.ico"));
+        byte[] bytes = File.ReadAllBytes(_asset("athan-icon.ico"));
         using var reader = new BinaryReader(new MemoryStream(bytes));
         Assert.Equal(0, reader.ReadUInt16());
         Assert.Equal(1, reader.ReadUInt16());
@@ -65,21 +65,21 @@ public sealed class IconAssetTests
             Assert.Equal((byte)0, frame.GetPixel(0, 0).Alpha);
             Assert.Equal((byte)0, frame.GetPixel(size - 1, size - 1).Alpha);
             Assert.Contains(frame.Pixels, pixel => pixel.Alpha > 0);
-            if (size <= 64) AssertSolidMinaret(frame);
+            if (size <= 64) _assertSolidMinaret(frame);
         }
     }
 
     [Fact]
     public void NonWindowsDesktopPng_IsCompactWithASolidMinaret()
     {
-        using var bitmap = SKBitmap.Decode(Asset("athan-icon-desktop.png"));
+        using var bitmap = SKBitmap.Decode(_asset("athan-icon-desktop.png"));
         Assert.Equal(64, bitmap.Width);
         Assert.Equal(64, bitmap.Height);
         Assert.Equal((byte)0, bitmap.GetPixel(0, 0).Alpha);
-        AssertSolidMinaret(bitmap);
+        _assertSolidMinaret(bitmap);
     }
 
-    private static void AssertSolidMinaret(SKBitmap bitmap)
+    private static void _assertSolidMinaret(SKBitmap bitmap)
     {
         // Tiny cutouts must not break the shaft into scattered pixels at native desktop sizes.
         int x = 18 * bitmap.Width / 32;
@@ -87,5 +87,5 @@ public sealed class IconAssetTests
             Assert.True(bitmap.GetPixel(x, y).Alpha >= 160, $"Broken minaret at {bitmap.Width}px, row {y}.");
     }
 
-    private static string Asset(string name) => Path.Combine(AppContext.BaseDirectory, "ReferenceData", name);
+    private static string _asset(string name) => Path.Combine(AppContext.BaseDirectory, "ReferenceData", name);
 }

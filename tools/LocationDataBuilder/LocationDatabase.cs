@@ -41,7 +41,7 @@ internal static class LocationDatabase
                 command.Parameters.Clear();
                 command.Parameters.AddWithValue("$code", country.Name);
                 command.Parameters.AddWithValue("$names", country.Value.GetRawText());
-                command.Parameters.AddWithValue("$normalized", NormalizedNames(country.Value));
+                command.Parameters.AddWithValue("$normalized", _normalizedNames(country.Value));
                 command.ExecuteNonQuery();
             }
             command.CommandText = "INSERT INTO locations VALUES(" +
@@ -62,7 +62,7 @@ internal static class LocationDatabase
                     place.GetProperty("latitude").GetDouble(), place.GetProperty("longitude").GetDouble(),
                     place.GetProperty("timeZoneId").GetString()!, place.GetProperty("population").GetInt32(),
                     hasNames ? names.GetRawText() : "{}", LocationSearch.Normalize(city), LocationSearch.Normalize(code),
-                    hasNames ? NormalizedNames(names) : "{}", alternatives,
+                    hasNames ? _normalizedNames(names) : "{}", alternatives,
                     LocationSearch.Normalize(city + '\u001f' + code + '\u001f' + alternatives)];
                 for (var i = 0; i < values.Length; i++) command.Parameters[i].Value = values[i];
                 command.ExecuteNonQuery();
@@ -93,6 +93,6 @@ internal static class LocationDatabase
         finally { File.Delete(temporaryArchive); }
     }
 
-    private static string NormalizedNames(JsonElement names) => JsonSerializer.Serialize(
+    private static string _normalizedNames(JsonElement names) => JsonSerializer.Serialize(
         names.EnumerateObject().ToDictionary(x => x.Name.ToLowerInvariant(), x => LocationSearch.Normalize(x.Value.GetString()!)));
 }

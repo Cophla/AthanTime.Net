@@ -57,7 +57,9 @@ public sealed class ExitAndStartupUiTests(UiTestHost ui, ViewModelHarness harnes
             window.FindControl<TabControl>("MainPages")!.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
             window.FindControl<Button>("ResetProfileButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var dialog = Assert.Single(window.OwnedWindows);
+            var dialog = Assert.IsAssignableFrom<AppWindow>(Assert.Single(window.OwnedWindows));
+            Assert.Same(window, dialog.Owner);
+            Assert.Equal(WindowStartupLocation.CenterOwner, dialog.WindowStartupLocation);
             Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == vm["ResetProfileConfirm"]);
             dialog.GetVisualDescendants().OfType<Button>()
                 .Single(button => Equals(button.Content, vm[confirmReset ? "ResetProfile" : "Cancel"]))
@@ -66,7 +68,9 @@ public sealed class ExitAndStartupUiTests(UiTestHost ui, ViewModelHarness harnes
 
             if (blocked)
             {
-                var failure = Assert.Single(window.OwnedWindows);
+                var failure = Assert.IsAssignableFrom<AppWindow>(Assert.Single(window.OwnedWindows));
+                Assert.Same(window, failure.Owner);
+                Assert.Equal(WindowStartupLocation.CenterOwner, failure.WindowStartupLocation);
                 Assert.Contains(failure.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == vm["ResetProfileFailed"]);
                 failure.Close();
                 Dispatcher.UIThread.RunJobs();
@@ -510,22 +514,34 @@ public sealed class ExitAndStartupUiTests(UiTestHost ui, ViewModelHarness harnes
         finally { window.ForceClose = true; window.Close(); }
     });
 
-    [Fact]
-    public Task CancelingExitKeepsMainWindowOpen() => ui.RunAsync(async () =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task OwnedExitDialogClosesMainWindowOnlyAfterConfirmation(bool confirm) => ui.RunAsync(async () =>
     {
         using var vm = harness.Create();
-        var window = new MainWindow(vm, logger);
+        var window = new MainWindow(vm, logger) { CanHideToTray = true };
         Assert.Equal(WindowStartupLocation.CenterScreen, window.WindowStartupLocation);
         window.Show();
         try
         {
             var pending = window.RequestExitAsync();
-            var dialog = Assert.Single(window.OwnedWindows);
-            var cancel = dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, vm["Cancel"]));
-            cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await pending;
-            Assert.False(window.ForceClose);
+            var dialog = Assert.IsAssignableFrom<AppWindow>(Assert.Single(window.OwnedWindows));
+            Assert.Same(window, dialog.Owner);
+            Assert.Equal(WindowStartupLocation.CenterOwner, dialog.WindowStartupLocation);
+            Assert.Equal(vm["ExitConfirmTitle"], dialog.Title);
             Assert.True(window.IsVisible);
+            Assert.False(window.ForceClose);
+
+            var caption = confirm ? vm.TrayExitLabel : vm["Cancel"];
+            var action = Assert.Single(dialog.GetVisualDescendants().OfType<Button>(),
+                button => Equals(button.Content, caption));
+            action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await pending;
+
+            Assert.False(dialog.IsVisible);
+            Assert.Equal(confirm, window.ForceClose);
+            Assert.Equal(!confirm, window.IsVisible);
         }
         finally { window.ForceClose = true; window.Close(); }
     });

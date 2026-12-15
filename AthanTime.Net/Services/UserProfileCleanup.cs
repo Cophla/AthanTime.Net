@@ -29,7 +29,7 @@ public sealed class UserProfileCleanup(string directory, ILoginStartupService lo
             var root = Path.GetFullPath(directory);
             var logDirectories = OperatingSystem.IsWindows() ? new[] { Path.Combine(root, "Logs") }
                 : new[] { Path.Combine(root, "Logs"), Path.Combine(root, "logs") };
-            if (IsLink(root) || logDirectories.Any(IsLink)) return RefuseLink();
+            if (_isLink(root) || logDirectories.Any(_isLink)) return _refuseLink();
             var files = new[] { "settings.json.bak", "settings.json.tmp", "settings.json.bak.tmp",
                 "window-position.json", "window-position.json.tmp", "movement-reminders.db", "movement-reminders.db-journal",
                 "movement-reminders.db-wal", "movement-reminders.db-shm" }.Select(name => Path.Combine(root, name)).ToList();
@@ -41,13 +41,13 @@ public sealed class UserProfileCleanup(string directory, ILoginStartupService lo
             // Remove the primary settings file last so an earlier failure keeps the active settings.
             files.Add(Path.Combine(root, "settings.json"));
             // Validate before deleting anything; never traverse linked profile/log locations.
-            if (files.Any(IsLink)) return RefuseLink();
+            if (files.Any(_isLink)) return _refuseLink();
             if (files.Any(Directory.Exists)) throw new IOException("An owned profile file path is a directory.");
             loginStartup.SetEnabled(false);
             foreach (var file in files)
                 if (Path.Exists(file)) File.Delete(file);
-            foreach (var logs in logDirectories) RemoveIfEmpty(logs);
-            RemoveIfEmpty(root);
+            foreach (var logs in logDirectories) _removeIfEmpty(logs);
+            _removeIfEmpty(root);
             logger.LogInformation("Removed app-owned current-user settings; unrelated files retained");
             return UserProfileCleanupResult.Success;
         }
@@ -60,16 +60,16 @@ public sealed class UserProfileCleanup(string directory, ILoginStartupService lo
         }
     }
 
-    private UserProfileCleanupResult RefuseLink()
+    private UserProfileCleanupResult _refuseLink()
     {
         logger.LogWarning("Profile cleanup refused a linked file or directory before deletion");
         return UserProfileCleanupResult.LinkedPath;
     }
 
-    private static bool IsLink(string path) =>
+    private static bool _isLink(string path) =>
         Path.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
 
-    private static void RemoveIfEmpty(string path)
+    private static void _removeIfEmpty(string path)
     {
         if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path);
     }

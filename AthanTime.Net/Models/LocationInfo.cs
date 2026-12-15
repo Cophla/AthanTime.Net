@@ -14,13 +14,13 @@ public sealed record LocationInfo(
 {
     /// <summary>Gets the localized city name using a case-insensitive language lookup.</summary>
     public string Name(string language) =>
-        FindLocalizedName(Names, language) ?? City;
+        _findLocalizedName(Names, language) ?? City;
 
     /// <summary>Gets the localized country name using a case-insensitive language lookup.</summary>
     public string CountryName(string language) =>
-        FindLocalizedName(CountryNames, language) ?? CountryCode;
+        _findLocalizedName(CountryNames, language) ?? CountryCode;
 
     /// <summary>Finds one localized value without depending on the source dictionary comparer.</summary>
-    private static string? FindLocalizedName(IReadOnlyDictionary<string, string>? names, string language) =>
+    private static string? _findLocalizedName(IReadOnlyDictionary<string, string>? names, string language) =>
         names?.FirstOrDefault(item => item.Key.Equals(language, StringComparison.OrdinalIgnoreCase)).Value;
 }

@@ -24,7 +24,7 @@ public sealed class ViewModelHarness(IPrayerConventionRepository conventions, IL
         locationRepository ?? locations, localization, hijri, Settings,
         logger, zoneService is null ? manual : new ManualLocationService(zoneService), Audio, adhkar, Clock,
         textAdhkar, defaultAdhkar, loggingLevel, loginStartup, zoneService ?? timeZones,
-        movementRepository ?? new MemoryMovementRepository(), releaseChecker);
+        movementRepository ?? new MemoryMovementRepository(), new MovementBreakScheduler(), releaseChecker);
 }
 
 /// <summary>Isolates movement preferences from real profiles and counts database boundaries.</summary>
@@ -71,6 +71,7 @@ public sealed class MemorySettings : ISettingsService
         PrayerNotifications = Enum.GetValues<Prayer>().ToDictionary(prayer => prayer, _ => new PrayerNotificationSettings())
     };
     public int Saves { get; private set; }
+    public int ProfileLoads { get; private set; }
     /// <inheritdoc />
     public string StatusKey { get; private set; } = "";
     /// <inheritdoc />
@@ -78,7 +79,7 @@ public sealed class MemorySettings : ISettingsService
     /// <summary>Reports a deterministic storage outcome without accessing the filesystem.</summary>
     public void ReportStatus(string key) { StatusKey = key; StatusChanged?.Invoke(this, EventArgs.Empty); }
     /// <inheritdoc />
-    public AppSettings Load() => Value;
+    public AppSettings Load() { ProfileLoads++; return Value; }
     /// <inheritdoc />
     public void Save(AppSettings settings) => Saves++;
     /// <inheritdoc />

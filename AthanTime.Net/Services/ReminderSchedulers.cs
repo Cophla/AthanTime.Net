@@ -49,7 +49,7 @@ public sealed class TextAdhkarScheduler
     public void Reset() { CurrentText = null; _next = null; _hideAt = null; _index = 0; IsPreview = false; }
 
     /// <summary>Updates the visible text. Returns true only when a window must open or close.</summary>
-    public bool Tick(TextAdhkarSettings settings, DateTimeOffset now, IReadOnlyList<string>? defaultTexts = null)
+    public bool Tick(TextAdhkarSettings settings, DateTimeOffset now, IReadOnlyList<string> texts)
     {
         if (IsPreview)
         {
@@ -57,8 +57,7 @@ public sealed class TextAdhkarScheduler
             Dismiss(settings, now);
             return true;
         }
-        var texts = settings.Texts.Count > 0 ? settings.Texts : defaultTexts ?? [];
-        if (!settings.Enabled || texts.Count == 0)
+        if (!settings.Enabled)
         {
             var wasVisible = CurrentText is not null;
             Reset();
@@ -69,6 +68,12 @@ public sealed class TextAdhkarScheduler
             if (now < _hideAt) return false;
             Dismiss(settings, now);
             return true;
+        }
+        if (texts.Count == 0)
+        {
+            _next = null;
+            _index = 0;
+            return false;
         }
         _next ??= now.AddMinutes(Math.Clamp(settings.PauseMinutes, 1, 1440));
         if (now < _next) return false;

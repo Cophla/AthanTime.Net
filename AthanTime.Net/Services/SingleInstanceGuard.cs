@@ -13,11 +13,11 @@ namespace AthanTime.Net.Services;
 public sealed class SingleInstanceGuard : IDisposable
 {
     // Keep these wire values stable: a running copy may receive a request from an updated executable.
-    private const int ActivationSignature = 0x41544831;
-    private const byte ShowWindowCommand = 1;
-    private const byte AcceptedResponse = 1;
-    private const byte ReceiptCommand = 2;
-    private const byte ShutdownCommand = 3;
+    private const int _ACTIVATION_SIGNATURE = 0x41544831;
+    private const byte _SHOW_WINDOW_COMMAND = 1;
+    private const byte _ACCEPTED_RESPONSE = 1;
+    private const byte _RECEIPT_COMMAND = 2;
+    private const byte _SHUTDOWN_COMMAND = 3;
 
     private Mutex? _mutex;
     private readonly string _applicationId;
@@ -53,7 +53,7 @@ public sealed class SingleInstanceGuard : IDisposable
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
-        if (!await RequestCommandAsync(ShutdownCommand, applicationId, timeout.Token, null).ConfigureAwait(false)) return false;
+        if (!await _requestCommandAsync(_SHUTDOWN_COMMAND, applicationId, timeout.Token, null).ConfigureAwait(false)) return false;
         try
         {
             while (true)
@@ -133,9 +133,9 @@ public sealed class SingleInstanceGuard : IDisposable
             {
                 _activationStop?.Dispose();
                 _activationStop = new CancellationTokenSource();
-                _activationPipe = CreateActivationPipe();
+                _activationPipe = _createActivationPipe();
                 _activationFailure = null;
-                _activationTask = ListenForActivationAsync(_activationPipe, _activationStop.Token);
+                _activationTask = _listenForActivationAsync(_activationPipe, _activationStop.Token);
             }
             catch (Exception exception) when (exception is IOException or SocketException or UnauthorizedAccessException or PlatformNotSupportedException)
             { _activationFailure = exception; }
@@ -164,9 +164,9 @@ public sealed class SingleInstanceGuard : IDisposable
     /// <summary>Requests activation without creating a host or profile; a missing/older primary or denied channel returns false within five seconds.</summary>
     public static async Task<bool> RequestActivationAsync(string applicationId = "org.athantime.net",
         CancellationToken cancellationToken = default, Action<int>? allowForeground = null)
-        => await RequestCommandAsync(ShowWindowCommand, applicationId, cancellationToken, allowForeground).ConfigureAwait(false);
+        => await _requestCommandAsync(_SHOW_WINDOW_COMMAND, applicationId, cancellationToken, allowForeground).ConfigureAwait(false);
 
-    private static async Task<bool> RequestCommandAsync(byte command, string applicationId,
+    private static async Task<bool> _requestCommandAsync(byte command, string applicationId,
         CancellationToken cancellationToken, Action<int>? allowForeground)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(applicationId);
@@ -178,15 +178,15 @@ public sealed class SingleInstanceGuard : IDisposable
             {
                 try
                 {
-                    using var pipe = new NamedPipeClientStream(".", ActivationPipeName(applicationId), PipeDirection.InOut,
+                    using var pipe = new NamedPipeClientStream(".", _activationPipeName(applicationId), PipeDirection.InOut,
                         PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                     await pipe.ConnectAsync(timeout.Token).ConfigureAwait(false);
                     var greeting = new byte[8];
                     await pipe.ReadExactlyAsync(greeting, timeout.Token).ConfigureAwait(false);
-                    if (BinaryPrimitives.ReadInt32LittleEndian(greeting) != ActivationSignature) return false;
+                    if (BinaryPrimitives.ReadInt32LittleEndian(greeting) != _ACTIVATION_SIGNATURE) return false;
                     int processId = BinaryPrimitives.ReadInt32LittleEndian(greeting.AsSpan(4));
                     if (processId <= 0) return false;
-                    if (command == ShowWindowCommand)
+                    if (command == _SHOW_WINDOW_COMMAND)
                     {
                         if (allowForeground is not null) allowForeground(processId);
                         else if (OperatingSystem.IsWindows()) AllowSetForegroundWindow(processId);
@@ -202,9 +202,9 @@ public sealed class SingleInstanceGuard : IDisposable
                     var accepted = new byte[1];
                     await pipe.ReadExactlyAsync(accepted, timeout.Token).ConfigureAwait(false);
                     // Let the server close only after the acknowledgement was read; a show request is idempotent.
-                    try { await pipe.WriteAsync(new byte[] { ReceiptCommand }, timeout.Token).ConfigureAwait(false); }
+                    try { await pipe.WriteAsync(new byte[] { _RECEIPT_COMMAND }, timeout.Token).ConfigureAwait(false); }
                     catch (Exception exception) when (exception is IOException or OperationCanceledException) { }
-                    return accepted[0] == AcceptedResponse;
+                    return accepted[0] == _ACCEPTED_RESPONSE;
                 }
                 catch (Exception exception) when (exception is IOException or SocketException)
                 {
@@ -217,10 +217,10 @@ public sealed class SingleInstanceGuard : IDisposable
             or PlatformNotSupportedException or System.ComponentModel.Win32Exception or InvalidOperationException or ArgumentException) { return false; }
     }
 
-    private NamedPipeServerStream CreateActivationPipe() => new(ActivationPipeName(_applicationId), PipeDirection.InOut,
+    private NamedPipeServerStream _createActivationPipe() => new(_activationPipeName(_applicationId), PipeDirection.InOut,
         1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
-    private async Task ListenForActivationAsync(NamedPipeServerStream pipe, CancellationToken stopping)
+    private async Task _listenForActivationAsync(NamedPipeServerStream pipe, CancellationToken stopping)
     {
         while (!stopping.IsCancellationRequested)
         {
@@ -230,16 +230,16 @@ public sealed class SingleInstanceGuard : IDisposable
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopping);
                 timeout.CancelAfter(TimeSpan.FromSeconds(2));
                 var greeting = new byte[8];
-                BinaryPrimitives.WriteInt32LittleEndian(greeting, ActivationSignature);
+                BinaryPrimitives.WriteInt32LittleEndian(greeting, _ACTIVATION_SIGNATURE);
                 BinaryPrimitives.WriteInt32LittleEndian(greeting.AsSpan(4), Environment.ProcessId);
                 await pipe.WriteAsync(greeting, timeout.Token).ConfigureAwait(false);
                 var command = new byte[1];
                 await pipe.ReadExactlyAsync(command, timeout.Token).ConfigureAwait(false);
-                bool shutdown = command[0] == ShutdownCommand;
+                bool shutdown = command[0] == _SHUTDOWN_COMMAND;
                 bool accepted;
                 if (shutdown) { lock (_activationGate) accepted = !_activationClosed; }
-                else accepted = command[0] == ShowWindowCommand && DispatchActivationRequest();
-                await pipe.WriteAsync(new byte[] { accepted ? AcceptedResponse : (byte)0 }, timeout.Token).ConfigureAwait(false);
+                else accepted = command[0] == _SHOW_WINDOW_COMMAND && _dispatchActivationRequest();
+                await pipe.WriteAsync(new byte[] { accepted ? _ACCEPTED_RESPONSE : (byte)0 }, timeout.Token).ConfigureAwait(false);
                 await pipe.ReadExactlyAsync(new byte[1], timeout.Token).ConfigureAwait(false);
                 // Acknowledge before requesting exit, because desktop shutdown stops this listener.
                 if (shutdown && accepted)
@@ -269,7 +269,7 @@ public sealed class SingleInstanceGuard : IDisposable
                 lock (_activationGate)
                 {
                     if (_activationClosed) return;
-                    pipe = CreateActivationPipe();
+                    pipe = _createActivationPipe();
                     _activationPipe = pipe;
                 }
             }
@@ -284,7 +284,7 @@ public sealed class SingleInstanceGuard : IDisposable
     }
 
     // Keep request dispatch separate from pipe I/O: startup queues one request, shutdown rejects it.
-    private bool DispatchActivationRequest()
+    private bool _dispatchActivationRequest()
     {
         Action? handler;
         lock (_activationGate)
@@ -307,7 +307,7 @@ public sealed class SingleInstanceGuard : IDisposable
         }
     }
 
-    private static string ActivationPipeName(string applicationId)
+    private static string _activationPipeName(string applicationId)
     {
         string user = Environment.UserName;
         if (OperatingSystem.IsWindows())

@@ -8,7 +8,7 @@ namespace AthanTime.Net.ViewModels;
 public sealed partial class MainViewModel
 {
     private readonly IMovementBreakRepository _movementRepository;
-    private readonly MovementBreakScheduler _movementScheduler = new();
+    private readonly MovementBreakScheduler _movementScheduler;
     private MovementBreakPreferences _movementPreferences = new();
     private IReadOnlyList<string> _movementTexts = [];
     private IReadOnlyList<SelectOption<string>> _movementPractices = [];
@@ -26,22 +26,22 @@ public sealed partial class MainViewModel
     public IReadOnlyList<SelectOption<string>> MovementPractices => _movementPractices;
     public bool MovementStorageFailed => _movementStorageFailed;
     public bool MovementSettingsLoaded => _movementLoaded;
-    public string MovementStatus => _movementStorageFailed ? T("MovementStorageError")
-        : _movementPreferences.Practices.Count == 0 ? T("MovementEmpty") : "";
-    public string MovementTextDraft { get => _movementTextDraft; set => Set(ref _movementTextDraft, value); }
+    public string MovementStatus => _movementStorageFailed ? _t("MovementStorageError")
+        : _movementPreferences.Practices.Count == 0 ? _t("MovementEmpty") : "";
+    public string MovementTextDraft { get => _movementTextDraft; set => _set(ref _movementTextDraft, value); }
     public SelectOption<string>? SelectedMovementPractice
     {
         get => _selectedMovementPractice;
-        set { if (Set(ref _selectedMovementPractice, value)) LoadMovementDraft(); }
+        set { if (_set(ref _selectedMovementPractice, value)) _loadMovementDraft(); }
     }
     public LanguageOption MovementEditorLanguage
     {
         get => _movementEditorLanguage;
         set
         {
-            if (value is null || !Set(ref _movementEditorLanguage, value)) return;
-            OnPropertyChanged(nameof(MovementInstructionDirection));
-            LoadMovementDraft();
+            if (value is null || !_set(ref _movementEditorLanguage, value)) return;
+            _onPropertyChanged(nameof(MovementInstructionDirection));
+            _loadMovementDraft();
         }
     }
     public Avalonia.Media.FlowDirection MovementInstructionDirection => MovementEditorLanguage.IsRightToLeft
@@ -49,7 +49,7 @@ public sealed partial class MainViewModel
     public bool MovementBreaksEnabled
     {
         get => _movementPreferences.Enabled;
-        set { if (_movementLoaded && value != MovementBreaksEnabled) { _movementPreferences.Enabled = value; SaveMovementBreaks(); } }
+        set { if (_movementLoaded && value != MovementBreaksEnabled) { _movementPreferences.Enabled = value; _saveMovementBreaks(); } }
     }
     public int MovementIntervalMinutes
     {
@@ -57,7 +57,7 @@ public sealed partial class MainViewModel
         set
         {
             value = Math.Clamp(value, 1, 1440);
-            if (_movementLoaded && value != MovementIntervalMinutes) { _movementPreferences.IntervalMinutes = value; SaveMovementBreaks(); }
+            if (_movementLoaded && value != MovementIntervalMinutes) { _movementPreferences.IntervalMinutes = value; _saveMovementBreaks(); }
         }
     }
     public int MovementDisplaySeconds
@@ -66,28 +66,30 @@ public sealed partial class MainViewModel
         set
         {
             value = Math.Clamp(value, 5, 600);
-            if (_movementLoaded && value != MovementDisplaySeconds) { _movementPreferences.DisplaySeconds = value; SaveMovementBreaks(); }
+            if (_movementLoaded && value != MovementDisplaySeconds) { _movementPreferences.DisplaySeconds = value; _saveMovementBreaks(); }
         }
     }
 
     /// <summary>Explicitly reloads the saved database after a storage failure; never retries disk access on every tick.</summary>
-    public void ReloadMovementBreaks()
+    public void ReloadMovementBreaks() => _reloadMovementBreaks(startup: false);
+
+    private void _reloadMovementBreaks(bool startup)
     {
         try
         {
-            _movementPreferences = _movementRepository.Load();
+            _movementPreferences = startup ? _movementRepository.LoadForStartup() : _movementRepository.Load();
             _movementLoaded = true;
             _movementStorageFailed = false;
         }
-        catch (Exception exception) when (MovementStorageException(exception))
+        catch (Exception exception) when (_movementStorageException(exception))
         {
             _movementLoaded = false;
             _movementStorageFailed = true;
             _logger.LogWarning(exception, "Movement preferences could not be loaded");
         }
-        ResetMovementBreaks();
-        RefreshMovementTexts();
-        if (_movementLoaded) LoadMovementDraft();
+        _resetMovementBreaks();
+        _refreshMovementTexts();
+        if (_movementLoaded) _loadMovementDraft();
     }
 
     /// <summary>Exports the current movement configuration and all translations to a local JSON file.</summary>
@@ -100,7 +102,7 @@ public sealed partial class MainViewModel
             _logger.LogInformation("Exported movement reminders");
             return true;
         }
-        catch (Exception exception) when (MovementStorageException(exception))
+        catch (Exception exception) when (_movementStorageException(exception))
         {
             _logger.LogWarning(exception, "Movement reminder export failed");
             return false;
@@ -116,7 +118,7 @@ public sealed partial class MainViewModel
             _logger.LogInformation("Validated movement reminder import");
             return imported;
         }
-        catch (Exception exception) when (MovementStorageException(exception))
+        catch (Exception exception) when (_movementStorageException(exception))
         {
             _logger.LogWarning(exception, "Movement reminder import was rejected");
             return null;
@@ -132,17 +134,17 @@ public sealed partial class MainViewModel
             _movementRepository.Save(imported);
             _movementPreferences = imported;
             _movementStorageFailed = false;
-            ResetMovementBreaks();
-            RefreshMovementTexts();
+            _resetMovementBreaks();
+            _refreshMovementTexts();
             SelectedMovementPractice = MovementPractices.FirstOrDefault();
             _logger.LogInformation("Applied movement reminder import with {PracticeCount} ideas", imported.Practices.Count);
             return true;
         }
-        catch (Exception exception) when (MovementStorageException(exception))
+        catch (Exception exception) when (_movementStorageException(exception))
         {
             _movementStorageFailed = true;
-            ResetMovementBreaks();
-            RefreshMovementTexts();
+            _resetMovementBreaks();
+            _refreshMovementTexts();
             _logger.LogWarning(exception, "Imported movement reminders could not be saved");
             return false;
         }
@@ -157,7 +159,7 @@ public sealed partial class MainViewModel
         var practice = new MovementPractice("custom-" + Guid.NewGuid().ToString("N"),
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [MovementEditorLanguage.Code] = text });
         _movementPreferences.Practices.Add(practice);
-        SaveMovementBreaks();
+        _saveMovementBreaks();
         SelectedMovementPractice = MovementPractices.First(item => item.Value == practice.Id);
     }
 
@@ -172,7 +174,7 @@ public sealed partial class MainViewModel
         var translations = new Dictionary<string, string>(practice.Texts, StringComparer.OrdinalIgnoreCase)
         { [MovementEditorLanguage.Code] = text };
         _movementPreferences.Practices[index] = new MovementPractice(practice.Id, translations);
-        SaveMovementBreaks();
+        _saveMovementBreaks();
     }
 
     /// <summary>Removes one complete idea and its translations; an empty saved list stays empty.</summary>
@@ -183,7 +185,7 @@ public sealed partial class MainViewModel
         _movementPreferences.Practices.RemoveAll(item => item.Id == SelectedMovementPractice.Value);
         _selectedMovementPractice = null;
         MovementTextDraft = "";
-        SaveMovementBreaks();
+        _saveMovementBreaks();
     }
 
     /// <summary>Previews an idea without enabling reminders, writing settings or advancing automatic rotation.</summary>
@@ -221,27 +223,27 @@ public sealed partial class MainViewModel
     private bool MovementBusy => _movementPrayerVisible || _movementPrayerRaisedThisTick
         || _audioPlayer.IsBusy || _textAdhkarScheduler.CurrentText is not null;
 
-    private void TickMovementBreaks(DateTimeOffset now)
+    private void _tickMovementBreaks(DateTimeOffset now)
     {
         if (_movementScheduler.Tick(_movementPreferences, _movementTexts, now, MovementBusy,
             NotificationsPaused || _movementStorageFailed))
             MovementBreakChanged?.Invoke(this, _movementScheduler.CurrentText);
     }
 
-    private void ResetMovementBreaks()
+    private void _resetMovementBreaks()
     {
         _movementScheduler.Reset();
         MovementBreakChanged?.Invoke(this, null);
     }
 
-    private void LoadMovementDraft()
+    private void _loadMovementDraft()
     {
         var practice = _movementPreferences.Practices.FirstOrDefault(item => item.Id == SelectedMovementPractice?.Value);
         // Show only the stored translation, never quietly overwrite a fallback in another language.
         MovementTextDraft = practice?.Texts.GetValueOrDefault(MovementEditorLanguage.Code) ?? "";
     }
 
-    private void RefreshMovementTexts()
+    private void _refreshMovementTexts()
     {
         _movementTexts = _movementPreferences.Practices.Select(item => item.GetText(_settings.Language)).ToArray();
         var selectedId = _selectedMovementPractice?.Value;
@@ -253,17 +255,17 @@ public sealed partial class MainViewModel
             return option;
         }).ToArray();
         _selectedMovementPractice = _movementPractices.FirstOrDefault(item => item.Value == selectedId);
-        OnPropertyChanged(nameof(MovementPractices));
-        OnPropertyChanged(nameof(SelectedMovementPractice));
-        OnPropertyChanged(nameof(MovementStatus));
-        OnPropertyChanged(nameof(MovementStorageFailed));
-        OnPropertyChanged(nameof(MovementSettingsLoaded));
-        OnPropertyChanged(nameof(MovementBreaksEnabled));
-        OnPropertyChanged(nameof(MovementIntervalMinutes));
-        OnPropertyChanged(nameof(MovementDisplaySeconds));
+        _onPropertyChanged(nameof(MovementPractices));
+        _onPropertyChanged(nameof(SelectedMovementPractice));
+        _onPropertyChanged(nameof(MovementStatus));
+        _onPropertyChanged(nameof(MovementStorageFailed));
+        _onPropertyChanged(nameof(MovementSettingsLoaded));
+        _onPropertyChanged(nameof(MovementBreaksEnabled));
+        _onPropertyChanged(nameof(MovementIntervalMinutes));
+        _onPropertyChanged(nameof(MovementDisplaySeconds));
     }
 
-    private void SaveMovementBreaks()
+    private void _saveMovementBreaks()
     {
         // A failed initial load must never turn the fallback empty object into saved user data.
         if (!_movementLoaded) return;
@@ -273,17 +275,17 @@ public sealed partial class MainViewModel
             _movementStorageFailed = false;
             _logger.LogDebug("Saved movement preferences with {PracticeCount} ideas", _movementPreferences.Practices.Count);
         }
-        catch (Exception exception) when (MovementStorageException(exception))
+        catch (Exception exception) when (_movementStorageException(exception))
         {
             // Keep the visible edits retryable, but never run unsaved automatic reminders.
             _movementStorageFailed = true;
             _logger.LogWarning(exception, "Movement preferences could not be saved");
         }
-        ResetMovementBreaks();
-        RefreshMovementTexts();
+        _resetMovementBreaks();
+        _refreshMovementTexts();
     }
 
-    private static bool MovementStorageException(Exception exception) => exception is IOException or InvalidDataException
+    private static bool _movementStorageException(Exception exception) => exception is IOException or InvalidDataException
         or UnauthorizedAccessException or SqliteException or ArgumentException or System.Text.Json.JsonException
         or System.Security.SecurityException;
 }

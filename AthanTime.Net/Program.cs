@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using Avalonia;
 using AthanTime.Net;
+using AthanTime.Net.Models;
 using AthanTime.Net.Services;
 using AthanTime.Net.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -75,7 +76,7 @@ static void RunApplication(string[] arguments, SingleInstanceGuard instance)
     var logger = host.Services.GetRequiredService<ILogger<Program>>();
     try
     {
-        var savedSettings = host.Services.GetRequiredService<ISettingsService>().Load();
+        var savedSettings = host.Services.GetRequiredService<Lazy<AppSettings>>().Value;
         var logging = host.Services.GetRequiredService<LoggingLevelController>();
         logging.ConfigureCleanup(savedSettings.LogCleanupIntervalDays, savedSettings.LogRetentionDays);
         logging.SetDebug(savedSettings.DebugLoggingEnabled);
@@ -144,6 +145,9 @@ public partial class Program
                     provider.GetRequiredService<ILogger<SettingsService>>(),
                     provider.GetRequiredService<ManualLocationService>(), Path.Combine(appDataDirectory, "settings.json"),
                     settings => provider.GetRequiredService<FirstRunDefaults>().Apply(settings)));
+                // Logging and the deferred window share the same first profile read.
+                services.AddSingleton(provider =>
+                    new Lazy<AppSettings>(() => provider.GetRequiredService<ISettingsService>().Load()));
                 services.AddSingleton<FirstRunDefaults>();
                 services.AddSingleton<ManualLocationService>();
                 services.AddSingleton<NodaTime.IDateTimeZoneProvider>(_ => NodaTime.DateTimeZoneProviders.Tzdb);
@@ -152,6 +156,7 @@ public partial class Program
                 services.AddSingleton<AdhkarScheduler>();
                 services.AddSingleton<Random>(_ => Random.Shared);
                 services.AddSingleton<TextAdhkarScheduler>();
+                services.AddSingleton<MovementBreakScheduler>();
                 services.AddSingleton<DefaultAdhkarRepository>();
                 services.AddSingleton<IMovementBreakRepository>(_ => new MovementBreakRepository(
                     Path.Combine(appDataDirectory, "movement-reminders.db"),

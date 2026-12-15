@@ -24,7 +24,12 @@ coverage.opencover.xml
 *.nettrace
 *.netperf
 *.gcdump
+*.etl
+*.etl.zip
 *.dSYM/
+core.[0-9]*
+/counter.csv
+/counter.json
 *.log
 athan-cleanup.utc
 AthanTime-logs*.zip
@@ -71,23 +76,23 @@ id_ed25519
 !.env.sample
 !.env.template
 
-# Device-local profiles accidentally copied into the checkout root.
-/settings.json
-/settings.json.bak
-/settings.json.tmp
-/settings.json.bak.tmp
-/window-position.json
-/window-position.json.tmp
+# Device-local profiles accidentally copied into the checkout.
+settings.json
+settings.json.bak
+settings.json.tmp
+settings.json.bak.tmp
+window-position.json
+window-position.json.tmp
 
 # Per-user movement ideas/settings accidentally copied into the checkout.
-/movement-reminders.db
-/movement-reminders.db-journal
-/movement-reminders.db-wal
-/movement-reminders.db-shm
-/movement-reminders.db.*.tmp
-/movement-reminders.db.*.tmp-journal
-/movement-reminders.db.*.tmp-wal
-/movement-reminders.db.*.tmp-shm
+movement-reminders.db
+movement-reminders.db-journal
+movement-reminders.db-wal
+movement-reminders.db-shm
+movement-reminders.db.*.tmp
+movement-reminders.db.*.tmp-journal
+movement-reminders.db.*.tmp-wal
+movement-reminders.db.*.tmp-shm
 
 # Local agent configuration/cache; AGENTS.md is the shared engineering guide.
 /.codex/

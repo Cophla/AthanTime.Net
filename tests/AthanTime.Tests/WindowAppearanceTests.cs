@@ -19,6 +19,19 @@ namespace AthanTime.Tests;
 public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harness, ILogger<MainWindow> logger)
 {
     [Fact]
+    public void SecondaryWindowsFormAClosedHierarchy()
+    {
+        var baseWindow = typeof(AppWindow);
+        Assert.True(baseWindow.IsAbstract);
+        Assert.Contains(baseWindow.CustomAttributes, attribute =>
+            attribute.AttributeType.FullName == "System.Runtime.CompilerServices.IsClosedTypeAttribute");
+
+        var directWindows = baseWindow.Assembly.GetTypes().Where(type => type.BaseType == baseWindow).ToArray();
+        Assert.NotEmpty(directWindows);
+        Assert.All(directWindows, type => Assert.True(type.IsSealed, $"{type.Name} allows further inheritance."));
+    }
+
+    [Fact]
     public Task CitySearchPlaceholderAndInputAreCenteredAndInset() => ui.Run(() =>
     {
         using var vm = harness.Create();
@@ -41,19 +54,19 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                     .Single(text => text.IsEffectivelyVisible && text.Text == vm.SearchPlaceLabel);
                 Assert.Equal(vm.FlowDirection, input.FlowDirection);
                 Assert.IsAssignableFrom<ISolidColorBrush>(input.PlaceholderForeground);
-                AssertSearchTextBounds(input, placeholder);
+                _assertSearchTextBounds(input, placeholder);
 
                 input.Text = "A";
                 Dispatcher.UIThread.RunJobs();
                 main.UpdateLayout();
                 var presenter = input.GetVisualDescendants().OfType<TextPresenter>().Single();
-                AssertSearchTextBounds(input, presenter);
+                _assertSearchTextBounds(input, presenter);
             }
         }
         finally { main.Close(); }
     });
 
-    private static void AssertSearchTextBounds(TextBox input, Control text)
+    private static void _assertSearchTextBounds(TextBox input, Control text)
     {
         var first = text.TranslatePoint(default, input)!.Value;
         var last = text.TranslatePoint(new Point(text.Bounds.Width, text.Bounds.Height), input)!.Value;
@@ -79,8 +92,8 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                 Dispatcher.UIThread.RunJobs(); main.UpdateLayout();
                 var checks = main.GetVisualDescendants().OfType<CheckBox>().Where(control => control.Bounds.Height > 0).ToArray();
                 Assert.True(checks.Length >= 7);
-                Capture(main, "checkboxes-general", language.Code, dark);
-                foreach (var check in checks) AssertCheckboxAlignment(check);
+                _capture(main, "checkboxes-general", language.Code, dark);
+                foreach (var check in checks) _assertCheckboxAlignment(check);
                 var wrapped = new CheckBox { Width = 200, IsThreeState = true, Content = string.Join(" ", Enumerable.Repeat(vm["StartOnLogin"], 4)) };
                 var popup = new Window
                 {
@@ -94,7 +107,7 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                     foreach (var state in new bool?[] { false, true, null })
                     {
                         wrapped.IsChecked = state; Dispatcher.UIThread.RunJobs(); popup.UpdateLayout();
-                        AssertCheckboxAlignment(wrapped);
+                        _assertCheckboxAlignment(wrapped);
                     }
                 }
                 finally { popup.Close(); }
@@ -103,7 +116,7 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
         finally { main.Close(); }
     });
 
-    private static void AssertCheckboxAlignment(CheckBox check)
+    private static void _assertCheckboxAlignment(CheckBox check)
     {
         var indicator = check.GetVisualDescendants().OfType<Border>().Single(control => control.Name == "NormalRectangle");
         var label = check.GetVisualDescendants().OfType<TextBlock>().Single(control => control.Text == check.Content as string);
@@ -177,21 +190,21 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                 button.Click += (_, _) => clicks++;
                 popup.MouseMove(new Point(1, 1));
                 Dispatcher.UIThread.RunJobs();
-                var normal = ColorOf(surface.Background);
-                Assert.Equal(ColorOf(button.Background), normal);
-                AssertReadable(surface, label);
+                var normal = _colorOf(surface.Background);
+                Assert.Equal(_colorOf(button.Background), normal);
+                _assertReadable(surface, label);
                 popup.MouseMove(point);
                 Dispatcher.UIThread.RunJobs();
-                var hover = ColorOf(surface.Background);
+                var hover = _colorOf(surface.Background);
                 Assert.NotEqual(normal, hover);
-                AssertReadable(surface, label);
-                Capture(popup, "buttons-hover", language.Code, dark);
+                _assertReadable(surface, label);
+                _capture(popup, "buttons-hover", language.Code, dark);
                 popup.MouseDown(point, MouseButton.Left);
                 Dispatcher.UIThread.RunJobs();
                 Assert.True(button.IsPressed);
-                Assert.NotEqual(hover, ColorOf(surface.Background));
-                AssertReadable(surface, label);
-                Capture(popup, "buttons-pressed", language.Code, dark);
+                Assert.NotEqual(hover, _colorOf(surface.Background));
+                _assertReadable(surface, label);
+                _capture(popup, "buttons-pressed", language.Code, dark);
                 popup.MouseUp(point, MouseButton.Left);
                 Assert.Equal(1, clicks);
                 popup.MouseMove(new Point(1, 1));
@@ -200,17 +213,17 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                 Assert.True(button.Focus(NavigationMethod.Tab));
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(new Thickness(2), surface.BorderThickness);
-                AssertReadable(surface, label);
-                Capture(popup, "buttons-focus", language.Code, dark);
+                _assertReadable(surface, label);
+                _capture(popup, "buttons-focus", language.Code, dark);
                 popup.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
                 popup.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
                 Assert.Equal(2, clicks);
                 button.IsEnabled = false;
                 Dispatcher.UIThread.RunJobs();
-                Assert.NotEqual(normal, ColorOf(surface.Background));
+                Assert.NotEqual(normal, _colorOf(surface.Background));
                 popup.MouseMove(point); popup.MouseDown(point, MouseButton.Left); popup.MouseUp(point, MouseButton.Left);
                 Assert.Equal(2, clicks);
-                Capture(popup, "buttons-disabled", language.Code, dark);
+                _capture(popup, "buttons-disabled", language.Code, dark);
             }
             finally { popup.Close(); }
         }
@@ -254,27 +267,27 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                 prayer.Show(); reading.Show();
                 try
                 {
-                    AssertAppearance(main, prayer, vm);
-                    AssertAppearance(main, reading, vm);
+                    _assertAppearance(main, prayer, vm);
+                    _assertAppearance(main, reading, vm);
                     Assert.False(reading.ShowActivated);
                     Assert.False(reading.ShowInTaskbar);
                     Assert.Contains(reading.GetVisualDescendants().OfType<TextBlock>(), text =>
                         text.Text == "سبحان الله" && text.FlowDirection == FlowDirection.RightToLeft);
                     vm.UseDarkMode = !dark;
-                    AssertAppearance(main, prayer, vm);
-                    AssertAppearance(main, reading, vm);
+                    _assertAppearance(main, prayer, vm);
+                    _assertAppearance(main, reading, vm);
                     vm.UseDarkMode = dark;
-                    Capture(prayer, "prayer", language.Code, dark);
-                    Capture(reading, "reading", language.Code, dark);
+                    _capture(prayer, "prayer", language.Code, dark);
+                    _capture(reading, "reading", language.Code, dark);
                     var exit = main.RequestExitAsync();
                     var confirmation = Assert.Single(main.OwnedWindows);
-                    AssertAppearance(main, confirmation, vm);
-                    Capture(confirmation, "exit", language.Code, dark);
-                    Click(confirmation, vm["Cancel"]);
+                    _assertAppearance(main, confirmation, vm);
+                    _capture(confirmation, "exit", language.Code, dark);
+                    _click(confirmation, vm["Cancel"]);
                     await exit;
                     Assert.True(main.IsVisible);
-                    Click(prayer, vm.OkLabel);
-                    Click(reading, vm.OkLabel);
+                    _click(prayer, vm.OkLabel);
+                    _click(reading, vm.OkLabel);
                     Assert.False(prayer.IsVisible);
                     Assert.False(reading.IsVisible);
                 }
@@ -306,9 +319,9 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                 {
                     Assert.Equal(vm["ProjectPage"], main.FindControl<Button>("ProjectPageButton")!.Content);
                     Assert.Equal(vm["ReleasesPage"], main.FindControl<Button>("ReleasesPageButton")!.Content);
-                    Click(main, caption);
+                    _click(main, caption);
                     var dialog = Assert.Single(main.OwnedWindows);
-                    AssertAppearance(main, dialog, vm);
+                    _assertAppearance(main, dialog, vm);
                     Assert.Equal(caption, dialog.Title);
                     if (caption == vm.AboutLabel)
                     {
@@ -319,8 +332,8 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                         Assert.Equal(new[] { App.ProjectUrl, App.ReleasesUrl },
                             links.Select(link => Assert.IsType<TextBlock>(link.Content).Text));
                     }
-                    Capture(dialog, caption == vm.HelpLabel ? "help" : "about", language.Code, dark);
-                    Click(dialog, vm.OkLabel);
+                    _capture(dialog, caption == vm.HelpLabel ? "help" : "about", language.Code, dark);
+                    _click(dialog, vm.OkLabel);
                     Assert.False(dialog.IsVisible);
                 }
             }
@@ -346,7 +359,7 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                 vm.SelectedLanguage = language;
                 vm.UseDarkMode = dark;
                 Dispatcher.UIThread.RunJobs();
-                AssertAppearance(main, about, vm);
+                _assertAppearance(main, about, vm);
                 var summary = about.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "AboutSummary");
                 Assert.Equal(vm.AboutText, summary.Text);
                 var version = about.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "AboutVersion");
@@ -367,22 +380,22 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
         finally { about.Close(); main.Close(); }
     });
 
-    private static void AssertAppearance(MainWindow main, Window secondary, MainViewModel vm)
+    private static void _assertAppearance(MainWindow main, Window secondary, MainViewModel vm)
     {
         Dispatcher.UIThread.RunJobs(); main.UpdateLayout(); secondary.UpdateLayout();
         Assert.Equal(vm.SelectedTheme, secondary.RequestedThemeVariant);
         Assert.Equal(main.FlowDirection, secondary.FlowDirection);
-        Assert.Equal(ColorOf(main.Background), ColorOf(secondary.Background));
+        Assert.Equal(_colorOf(main.Background), _colorOf(secondary.Background));
         Assert.Equal(main.FontFamily, secondary.FontFamily);
         Assert.NotNull(secondary.Icon);
         var card = Assert.Single(secondary.GetVisualDescendants().OfType<Border>(), border => border.Classes.Contains("card"));
         var mainCard = main.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains("card")
-            && ColorOf(border.Background) != Color.Parse("#1B5944"));
-        Assert.Equal(ColorOf(mainCard.Background), ColorOf(card.Background));
+            && _colorOf(border.Background) != Color.Parse("#1B5944"));
+        Assert.Equal(_colorOf(mainCard.Background), _colorOf(card.Background));
         Assert.Equal(mainCard.CornerRadius, card.CornerRadius);
         Assert.Equal(mainCard.Padding, card.Padding);
         var bodyText = secondary.GetVisualDescendants().OfType<TextBlock>().First(text => !text.Classes.Contains("caption"));
-        Assert.Equal(ColorOf(main.Foreground), ColorOf(bodyText.Foreground));
+        Assert.Equal(_colorOf(main.Foreground), _colorOf(bodyText.Foreground));
         Assert.Equal(main.FontFamily, bodyText.FontFamily);
         // Scrollbar repeat buttons retain their compact native template; check dialog actions.
         var buttons = secondary.GetVisualDescendants().OfType<Button>().Where(button => button.GetType() == typeof(Button)).ToArray();
@@ -395,18 +408,18 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
             Assert.True(button.Bounds.Height >= 44);
             Assert.Equal(mainButton.CornerRadius, button.CornerRadius);
             Assert.Equal(mainButton.BorderThickness, button.BorderThickness);
-            Assert.Equal(ColorOf(mainButton.Background), ColorOf(button.Background));
-            Assert.Equal(ColorOf(mainButton.Foreground), ColorOf(button.Foreground));
-            Assert.Equal(ColorOf(mainButton.BorderBrush), ColorOf(button.BorderBrush));
+            Assert.Equal(_colorOf(mainButton.Background), _colorOf(button.Background));
+            Assert.Equal(_colorOf(mainButton.Foreground), _colorOf(button.Foreground));
+            Assert.Equal(_colorOf(mainButton.BorderBrush), _colorOf(button.BorderBrush));
             Assert.Equal(mainButton.FontWeight, button.FontWeight);
         });
     }
 
-    private static void AssertReadable(ContentPresenter surface, TextBlock label)
+    private static void _assertReadable(ContentPresenter surface, TextBlock label)
     {
-        var foreground = ColorOf(surface.Foreground);
-        var background = ColorOf(surface.Background);
-        Assert.Equal(foreground, ColorOf(label.Foreground));
+        var foreground = _colorOf(surface.Foreground);
+        var background = _colorOf(surface.Background);
+        Assert.Equal(foreground, _colorOf(label.Foreground));
         static double Luminance(Color color)
         {
             static double Linear(byte value) => value / 255d <= 0.04045 ? value / 255d / 12.92 : Math.Pow((value / 255d + 0.055) / 1.055, 2.4);
@@ -416,12 +429,12 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
         Assert.True((Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05) >= 4.5);
     }
 
-    private static Color ColorOf(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+    private static Color _colorOf(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
 
-    private static void Click(Window window, string caption) => window.GetVisualDescendants().OfType<Button>()
+    private static void _click(Window window, string caption) => window.GetVisualDescendants().OfType<Button>()
         .Single(button => Equals(button.Content, caption)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-    private static void Capture(Window window, string kind, string language, bool dark)
+    private static void _capture(Window window, string kind, string language, bool dark)
     {
         if (language is not ("en" or "ar")) return;
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout();

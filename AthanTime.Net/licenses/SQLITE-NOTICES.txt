@@ -1,4 +1,4 @@
-Microsoft.Data.Sqlite 11.0.0
+Microsoft.Data.Sqlite 11.0.1
 https://licenses.nuget.org/MIT
 
 The MIT License (MIT)

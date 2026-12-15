@@ -63,7 +63,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         window.Show();
         try
         {
-            ShowSettings(window, 1);
+            _showSettings(window, 1);
             var editor = window.FindControl<Expander>("ManualLocationEditor")!;
             editor.IsExpanded = true;
             vm.ManualName = "Home";
@@ -77,7 +77,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
             Assert.True(search.IsFocused);
             vm.SearchText = "Sidon";
             var lookup = await locations.NextAsync();
-            var completion = SearchCompletion(vm);
+            var completion = _searchCompletion(vm);
             Assert.Equal("Sidon", lookup.Query);
             lookup.Result.SetResult([new("sidon", "Sidon", "LB", 33.56, 35.37, "Asia/Beirut")]);
             await completion.WaitAsync(TimeSpan.FromSeconds(10));
@@ -139,12 +139,12 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         vm.SearchText = "be";
         vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "fr");
         var first = await locations.NextAsync();
-        var completion = SearchCompletion(vm);
+        var completion = _searchCompletion(vm);
         vm.SearchText = "lon";
         vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "ar");
         vm.SearchText = "ber";
         vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "de");
-        Assert.Same(completion, SearchCompletion(vm));
+        Assert.Same(completion, _searchCompletion(vm));
         first.Result.SetResult([new("old", "Obsolete", "", 0, 0, "Etc/UTC")]);
         var latest = await locations.NextAsync();
         Assert.Equal("ber", latest.Query);
@@ -172,7 +172,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         vm.SearchText = "be";
         vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "fr");
         var first = await locations.NextAsync();
-        var completion = SearchCompletion(vm);
+        var completion = _searchCompletion(vm);
         vm.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(vm.SearchResults) && vm.SelectedLanguage.Code == "fr")
@@ -180,7 +180,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         };
         first.Result.SetResult([new("first", "First result", "", 0, 0, "Etc/UTC")]);
         var next = await locations.NextAsync();
-        Assert.Same(completion, SearchCompletion(vm));
+        Assert.Same(completion, _searchCompletion(vm));
         Assert.Equal("de", next.Language);
         next.Result.SetResult([new("next", "Next result", "", 0, 0, "Etc/UTC")]);
         await completion.WaitAsync(TimeSpan.FromSeconds(10));
@@ -196,7 +196,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         using var vm = harness.Create(locations);
         vm.SearchText = "be";
         vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "fr");
-        var completion = SearchCompletion(vm);
+        var completion = _searchCompletion(vm);
         vm.Dispose();
         await completion.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(0, locations.CallCount);
@@ -213,7 +213,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         vm.SearchText = "be";
         vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "fr");
         var first = await locations.NextAsync();
-        var completion = SearchCompletion(vm);
+        var completion = _searchCompletion(vm);
         if (queueBeforeFailure) vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "de");
         first.Result.SetException(new IOException("Controlled lookup failure."));
         if (!queueBeforeFailure)
@@ -221,7 +221,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
             await completion.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Empty(vm.SearchResults);
             vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "de");
-            completion = SearchCompletion(vm);
+            completion = _searchCompletion(vm);
         }
         var next = await locations.NextAsync();
         Assert.Equal("de", next.Language);
@@ -242,7 +242,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         vm.SearchText = "be";
         vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "fr");
         var first = await locations.NextAsync();
-        var completion = SearchCompletion(vm);
+        var completion = _searchCompletion(vm);
         vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "de");
         if (dispose) vm.Dispose();
         else vm.SearchText = "";
@@ -433,7 +433,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         window.Show();
         try
         {
-            ShowSettings(window, 3);
+            _showSettings(window, 3);
             window.FindControl<TabControl>("AudioPages")!.SelectedIndex = 0;
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             var row = vm.NotificationRows.Single(item => item.Prayer == prayer);
@@ -602,7 +602,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         window.Show();
         try
         {
-            ShowSettings(window, 2);
+            _showSettings(window, 2);
             var mode = window.FindControl<ComboBox>("SummerTimeModeInput")!;
             mode.SelectedItem = vm.SummerTimeModes.Single(item => item.Value == SummerTimeMode.CustomDates);
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
@@ -709,7 +709,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         window.Show();
         try
         {
-            ShowSettings(window, 2);
+            _showSettings(window, 2);
             foreach (var language in vm.Languages)
             foreach (var dark in new[] { false, true })
             {
@@ -875,7 +875,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         Assert.False(original.PrayerNotifications[Prayer.Fajr].NotifyAfter);
     });
 
-    private static void ShowSettings(MainWindow window, int section)
+    private static void _showSettings(MainWindow window, int section)
     {
         window.FindControl<TabControl>("MainPages")!.SelectedIndex = 1;
         window.FindControl<TabControl>("SettingsPages")!.SelectedIndex = section;
@@ -894,7 +894,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         {
             var pages = window.FindControl<TabControl>("MainPages")!;
             var settings = window.FindControl<TabControl>("SettingsPages")!;
-            ShowSettings(window, 3);
+            _showSettings(window, 3);
             var audio = window.FindControl<TabControl>("AudioPages")!;
             audio.SelectedIndex = 2;
             foreach (var language in vm.Languages)
@@ -906,39 +906,39 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
                 Assert.Equal(1, pages.SelectedIndex);
                 Assert.Equal(3, settings.SelectedIndex);
                 Assert.Equal(2, audio.SelectedIndex);
-                AssertTabSurfaces(window, pages);
-                AssertTabSurfaces(window, settings);
-                AssertTabSurfaces(window, audio);
+                _assertTabSurfaces(window, pages);
+                _assertTabSurfaces(window, settings);
+                _assertTabSurfaces(window, audio);
 
                 if (string.Equals(language.Code, "en", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(language.Code, "ar", StringComparison.OrdinalIgnoreCase))
                 {
-                    ShowSettings(window, 1);
+                    _showSettings(window, 1);
                     var directory = Path.Combine(AppContext.BaseDirectory, "ui-captures");
                     Directory.CreateDirectory(directory);
                     using var frame = window.CaptureRenderedFrame();
                     frame!.Save(Path.Combine(directory, $"tab-navigation-{language.Code}-{(dark ? "dark" : "light")}.png"),
                         PngBitmapEncoderOptions.Default);
-                    ShowSettings(window, 3);
+                    _showSettings(window, 3);
                 }
             }
 
             // Real pointer/key input must continue using TabControl's built-in selection behavior.
             vm.SelectedLanguage = vm.Languages.Single(language => string.Equals(language.Code, "en", StringComparison.OrdinalIgnoreCase));
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
-            ClickTab(window, Assert.IsType<TabItem>(pages.Items[0]));
+            _clickTab(window, Assert.IsType<TabItem>(pages.Items[0]));
             Assert.Equal(0, pages.SelectedIndex);
             Assert.True(Assert.IsType<TabItem>(pages.Items[0]).Focus());
             window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
             window.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             Assert.Equal(1, pages.SelectedIndex);
-            ClickTab(window, Assert.IsType<TabItem>(settings.Items[0]));
+            _clickTab(window, Assert.IsType<TabItem>(settings.Items[0]));
             Assert.Equal(0, settings.SelectedIndex);
 
             vm.SelectedLanguage = vm.Languages.Single(language => string.Equals(language.Code, "ar", StringComparison.OrdinalIgnoreCase));
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
-            ClickTab(window, Assert.IsType<TabItem>(settings.Items[0]));
+            _clickTab(window, Assert.IsType<TabItem>(settings.Items[0]));
             Assert.Equal(0, settings.SelectedIndex);
             Assert.True(Assert.IsType<TabItem>(settings.Items[0]).Focus());
             // Avalonia 12 WrapPanel advances logical child indices on Right, including RTL layouts.
@@ -950,7 +950,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         finally { window.Close(); }
     });
 
-    private static void AssertTabSurfaces(MainWindow window, TabControl tabs)
+    private static void _assertTabSurfaces(MainWindow window, TabControl tabs)
     {
         var bounds = new List<Rect>();
         var fills = new List<Color>();
@@ -990,7 +990,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         Assert.All(fills.Where((_, index) => index != tabs.SelectedIndex), fill => Assert.NotEqual(selectedFill, fill));
     }
 
-    private static void ClickTab(MainWindow window, TabItem tab)
+    private static void _clickTab(MainWindow window, TabItem tab)
     {
         var point = tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), window)!.Value;
         window.MouseMove(point);
@@ -1012,7 +1012,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
             var settings = window.FindControl<TabControl>("SettingsPages")!;
             Assert.Equal(0, settings.SelectedIndex);
             Assert.Equal(vm["General"], Assert.IsType<TabItem>(settings.SelectedItem).Header);
-            ShowSettings(window, 0);
+            _showSettings(window, 0);
             var readingSpeed = window.FindControl<NumericUpDown>("ReadingHighlightSpeedInput")!;
             readingSpeed.Value = 12;
             Dispatcher.UIThread.RunJobs();
@@ -1038,7 +1038,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
                 string[] keys = ["General", "Location", "PrayerClock", "AudioAdhkar", "MovementBreaks"];
                 for (var section = 0; section < keys.Length; section++)
                 {
-                    ShowSettings(window, section);
+                    _showSettings(window, section);
                     Assert.Equal(vm[keys[section]], Assert.IsType<TabItem>(settings.Items[section]).Header);
                     var transferButtons = window.GetVisualDescendants().OfType<Button>()
                         .Where(button => button.IsEffectivelyVisible &&
@@ -1060,7 +1060,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
                         manual.IsExpanded = false;
                     }
                 }
-                ShowSettings(window, 0);
+                _showSettings(window, 0);
                 var pace = window.FindControl<NumericUpDown>("ReadingHighlightSpeedInput")!;
                 Assert.Equal(vm.ReadingHighlightSpeed, (int)pace.Value!.Value);
                 Assert.Equal(FlowDirection.LeftToRight, pace.FlowDirection);
@@ -1230,19 +1230,45 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         Assert.Equal(6, vm.PrayerRows.Count);
     });
 
-    [Fact]
-    public Task ManualLocationValidationDoesNotReplaceTheCurrentLocation() => ui.Run(() =>
+    [Theory]
+    [InlineData(91, "Etc/UTC", "LB", "InvalidCoordinates")]
+    [InlineData(33, "GMT+3", "LB", "InvalidTimeZone")]
+    [InlineData(33, "Etc/UTC", "Lebanon", "InvalidCountry")]
+    public Task ManualLocationErrorKeepsCurrentSelectionUntilCorrected(
+        int latitude, string zone, string country, string errorKey) => ui.Run(() =>
     {
         using var vm = harness.Create();
         var original = vm.LocationName;
-        vm.ManualName = "Invalid"; vm.ManualLatitude = 91; vm.ManualLongitude = 0;
+        var savedCount = vm.SavedLocations.Count;
+        var saves = harness.Settings.Saves;
+        vm.ManualName = "Custom place";
+        vm.ManualLatitude = latitude;
+        vm.ManualLongitude = 35;
+        vm.ManualTimeZone = zone;
+        vm.ManualCountry = country;
+
         vm.AddManualLocation();
+
         Assert.Equal(original, vm.LocationName);
-        Assert.NotEmpty(vm.LocationError);
+        Assert.Equal(savedCount, vm.SavedLocations.Count);
+        Assert.Equal(saves, harness.Settings.Saves);
+        Assert.Equal(vm[errorKey], vm.LocationError);
+
+        vm.ManualLatitude = 33;
+        vm.ManualTimeZone = "Etc/UTC";
+        vm.ManualCountry = "lb";
+        vm.AddManualLocation();
+
+        Assert.Empty(vm.LocationError);
+        Assert.Equal("Custom place", vm.LocationName);
+        Assert.Equal(savedCount + 1, vm.SavedLocations.Count);
+        var selected = Assert.IsType<LocationInfo>(vm.SelectedSavedLocation);
+        Assert.Equal(selected.Id, harness.Settings.Value.LocationId);
+        Assert.Equal("LB", selected.CountryCode);
     });
 
     // Await the owned worker to assert absence of late results without machine-dependent sleeps.
-    private static Task SearchCompletion(MainViewModel viewModel) => (Task)typeof(MainViewModel)
+    private static Task _searchCompletion(MainViewModel viewModel) => (Task)typeof(MainViewModel)
         .GetField("_searchTask", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(viewModel)!;
 
     private sealed class TestZoneProvider(string? systemZone) : IDateTimeZoneProvider

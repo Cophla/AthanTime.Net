@@ -12,10 +12,20 @@ public interface ILocalizationService
     string Get(string language, string key);
 }
 
+/// <summary>Provides indexed access to captions through the shared localization service.</summary>
+public static class LocalizationExtensions
+{
+    extension(ILocalizationService localization)
+    {
+        /// <summary>Gets a caption by language and key using the service's normal fallback rules.</summary>
+        public string this[string language, string key] => localization.Get(language, key);
+    }
+}
+
 /// <summary>Loads all captions from the embedded JSON; unknown languages use English and unknown keys remain visible.</summary>
 public sealed class LocalizationService : ILocalizationService
 {
-    private static readonly Dictionary<string, Dictionary<string, string>> _text = LoadText();
+    private static readonly Dictionary<string, Dictionary<string, string>> _text = _loadText();
 
     /// <summary>Gets the languages bundled with the application.</summary>
     public static IReadOnlyList<LanguageOption> Languages { get; } =
@@ -33,7 +43,7 @@ public sealed class LocalizationService : ILocalizationService
         return _text["en"].GetValueOrDefault(key, key);
     }
 
-    private static Dictionary<string, Dictionary<string, string>> LoadText()
+    private static Dictionary<string, Dictionary<string, string>> _loadText()
     {
         using var stream = typeof(LocalizationService).Assembly.GetManifestResourceStream("AthanTime.Net.Data.ui-text.json")
             ?? throw new InvalidOperationException("Bundled UI text JSON is missing.");

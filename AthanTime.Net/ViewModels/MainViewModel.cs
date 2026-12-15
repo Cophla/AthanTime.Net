@@ -82,8 +82,8 @@ public sealed class PrayerNotificationRow : INotifyPropertyChanged
     public string AfterLabel { get; private set; }
     /// <summary>Explains the displayed event time without describing sunrise as a prayer.</summary>
     public string AtTimeDescription { get; private set; }
-    public bool AudioEnabled { get => _settings.AudioEnabled; set => Set(_settings.AudioEnabled, value, result => _settings.AudioEnabled = result); }
-    public string AudioPath { get => _settings.AudioPath; set => Set(_settings.AudioPath, value, result => _settings.AudioPath = result); }
+    public bool AudioEnabled { get => _settings.AudioEnabled; set => _set(_settings.AudioEnabled, value, result => _settings.AudioEnabled = result); }
+    public string AudioPath { get => _settings.AudioPath; set => _set(_settings.AudioPath, value, result => _settings.AudioPath = result); }
     public string AudioFileName => Path.GetFileName(string.IsNullOrWhiteSpace(AudioPath) ? BundledAudio.Athan : AudioPath);
 
     /// <summary>Updates translations without replacing a bound row or changing its settings.</summary>
@@ -93,13 +93,13 @@ public sealed class PrayerNotificationRow : INotifyPropertyChanged
         AtTimeDescription = atTimeDescription;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
     }
-    public bool NotifyBefore { get => _settings.NotifyBefore; set => Set(_settings.NotifyBefore, value, result => _settings.NotifyBefore = result); }
-    public int MinutesBefore { get => _settings.MinutesBefore; set => Set(_settings.MinutesBefore, Math.Clamp(value, 1, 180), result => _settings.MinutesBefore = result); }
-    public bool NotifyAtTime { get => _settings.NotifyAtTime; set => Set(_settings.NotifyAtTime, value, result => _settings.NotifyAtTime = result); }
-    public bool NotifyAfter { get => _settings.NotifyAfter; set => Set(_settings.NotifyAfter, value, result => _settings.NotifyAfter = result); }
-    public int MinutesAfter { get => _settings.MinutesAfter; set => Set(_settings.MinutesAfter, Math.Clamp(value, 1, 180), result => _settings.MinutesAfter = result); }
+    public bool NotifyBefore { get => _settings.NotifyBefore; set => _set(_settings.NotifyBefore, value, result => _settings.NotifyBefore = result); }
+    public int MinutesBefore { get => _settings.MinutesBefore; set => _set(_settings.MinutesBefore, Math.Clamp(value, 1, 180), result => _settings.MinutesBefore = result); }
+    public bool NotifyAtTime { get => _settings.NotifyAtTime; set => _set(_settings.NotifyAtTime, value, result => _settings.NotifyAtTime = result); }
+    public bool NotifyAfter { get => _settings.NotifyAfter; set => _set(_settings.NotifyAfter, value, result => _settings.NotifyAfter = result); }
+    public int MinutesAfter { get => _settings.MinutesAfter; set => _set(_settings.MinutesAfter, Math.Clamp(value, 1, 180), result => _settings.MinutesAfter = result); }
 
-    private void Set<T>(T current, T value, Action<T> assign, [CallerMemberName] string? property = null)
+    private void _set<T>(T current, T value, Action<T> assign, [CallerMemberName] string? property = null)
     {
         if (current is string first && value is string second
             ? first.Equals(second, StringComparison.OrdinalIgnoreCase)
@@ -155,8 +155,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly DefaultAdhkarRepository _defaultAdhkar;
     private readonly LoggingLevelController _loggingLevel;
     private readonly ILoginStartupService _loginStartup;
-    private IReadOnlyList<string> _defaultDhikrTexts = [];
-    private int _lastDhikrHour = -1;
     private bool _loginStartupError;
     private bool _loggingError;
     private int? _lastSummerTimeMinutes;
@@ -182,7 +180,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ILoginStartupService loginStartup,
         TimeZoneService timeZones,
         IMovementBreakRepository movementRepository,
-        ReleaseChecker? releaseChecker = null)
+        MovementBreakScheduler movementScheduler,
+        ReleaseChecker? releaseChecker = null,
+        Lazy<AppSettings>? startupSettings = null)
     {
         _prayerCalculator = prayerCalculator;
         _prayerConventionRepository = prayerConventionRepository;
@@ -203,26 +203,27 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _loginStartup = loginStartup;
         _timeZones = timeZones;
         _computerTimeZone = new(timeZones.GetSystemZoneId);
-        _settings = _settingsService.Load();
+        _settings = startupSettings?.Value ?? _settingsService.Load();
         _movementRepository = movementRepository;
+        _movementScheduler = movementScheduler;
         _movementEditorLanguage = Languages.FirstOrDefault(item => item.Code.Equals(_settings.Language, StringComparison.OrdinalIgnoreCase)) ?? Languages[0];
-        ReloadMovementBreaks();
+        _reloadMovementBreaks(startup: true);
         _raisedAlertKeys.UnionWith(_settings.RecentPrayerAlerts);
         _location = _settings.SavedLocations.FirstOrDefault(item => item.Id.Equals(_settings.LocationId, StringComparison.OrdinalIgnoreCase))
             ?? _locationRepository.Get(_settings.LocationId);
         _selectedSavedLocation = _settings.SavedLocations.FirstOrDefault(item => item.Id.Equals(_location.Id, StringComparison.OrdinalIgnoreCase));
-        UpdateTimeZone();
-        LoadLocationAdjustments();
-        SummerTimeStartEditor = new(() => SummerDraft.Start, ChangeSummerRule, T);
-        SummerTimeEndEditor = new(() => SummerDraft.End, ChangeSummerRule, T);
-        _audioPlayer.StatusChanged += OnAudioStatusChanged;
-        _settingsService.StatusChanged += OnSettingsStatusChanged;
-        RebuildLocalizedCollections();
-        ApplyAutomaticConvention();
-        _selectedDate = DateOnly.FromDateTime(LocationNow());
+        _updateTimeZone();
+        _loadLocationAdjustments();
+        SummerTimeStartEditor = new(() => SummerDraft.Start, _changeSummerRule, _t);
+        SummerTimeEndEditor = new(() => SummerDraft.End, _changeSummerRule, _t);
+        _audioPlayer.StatusChanged += _onAudioStatusChanged;
+        _settingsService.StatusChanged += _onSettingsStatusChanged;
+        _rebuildLocalizedCollections();
+        _applyAutomaticConvention();
+        _selectedDate = DateOnly.FromDateTime(_locationNow());
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => Tick();
-        RefreshAll();
+        _refreshAll();
         _logger.LogInformation("Main view initialized for {LocationId} in {Language}", _location.Id, _settings.Language);
     }
 
@@ -251,7 +252,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<SelectOption<HighLatitudeRule>> HighLatitudeOptions => _highLatitudeOptions;
     public IReadOnlyList<PrayerNotificationRow> NotificationRows => _notificationRows;
     /// <summary>Looks up new UI captions with the normal English fallback.</summary>
-    public string this[string key] => T(key);
+    public string this[string key] => _t(key);
 
     /// <summary>Starts timers only after the desktop is ready (construction is testable without a UI loop).</summary>
     public void Start()
@@ -267,11 +268,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (value is null || value.Code.Equals(_settings.Language, StringComparison.OrdinalIgnoreCase)) return;
             _settings.Language = value.Code;
-            _lastDhikrHour = -1;
-            RefreshMovementTexts();
+            _invalidateAdhkarRotation();
+            _refreshMovementTexts();
             DismissMovementBreak();
-            RebuildLocalizedCollections();
-            SaveAndRefresh(localizationChanged: true);
+            _rebuildLocalizedCollections();
+            _saveAndRefresh(localizationChanged: true);
         }
     }
 
@@ -283,7 +284,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (value is null || value.Id.Equals(_settings.MethodId, StringComparison.OrdinalIgnoreCase)) return;
             _settings.UseAutomaticConvention = false;
             _settings.MethodId = value.Id;
-            SaveAndRefresh();
+            _saveAndRefresh();
         }
     }
 
@@ -295,7 +296,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (value is null || value.Value == _settings.AsrJuristic) return;
             _settings.UseAutomaticConvention = false;
             _settings.AsrJuristic = value.Value;
-            SaveAndRefresh();
+            _saveAndRefresh();
         }
     }
 
@@ -308,26 +309,26 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (value is null || value.Value == _settings.HighLatitudeRule) return;
             _settings.UseAutomaticConvention = false;
             _settings.HighLatitudeRule = value.Value;
-            SaveAndRefresh();
+            _saveAndRefresh();
         }
     }
 
     public bool Use24HourClock
     {
         get => _settings.Use24HourClock;
-        set { if (value != _settings.Use24HourClock) { _settings.Use24HourClock = value; SaveAndRefresh(calculationChanged: false); } }
+        set { if (value != _settings.Use24HourClock) { _settings.Use24HourClock = value; _saveAndRefresh(calculationChanged: false); } }
     }
 
     public bool CloseToTray
     {
         get => _settings.CloseToTray;
-        set { if (value != _settings.CloseToTray) { _settings.CloseToTray = value; SaveAndRefresh(calculationChanged: false); } }
+        set { if (value != _settings.CloseToTray) { _settings.CloseToTray = value; _saveAndRefresh(calculationChanged: false); } }
     }
 
     public bool StartMinimized
     {
         get => _settings.StartMinimized;
-        set { if (value != _settings.StartMinimized) { _settings.StartMinimized = value; SaveAndRefresh(calculationChanged: false); } }
+        set { if (value != _settings.StartMinimized) { _settings.StartMinimized = value; _saveAndRefresh(calculationChanged: false); } }
     }
 
     /// <summary>Registers or removes a current-user, minimized login launch.</summary>
@@ -343,8 +344,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 _settings.StartOnLogin = value;
                 _loginStartupError = false;
                 _settingsService.Save(_settings);
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(LoginStartupError));
+                _onPropertyChanged();
+                _onPropertyChanged(nameof(LoginStartupError));
                 _logger.LogInformation("Start on login {State}", value ? "enabled" : "disabled");
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
@@ -352,14 +353,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 _logger.LogError(exception, "Could not change start-on-login registration");
                 _loginStartupError = true;
-                OnPropertyChanged(nameof(StartOnLogin));
-                OnPropertyChanged(nameof(LoginStartupError));
+                _onPropertyChanged(nameof(StartOnLogin));
+                _onPropertyChanged(nameof(LoginStartupError));
             }
         }
     }
 
     /// <summary>Shows a localized failure only after a startup-registration error.</summary>
-    public string LoginStartupError => _loginStartupError ? T("LoginStartupError") : "";
+    public string LoginStartupError => _loginStartupError ? _t("LoginStartupError") : "";
 
     public bool NotificationsEnabled
     {
@@ -368,7 +369,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (value == _settings.NotificationsEnabled) return;
             _settings.NotificationsEnabled = value;
-            SaveAndRefresh(calculationChanged: false);
+            _saveAndRefresh(calculationChanged: false);
             _logger.LogInformation("Prayer reminders {State}", value ? "enabled" : "disabled");
         }
     }
@@ -385,7 +386,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             value = Math.Clamp(value, 1, 1440);
             if (value == _settings.NotificationPauseMinutes) return;
             _settings.NotificationPauseMinutes = value;
-            SaveAndRefresh(calculationChanged: false);
+            _saveAndRefresh(calculationChanged: false);
         }
     }
 
@@ -396,7 +397,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (value == _settings.PrayerAudioEnabled) return;
             _settings.PrayerAudioEnabled = value;
-            SaveAndRefresh(calculationChanged: false);
+            _saveAndRefresh(calculationChanged: false);
             _logger.LogInformation("Automatic prayer audio {State}", value ? "enabled" : "disabled");
         }
     }
@@ -409,7 +410,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (value == _settings.DebugLoggingEnabled) return;
             _settings.DebugLoggingEnabled = value;
             _loggingLevel.SetDebug(value);
-            SaveAndRefresh(calculationChanged: false);
+            _saveAndRefresh(calculationChanged: false);
         }
     }
 
@@ -423,14 +424,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _loggingError = !_loggingLevel.TrySetEnabled(value);
             // A failed startup enable can be retried by toggling logging off and back on.
             _settings.LoggingEnabled = value && !_loggingError;
-            SaveAndRefresh(calculationChanged: false);
-            OnPropertyChanged(nameof(LoggingEnabled));
-            OnPropertyChanged(nameof(LoggingError));
+            _saveAndRefresh(calculationChanged: false);
+            _onPropertyChanged(nameof(LoggingEnabled));
+            _onPropertyChanged(nameof(LoggingError));
         }
     }
 
     /// <summary>Shows when OS permissions or another process prevented log cleanup.</summary>
-    public string LoggingError => _loggingError ? T("LoggingError") : "";
+    public string LoggingError => _loggingError ? _t("LoggingError") : "";
 
     /// <summary>Days between automatic cleanup checks. Zero turns off automatic cleanup.</summary>
     public int LogCleanupIntervalDays
@@ -441,7 +442,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             value = Math.Clamp(value, 0, AppSettings.MaximumLogCleanupIntervalDays);
             if (value == _settings.LogCleanupIntervalDays) return;
             _settings.LogCleanupIntervalDays = value;
-            SaveLogCleanupSettings();
+            _saveLogCleanupSettings();
         }
     }
 
@@ -454,22 +455,21 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             value = Math.Clamp(value, 1, AppSettings.MaximumLogRetentionDays);
             if (value == _settings.LogRetentionDays) return;
             _settings.LogRetentionDays = value;
-            SaveLogCleanupSettings();
+            _saveLogCleanupSettings();
         }
     }
 
-    private void SaveLogCleanupSettings()
+    private void _saveLogCleanupSettings()
     {
         _loggingLevel.ConfigureCleanup(_settings.LogCleanupIntervalDays, _settings.LogRetentionDays);
         _settingsService.Save(_settings);
         _logger.LogInformation("Log cleanup policy changed: check interval {IntervalDays} days, retain {RetentionDays} days",
             _settings.LogCleanupIntervalDays, _settings.LogRetentionDays);
-        OnPropertyChanged(nameof(LogCleanupIntervalDays));
-        OnPropertyChanged(nameof(LogRetentionDays));
+        _onPropertyChanged(nameof(LogCleanupIntervalDays));
+        _onPropertyChanged(nameof(LogRetentionDays));
     }
 
-    public string PauseButtonLabel => T(NotificationsPaused ? "ResumeNotifications" : "PauseNotifications");
-    public string DefaultAdhkarPreview => string.Join("\n\n", _defaultAdhkar.GetTexts(_settings.Language, LocationNow().Hour));
+    public string PauseButtonLabel => _t(NotificationsPaused ? "ResumeNotifications" : "PauseNotifications");
 
     /// <summary>Pauses or resumes automatic reminders, stopping current sound and text.</summary>
     public void ToggleNotificationsPause()
@@ -479,7 +479,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             ? null : _timeProvider.GetUtcNow().AddMinutes(NotificationPauseMinutes);
         _adhkarScheduler.Reset();
         _textAdhkarScheduler.Reset();
-        ResetMovementBreaks();
+        _resetMovementBreaks();
         TextAdhkarChanged?.Invoke(this, null);
         if (NotificationsPaused)
         {
@@ -487,8 +487,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             NotificationsPausedChanged?.Invoke(this, EventArgs.Empty);
         }
         _settingsService.Save(_settings);
-        OnPropertyChanged(nameof(NotificationsPaused));
-        OnPropertyChanged(nameof(PauseButtonLabel));
+        _onPropertyChanged(nameof(NotificationsPaused));
+        _onPropertyChanged(nameof(PauseButtonLabel));
         _logger.LogInformation("Automatic reminders {State} until {Until}", NotificationsPaused ? "paused" : "resumed", _settings.NotificationsPausedUntilUtc);
     }
 
@@ -499,15 +499,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (value == _settings.UseAutomaticConvention) return;
             _settings.UseAutomaticConvention = value;
-            ApplyAutomaticConvention();
-            SaveAndRefresh();
+            _applyAutomaticConvention();
+            _saveAndRefresh();
         }
     }
 
     public bool UseDarkMode
     {
         get => _settings.UseDarkMode;
-        set { if (value != _settings.UseDarkMode) { _settings.UseDarkMode = value; SaveAndRefresh(calculationChanged: false); } }
+        set { if (value != _settings.UseDarkMode) { _settings.UseDarkMode = value; _saveAndRefresh(calculationChanged: false); } }
     }
 
     /// <summary>Shared word highlight pace for new Text Adhkar and Movement breaks popups.</summary>
@@ -520,18 +520,18 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             if (value == _settings.ReadingHighlightSpeed) return;
             _settings.ReadingHighlightSpeed = value;
             _settingsService.Save(_settings);
-            OnPropertyChanged(nameof(ReadingHighlightSpeed));
+            _onPropertyChanged(nameof(ReadingHighlightSpeed));
         }
     }
 
     public ThemeVariant SelectedTheme => UseDarkMode ? ThemeVariant.Dark : ThemeVariant.Light;
 
-    public int FajrAdjustment { get => Adjustment(Prayer.Fajr); set => SetAdjustment(Prayer.Fajr, value); }
-    public int SunriseAdjustment { get => Adjustment(Prayer.Sunrise); set => SetAdjustment(Prayer.Sunrise, value); }
-    public int DhuhrAdjustment { get => Adjustment(Prayer.Dhuhr); set => SetAdjustment(Prayer.Dhuhr, value); }
-    public int AsrAdjustment { get => Adjustment(Prayer.Asr); set => SetAdjustment(Prayer.Asr, value); }
-    public int MaghribAdjustment { get => Adjustment(Prayer.Maghrib); set => SetAdjustment(Prayer.Maghrib, value); }
-    public int IshaAdjustment { get => Adjustment(Prayer.Isha); set => SetAdjustment(Prayer.Isha, value); }
+    public int FajrAdjustment { get => _adjustment(Prayer.Fajr); set => _setAdjustment(Prayer.Fajr, value); }
+    public int SunriseAdjustment { get => _adjustment(Prayer.Sunrise); set => _setAdjustment(Prayer.Sunrise, value); }
+    public int DhuhrAdjustment { get => _adjustment(Prayer.Dhuhr); set => _setAdjustment(Prayer.Dhuhr, value); }
+    public int AsrAdjustment { get => _adjustment(Prayer.Asr); set => _setAdjustment(Prayer.Asr, value); }
+    public int MaghribAdjustment { get => _adjustment(Prayer.Maghrib); set => _setAdjustment(Prayer.Maghrib, value); }
+    public int IshaAdjustment { get => _adjustment(Prayer.Isha); set => _setAdjustment(Prayer.Isha, value); }
     public int HijriAdjustment
     {
         get => _settings.HijriAdjustment;
@@ -540,7 +540,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             value = Math.Clamp(value, -2, 2);
             if (value == _settings.HijriAdjustment) return;
             _settings.HijriAdjustment = value;
-            SaveAndRefresh(calculationChanged: false);
+            _saveAndRefresh(calculationChanged: false);
         }
     }
 
@@ -551,19 +551,19 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (_disposed) return;
             value ??= "";
-            if (!Set(ref _searchText, value)) return;
+            if (!_set(ref _searchText, value)) return;
             ++_searchRevision;
             _pendingSearch = null;
             if (value.Trim().Length < 2)
             {
                 _searchTimer?.Stop();
                 SearchResults = [];
-                OnPropertyChanged(nameof(ShowNoResults));
+                _onPropertyChanged(nameof(ShowNoResults));
                 return;
             }
             _searchTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            _searchTimer.Tick -= OnSearchTimer;
-            _searchTimer.Tick += OnSearchTimer;
+            _searchTimer.Tick -= _onSearchTimer;
+            _searchTimer.Tick += _onSearchTimer;
             _searchTimer.Stop();
             _searchTimer.Start();
         }
@@ -572,42 +572,42 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<LocationResult> SearchResults
     {
         get => _searchResults;
-        private set => Set(ref _searchResults, value);
+        private set => _set(ref _searchResults, value);
     }
 
     public bool ShowNoResults => SearchText.Trim().Length >= 2 && SearchResults.Count == 0;
-    public IReadOnlyList<PrayerRow> PrayerRows { get => _prayerRows; private set => Set(ref _prayerRows, value); }
+    public IReadOnlyList<PrayerRow> PrayerRows { get => _prayerRows; private set => _set(ref _prayerRows, value); }
     public FlowDirection FlowDirection => SelectedLanguage.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
-    public string AppName => App.IsBeta ? $"{T("AppName")} ({T("Beta")})" : T("AppName");
-    public string Tagline => T("Tagline");
-    public string NextPrayerLabel => T("NextPrayer");
-    public string TodayLabel => T("Today");
-    public string LocationLabel => T("Location");
-    public string SearchPlaceLabel => T("SearchPlace");
-    public string SettingsLabel => T("Settings");
-    public string MethodLabel => T("Method");
-    public string AsrLabel => T("Asr");
-    public string HighLatitudeLabel => T("HighLatitude");
-    public string ClockLabel => T("Clock");
-    public string DarkModeLabel => T("DarkMode");
-    public string QiblaLabel => T("Qibla");
-    public string MidnightLabel => T("Midnight");
-    public string PreviousLabel => T("Previous");
-    public string NextLabel => T("Next");
-    public string CloseToTrayLabel => T("CloseToTray");
-    public string NotificationsLabel => T("Notifications");
-    public string AutomaticConventionLabel => T("AutomaticConvention");
-    public string ConventionLabel => T("Convention");
-    public string HelpLabel => T("Help");
-    public string AboutLabel => T("About");
-    public string OkLabel => T("OK");
-    public string TrayShowLabel => T("TrayShow");
-    public string TrayExitLabel => T("TrayExit");
-    public string AdjustmentsLabel => T("Adjustments");
-    public string HijriAdjustmentLabel => T("HijriAdjustment");
-    public string NoResultsLabel => T("NoResults");
-    public string OfflineLabel => $"{T("Offline")} · {_locationRepository.Count:N0}";
+    public string AppName => App.IsBeta ? $"{_t("AppName")} ({_t("Beta")})" : _t("AppName");
+    public string Tagline => _t("Tagline");
+    public string NextPrayerLabel => _t("NextPrayer");
+    public string TodayLabel => _t("Today");
+    public string LocationLabel => _t("Location");
+    public string SearchPlaceLabel => _t("SearchPlace");
+    public string SettingsLabel => _t("Settings");
+    public string MethodLabel => _t("Method");
+    public string AsrLabel => _t("Asr");
+    public string HighLatitudeLabel => _t("HighLatitude");
+    public string ClockLabel => _t("Clock");
+    public string DarkModeLabel => _t("DarkMode");
+    public string QiblaLabel => _t("Qibla");
+    public string MidnightLabel => _t("Midnight");
+    public string PreviousLabel => _t("Previous");
+    public string NextLabel => _t("Next");
+    public string CloseToTrayLabel => _t("CloseToTray");
+    public string NotificationsLabel => _t("Notifications");
+    public string AutomaticConventionLabel => _t("AutomaticConvention");
+    public string ConventionLabel => _t("Convention");
+    public string HelpLabel => _t("Help");
+    public string AboutLabel => _t("About");
+    public string OkLabel => _t("OK");
+    public string TrayShowLabel => _t("TrayShow");
+    public string TrayExitLabel => _t("TrayExit");
+    public string AdjustmentsLabel => _t("Adjustments");
+    public string HijriAdjustmentLabel => _t("HijriAdjustment");
+    public string NoResultsLabel => _t("NoResults");
+    public string OfflineLabel => $"{_t("Offline")} · {_locationRepository.Count:N0}";
     public string LocationName => _location.Name(_settings.Language);
     public string CountryName => _location.CountryName(_settings.Language);
     /// <summary>New OS-derived city hints must be reviewed before automatic prayer reminders.</summary>
@@ -619,7 +619,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (!_settings.LocationNeedsConfirmation) return;
         _settings.LocationNeedsConfirmation = false;
         _reminderNotBeforeUtc = _timeProvider.GetUtcNow();
-        SaveAndRefresh(calculationChanged: false);
+        _saveAndRefresh(calculationChanged: false);
     }
     public string Coordinates => $"{_location.Latitude:0.####}, {_location.Longitude:0.####}";
     public string ConventionDescription
@@ -628,39 +628,39 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var convention = _prayerConventionRepository.Resolve(_location);
             return _settings.UseAutomaticConvention
-                ? $"{T("Method" + convention.MethodId)} · {T("ConventionHelp")}"
-                : $"{T("Method" + SelectedMethod.Id)} · {T("ManualOverride")}";
+                ? $"{_t("Method" + convention.MethodId)} · {_t("ConventionHelp")}"
+                : $"{_t("Method" + SelectedMethod.Id)} · {_t("ManualOverride")}";
         }
     }
-    public string HelpText => T("HelpText") + "\n\n" + T("SummerDraftHelp") + "\n\n" + T("LocationAdjustmentsHelp")
-        + "\n\n" + T("SettingsTransferHelp") + "\n\n" + T("CoordinateHelp") + "\n\n" + T("AudioHelp")
-        + "\n\n" + T("PlaylistHelp") + "\n\n" + T("TextAdhkarHelp") + "\n\n" + T("TrayUnavailable");
+    public string HelpText => _t("HelpText") + "\n\n" + _t("SummerDraftHelp") + "\n\n" + _t("LocationAdjustmentsHelp")
+        + "\n\n" + _t("SettingsTransferHelp") + "\n\n" + _t("CoordinateHelp") + "\n\n" + _t("AudioHelp")
+        + "\n\n" + _t("PlaylistHelp") + "\n\n" + _t("TextAdhkarHelp") + "\n\n" + _t("TrayUnavailable");
     /// <summary>Localized product overview; the About window renders AppVersion separately with LTR direction.</summary>
-    public string AboutText => T("AboutText");
+    public string AboutText => _t("AboutText");
     public string AppVersion => App.ReleaseVersion;
-    public string CurrentClock { get => _currentClock; private set => Set(ref _currentClock, value); }
+    public string CurrentClock { get => _currentClock; private set => _set(ref _currentClock, value); }
     public string DisplayDate { get; private set; } = "";
     public string HijriDate { get; private set; } = "";
     public string QiblaValue { get; private set; } = "";
     public string MidnightValue { get; private set; } = "";
-    public string NextPrayerName { get => _nextPrayerName; private set => Set(ref _nextPrayerName, value); }
-    public string NextPrayerTime { get => _nextPrayerTime; private set => Set(ref _nextPrayerTime, value); }
-    public string Countdown { get => _countdown; private set => Set(ref _countdown, value); }
-    public double DayProgress { get => _dayProgress; private set => Set(ref _dayProgress, value); }
+    public string NextPrayerName { get => _nextPrayerName; private set => _set(ref _nextPrayerName, value); }
+    public string NextPrayerTime { get => _nextPrayerTime; private set => _set(ref _nextPrayerTime, value); }
+    public string Countdown { get => _countdown; private set => _set(ref _countdown, value); }
+    public double DayProgress { get => _dayProgress; private set => _set(ref _dayProgress, value); }
 
     /// <summary>Localized persistence, recovery and transfer outcome; never silently hides failures.</summary>
-    public string SettingsStatus => T(_settingsService.StatusKey.Length > 0 ? _settingsService.StatusKey : _settingsActionStatusKey);
+    public string SettingsStatus => _t(_settingsService.StatusKey.Length > 0 ? _settingsService.StatusKey : _settingsActionStatusKey);
     /// <summary>Hides the shared status banner when storage has no result or warning to report.</summary>
     public bool HasSettingsStatus => SettingsStatus.Length > 0;
 
-    private bool HasImportLocation(AppSettings imported)
+    private bool _hasImportLocation(AppSettings imported)
     {
         var place = imported.SavedLocations.FirstOrDefault(item => item.Id.Equals(imported.LocationId, StringComparison.OrdinalIgnoreCase))
             ?? _locationRepository.Get(imported.LocationId);
         if (place.Id.Equals(imported.LocationId, StringComparison.OrdinalIgnoreCase)) return true;
         _settingsActionStatusKey = "SettingsImportFailed";
-        OnPropertyChanged(nameof(SettingsStatus));
-        OnPropertyChanged(nameof(HasSettingsStatus));
+        _onPropertyChanged(nameof(SettingsStatus));
+        _onPropertyChanged(nameof(HasSettingsStatus));
         _logger.LogWarning("Settings import has an unknown location {LocationId}; active preferences unchanged", imported.LocationId);
         return false;
     }
@@ -673,7 +673,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public SettingsBackup? ReadSettingsBackup(string section, string path)
     {
         var backup = _settingsService.ReadBackup(_settings, section, path);
-        return backup is not null && HasImportLocation(backup.Settings)
+        return backup is not null && _hasImportLocation(backup.Settings)
             && (backup.Movement is null || _movementLoaded) ? backup : null;
     }
 
@@ -681,7 +681,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool ApplySettingsBackup(SettingsBackup backup)
     {
         var imported = backup.Settings;
-        KeepDeviceSettings(imported);
+        _keepDeviceSettings(imported);
         imported.NotificationsPausedUntilUtc = backup.Section == "All" ? null : _settings.NotificationsPausedUntilUtc;
         var previousMovement = _movementPreferences;
         try
@@ -698,7 +698,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 return false;
             }
         }
-        catch (Exception exception) when (MovementStorageException(exception))
+        catch (Exception exception) when (_movementStorageException(exception))
         {
             _logger.LogWarning(exception, "Could not save or restore the movement portion of the settings backup");
             return false;
@@ -710,11 +710,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _movementStorageFailed = false;
             SelectedMovementPractice = null;
         }
-        RefreshImportedSettings(imported);
+        _refreshImportedSettings(imported);
         return true;
     }
 
-    private void KeepDeviceSettings(AppSettings imported)
+    private void _keepDeviceSettings(AppSettings imported)
     {
         imported.StartOnLogin = _settings.StartOnLogin;
         imported.NotifyAboutUpdates = _settings.NotifyAboutUpdates;
@@ -727,7 +727,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         imported.RecentPrayerAlerts = _settings.RecentPrayerAlerts;
     }
 
-    private void RefreshImportedSettings(AppSettings imported)
+    private void _refreshImportedSettings(AppSettings imported)
     {
         _settings = imported;
         _selectedAdhkarFile = null;
@@ -739,43 +739,43 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             ?? _locationRepository.Get(_settings.LocationId);
         _selectedSavedLocation = _settings.SavedLocations.FirstOrDefault(item => item.Id.Equals(_location.Id, StringComparison.OrdinalIgnoreCase));
         _summerDraftZone = "";
-        LoadLocationAdjustments();
-        UpdateTimeZone();
-        ApplyAutomaticConvention();
-        _selectedDate = DateOnly.FromDateTime(LocationNow());
+        _loadLocationAdjustments();
+        _updateTimeZone();
+        _applyAutomaticConvention();
+        _selectedDate = DateOnly.FromDateTime(_locationNow());
         _asrOptions = [];
-        RebuildLocalizedCollections();
-        _lastDhikrHour = -1;
+        _rebuildLocalizedCollections();
+        _invalidateAdhkarRotation();
         _adhkarScheduler.Reset();
         _textAdhkarScheduler.Reset();
         TextAdhkarChanged?.Invoke(this, null);
         NotificationsPausedChanged?.Invoke(this, EventArgs.Empty);
-        ResetMovementBreaks();
-        RefreshMovementTexts();
+        _resetMovementBreaks();
+        _refreshMovementTexts();
         _ = _audioPlayer.StopAsync();
         SearchText = "";
         // Import changes calculation inputs too; language-only refresh deliberately does not clear this cache.
         _scheduleCache.Clear();
-        SaveAndRefresh(localizationChanged: true, saveSettings: false);
+        _saveAndRefresh(localizationChanged: true, saveSettings: false);
         if (_settingsService.StatusKey.Length == 0) _settingsActionStatusKey = "SettingsImported";
-        OnPropertyChanged(nameof(SettingsStatus));
-        OnPropertyChanged(nameof(HasSettingsStatus));
+        _onPropertyChanged(nameof(SettingsStatus));
+        _onPropertyChanged(nameof(HasSettingsStatus));
         _logger.LogInformation("User imported settings for {LocationId}; device startup/logging preferences retained", _location.Id);
     }
 
-    private void OnSettingsStatusChanged(object? sender, EventArgs args)
+    private void _onSettingsStatusChanged(object? sender, EventArgs args)
     {
         _settingsActionStatusKey = "";
-        OnPropertyChanged(nameof(SettingsStatus));
-        OnPropertyChanged(nameof(HasSettingsStatus));
-        OnPropertyChanged(nameof(SummerTimeEditStatus));
-        OnPropertyChanged(nameof(CanApplySummerTime));
+        _onPropertyChanged(nameof(SettingsStatus));
+        _onPropertyChanged(nameof(HasSettingsStatus));
+        _onPropertyChanged(nameof(SummerTimeEditStatus));
+        _onPropertyChanged(nameof(CanApplySummerTime));
     }
 
     /// <summary>Selects an offline place and applies its convention when automatic selection is enabled.</summary>
     public void SelectLocation(LocationResult result)
     {
-        StoreLocationAdjustments();
+        _storeLocationAdjustments();
         _location = result.Location;
         _settings.LocationId = _location.Id;
         if (_settings.LocationNeedsConfirmation)
@@ -783,26 +783,26 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _settings.LocationNeedsConfirmation = false;
             _reminderNotBeforeUtc = _timeProvider.GetUtcNow();
         }
-        LoadLocationAdjustments();
+        _loadLocationAdjustments();
         _summerDraftZone = "";
         _selectedSavedLocation = _settings.SavedLocations.FirstOrDefault(item => item.Id.Equals(_location.Id, StringComparison.OrdinalIgnoreCase));
-        OnPropertyChanged(nameof(SelectedSavedLocation));
-        UpdateTimeZone();
-        ApplyAutomaticConvention();
-        _selectedDate = DateOnly.FromDateTime(LocationNow());
+        _onPropertyChanged(nameof(SelectedSavedLocation));
+        _updateTimeZone();
+        _applyAutomaticConvention();
+        _selectedDate = DateOnly.FromDateTime(_locationNow());
         SearchText = "";
-        SaveAndRefresh();
+        _saveAndRefresh();
         _logger.LogInformation("Selected location {LocationId} with method {MethodId}", _location.Id, _settings.MethodId);
     }
 
     /// <summary>Moves the displayed schedule to the previous local date.</summary>
-    public void PreviousDay() { _selectedDate = _selectedDate.AddDays(-1); RefreshAll(); }
+    public void PreviousDay() { _selectedDate = _selectedDate.AddDays(-1); _refreshAll(); }
 
     /// <summary>Moves the displayed schedule to the next local date.</summary>
-    public void NextDay() { _selectedDate = _selectedDate.AddDays(1); RefreshAll(); }
+    public void NextDay() { _selectedDate = _selectedDate.AddDays(1); _refreshAll(); }
 
     /// <summary>Returns the displayed schedule to today at the selected place.</summary>
-    public void Today() { _selectedDate = DateOnly.FromDateTime(LocationNow()); RefreshAll(); }
+    public void Today() { _selectedDate = DateOnly.FromDateTime(_locationNow()); _refreshAll(); }
 
     /// <summary>Stops the one-second UI timer.</summary>
     public void Dispose()
@@ -812,27 +812,27 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _timer.Stop();
         _searchTimer?.Stop();
         _pendingSearch = null;
-        _audioPlayer.StatusChanged -= OnAudioStatusChanged;
-        _settingsService.StatusChanged -= OnSettingsStatusChanged;
-        ResetMovementBreaks();
+        _audioPlayer.StatusChanged -= _onAudioStatusChanged;
+        _settingsService.StatusChanged -= _onSettingsStatusChanged;
+        _resetMovementBreaks();
     }
 
-    private void RefreshAll()
+    private void _refreshAll()
     {
-        RefreshSummerTimeEditors();
+        _refreshSummerTimeEditors();
         _lastRowKey = null;
-        _daily = Calculate(_selectedDate);
-        var today = DateOnly.FromDateTime(LocationNow());
-        _currentDaily = _selectedDate == today ? _daily : Calculate(today);
-        var culture = Culture();
+        _daily = _calculate(_selectedDate);
+        var today = DateOnly.FromDateTime(_locationNow());
+        _currentDaily = _selectedDate == today ? _daily : _calculate(today);
+        var culture = _culture();
         var timeFormat = _settings.Use24HourClock ? "HH:mm" : "h:mm tt";
         DisplayDate = _selectedDate.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", culture);
         HijriDate = _hijriDateService.Format(_selectedDate, _settings.Language, _settings.HijriAdjustment);
-        QiblaValue = $"{_daily.QiblaBearing:0.0}° {T("Direction")}";
+        QiblaValue = $"{_daily.QiblaBearing:0.0}° {_t("Direction")}";
         MidnightValue = _daily.Midnight.ToString(timeFormat, culture);
         var nowUtc = _timeProvider.GetUtcNow();
-        RefreshDynamicValues(LocationNow(nowUtc), nowUtc);
-        RaiseAll();
+        _refreshDynamicValues(_locationNow(nowUtc), nowUtc);
+        _raiseAll();
     }
 
     /// <summary>Updates the clock and due reminders using the injected clock.</summary>
@@ -846,7 +846,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _reminderNotBeforeUtc = nowUtc;
             _adhkarScheduler.Reset();
             _textAdhkarScheduler.Reset();
-            ResetMovementBreaks();
+            _resetMovementBreaks();
             TextAdhkarChanged?.Invoke(this, null);
             _logger.LogDebug("Reminder clocks restarted after UTC clock gap {Gap}", nowUtc - previousUtc);
         }
@@ -857,8 +857,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             var activeChanged = _lastSummerTimeMinutes is null
                 || (_lastSummerTimeMinutes.Value != 0) != (summerMinutes != 0);
             _lastSummerTimeMinutes = summerMinutes;
-            if (activeChanged) OnPropertyChanged(nameof(ActiveSummerTimeEnabled));
-            OnPropertyChanged(nameof(ActiveSummerTimeDescription));
+            if (activeChanged) _onPropertyChanged(nameof(ActiveSummerTimeEnabled));
+            _onPropertyChanged(nameof(ActiveSummerTimeDescription));
             _logger.LogDebug("Seasonal status for {Zone} on {Date}: active {Active}, automatic {Automatic}",
                 _timeZone.Id, _selectedDate, summerMinutes != 0, SummerTime.Automatic);
         }
@@ -867,7 +867,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_lastSummerPreviewEnabled != previewEnabled)
         {
             _lastSummerPreviewEnabled = previewEnabled;
-            OnPropertyChanged(nameof(SummerTimeEnabled));
+            _onPropertyChanged(nameof(SummerTimeEnabled));
         }
         if (_settings.NotificationsPausedUntilUtc is { } until && until <= nowUtc)
         {
@@ -876,61 +876,55 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _settingsService.Save(_settings);
             _adhkarScheduler.Reset();
             _textAdhkarScheduler.Reset();
-            ResetMovementBreaks();
-            OnPropertyChanged(nameof(NotificationsPaused));
-            OnPropertyChanged(nameof(PauseButtonLabel));
+            _resetMovementBreaks();
+            _onPropertyChanged(nameof(NotificationsPaused));
+            _onPropertyChanged(nameof(PauseButtonLabel));
             _logger.LogInformation("Automatic reminder pause expired");
         }
-        var localNow = LocationNow(nowUtc);
+        var localNow = _locationNow(nowUtc);
         var locationToday = DateOnly.FromDateTime(localNow);
         if (_currentDaily?.Date != locationToday)
         {
             if (_selectedDate == _currentDaily?.Date) _selectedDate = locationToday;
             _scheduleCache.Clear();
-            RefreshAll();
+            _refreshAll();
         }
         else
         {
             // Setters notify changed values on every refresh path, including date/clock jumps.
-            RefreshDynamicValues(localNow, nowUtc);
+            _refreshDynamicValues(localNow, nowUtc);
         }
         if (_settings.NotifyAboutUpdates && _backgroundUpdateStartUtc is { } start && nowUtc >= start
             && !IsCheckingForUpdates && (_settings.LastUpdateCheckUtc is not { } last || nowUtc - last >= TimeSpan.FromDays(1)))
-            _ = CheckForUpdatesAsync(automatic: true);
+            _ = _checkForUpdatesAsync(automatic: true);
         // Explicit text tests expire even while automatic reminders are paused or disabled.
         var textPreview = _textAdhkarScheduler.IsPreview;
-        if (textPreview && _textAdhkarScheduler.Tick(_settings.TextAdhkar, nowUtc))
+        if (textPreview && _textAdhkarScheduler.Tick(_settings.TextAdhkar, nowUtc, []))
             TextAdhkarChanged?.Invoke(this, _textAdhkarScheduler.CurrentText);
-        if (NotificationsPaused) { TickMovementBreaks(nowUtc); return; }
-        CheckPrayerAlert(locationToday, nowUtc);
+        if (NotificationsPaused) { _tickMovementBreaks(nowUtc); return; }
+        _checkPrayerAlert(locationToday, nowUtc);
         var file = _adhkarScheduler.TakeDue(_settings.Adhkar, nowUtc, _audioPlayer.IsBusy);
-        if (file is not null) _ = _audioPlayer.PlayAsync(BundledAudio.Resolve(file), _settings.AudioVolume, interrupt: false);
-        var localHour = localNow.Hour;
-        if (_lastDhikrHour != localHour)
-        {
-            _lastDhikrHour = localHour;
-            _defaultDhikrTexts = _defaultAdhkar.GetTexts(_settings.Language, localHour);
-            OnPropertyChanged(nameof(DefaultAdhkarPreview));
-        }
-        if (!textPreview && _textAdhkarScheduler.Tick(_settings.TextAdhkar, nowUtc, _defaultDhikrTexts))
+        if (file is not null) _ = _audioPlayer.PlayWhenIdleAsync(BundledAudio.Resolve(file), _settings.AudioVolume);
+        if (!textPreview && TextAdhkarEnabled
+            && _textAdhkarScheduler.Tick(_settings.TextAdhkar, nowUtc, _getScheduledAdhkarTexts(localNow)))
             TextAdhkarChanged?.Invoke(this, _textAdhkarScheduler.CurrentText);
-        TickMovementBreaks(nowUtc);
+        _tickMovementBreaks(nowUtc);
     }
 
-    private void RefreshDynamicValues(DateTime now, DateTimeOffset nowUtc)
+    private void _refreshDynamicValues(DateTime now, DateTimeOffset nowUtc)
     {
         if (_daily is null) return;
-        CurrentClock = now.ToString(_settings.Use24HourClock ? "HH:mm:ss" : "h:mm:ss tt", Culture());
-        var selectedPrayers = FindCurrentAndNext(_daily, nowUtc);
-        RefreshSelectedSchedule(now, nowUtc, selectedPrayers);
-        RefreshTrayStatus(now, nowUtc, selectedPrayers);
+        CurrentClock = now.ToString(_settings.Use24HourClock ? "HH:mm:ss" : "h:mm:ss tt", _culture());
+        var selectedPrayers = _findCurrentAndNext(_daily, nowUtc);
+        _refreshSelectedSchedule(now, nowUtc, selectedPrayers);
+        _refreshTrayStatus(now, nowUtc, selectedPrayers);
     }
 
     // The browsed date drives the main display; the tray always follows today's real UTC events.
-    private void RefreshSelectedSchedule(DateTime now, DateTimeOffset nowUtc,
+    private void _refreshSelectedSchedule(DateTime now, DateTimeOffset nowUtc,
         (PrayerTime? Current, PrayerTime? Next) selectedPrayers)
     {
-        var culture = Culture();
+        var culture = _culture();
         var timeFormat = _settings.Use24HourClock ? "HH:mm" : "h:mm tt";
         var isToday = _selectedDate == DateOnly.FromDateTime(now);
         var next = isToday ? selectedPrayers.Next : _daily!.Times.First(item => item.Prayer != Prayer.Sunrise);
@@ -938,14 +932,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (next is null)
         {
             var tomorrowDate = _selectedDate.AddDays(1);
-            var nextDay = Calculate(tomorrowDate);
+            var nextDay = _calculate(tomorrowDate);
             next = nextDay.Times.First(x => x.Prayer == Prayer.Fajr);
             tomorrow = true;
         }
 
-        NextPrayerName = PrayerName(next.Prayer) + (tomorrow ? $" · {T("Tomorrow")}" : "");
+        NextPrayerName = _prayerName(next.Prayer) + (tomorrow ? $" · {_t("Tomorrow")}" : "");
         NextPrayerTime = next.LocalTime.ToString(timeFormat, culture);
-        var remaining = PrayerUtc(next) - nowUtc;
+        var remaining = _prayerUtc(next) - nowUtc;
         Countdown = isToday && remaining > TimeSpan.Zero
             ? remaining.TotalHours >= 1
                 ? $"{(int)remaining.TotalHours}:{remaining.Minutes:00}:{remaining.Seconds:00}"
@@ -953,9 +947,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             : "";
 
         var current = selectedPrayers.Current;
-        var previous = current is not null ? PrayerUtc(current)
+        var previous = current is not null ? _prayerUtc(current)
             : _timeZones.ToUtc(_selectedDate.ToDateTime(TimeOnly.MinValue), _timeZone, SummerTime);
-        var segment = PrayerUtc(next) - previous;
+        var segment = _prayerUtc(next) - previous;
         DayProgress = isToday && segment.TotalSeconds > 0
             ? Math.Clamp((nowUtc - previous).TotalSeconds / segment.TotalSeconds * 100, 0, 100)
             : 0;
@@ -965,25 +959,25 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             _lastRowKey = rowKey;
             PrayerRows = _daily.Times.Select(x => new PrayerRow(
-            PrayerName(x.Prayer), x.LocalTime.ToString(timeFormat, culture),
-            x.Prayer == next.Prayer && !tomorrow ? T("NextPrayer") : "",
+            _prayerName(x.Prayer), x.LocalTime.ToString(timeFormat, culture),
+            x.Prayer == next.Prayer && !tomorrow ? _t("NextPrayer") : "",
                 x.Prayer == next.Prayer && !tomorrow ? 1 : 0.45)).ToArray();
         }
     }
 
-    private void RefreshTrayStatus(DateTime now, DateTimeOffset nowUtc,
+    private void _refreshTrayStatus(DateTime now, DateTimeOffset nowUtc,
         (PrayerTime? Current, PrayerTime? Next) selectedPrayers)
     {
-        var trayPrayers = ReferenceEquals(_daily, _currentDaily) ? selectedPrayers : FindCurrentAndNext(_currentDaily!, nowUtc);
+        var trayPrayers = ReferenceEquals(_daily, _currentDaily) ? selectedPrayers : _findCurrentAndNext(_currentDaily!, nowUtc);
         var trayCurrent = trayPrayers.Current;
         if (trayCurrent is null)
-            trayCurrent = Calculate(DateOnly.FromDateTime(now).AddDays(-1)).Times.Last(item => item.Prayer == Prayer.Isha);
+            trayCurrent = _calculate(DateOnly.FromDateTime(now).AddDays(-1)).Times.Last(item => item.Prayer == Prayer.Isha);
         var trayNext = trayPrayers.Next
-            ?? Calculate(DateOnly.FromDateTime(now).AddDays(1)).Times.First(item => item.Prayer == Prayer.Fajr);
-        var trayRemaining = PrayerUtc(trayNext) - nowUtc;
-        var trayText = $"{T("CurrentPrayer")}: {PrayerName(trayCurrent.Prayer)} · {T("NextPrayer")}: "
-            + $"{PrayerName(trayNext.Prayer)} {FormatRemaining(trayRemaining)} · {LocationName}";
-        if (NotificationsPaused) trayText = T("NotificationsPaused") + " | " + trayText;
+            ?? _calculate(DateOnly.FromDateTime(now).AddDays(1)).Times.First(item => item.Prayer == Prayer.Fajr);
+        var trayRemaining = _prayerUtc(trayNext) - nowUtc;
+        var trayText = $"{_t("CurrentPrayer")}: {_prayerName(trayCurrent.Prayer)} · {_t("NextPrayer")}: "
+            + $"{_prayerName(trayNext.Prayer)} {_formatRemaining(trayRemaining)} · {LocationName}";
+        if (NotificationsPaused) trayText = _t("NotificationsPaused") + " | " + trayText;
         if (!trayText.Equals(_lastTrayText, StringComparison.OrdinalIgnoreCase))
         {
             _lastTrayText = trayText;
@@ -992,52 +986,52 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     // Both displays use the same six cached events. Avoid per-tick filtered lists and repeated scans on Today.
-    private (PrayerTime? Current, PrayerTime? Next) FindCurrentAndNext(DailyPrayerTimes daily, DateTimeOffset nowUtc)
+    private (PrayerTime? Current, PrayerTime? Next) _findCurrentAndNext(DailyPrayerTimes daily, DateTimeOffset nowUtc)
     {
         PrayerTime? current = null, next = null;
         foreach (var prayer in daily.Times)
         {
             if (prayer.Prayer == Prayer.Sunrise) continue;
-            if (PrayerUtc(prayer) <= nowUtc) current = prayer;
+            if (_prayerUtc(prayer) <= nowUtc) current = prayer;
             else next ??= prayer;
         }
         return (current, next);
     }
 
-    private void CheckPrayerAlert(DateOnly today, DateTimeOffset nowUtc)
+    private void _checkPrayerAlert(DateOnly today, DateTimeOffset nowUtc)
     {
         if (_settings.LocationNeedsConfirmation || !_settings.NotificationsEnabled || _currentDaily is null
             || _currentDaily.Date != today) return;
         // Adjacent days are required for before/after reminders that cross local midnight.
         for (var offset = -1; offset <= 1; offset++)
-        foreach (var prayer in Calculate(today.AddDays(offset)).Times)
+        foreach (var prayer in _calculate(today.AddDays(offset)).Times)
         {
             var notification = _settings.PrayerNotifications[prayer.Prayer];
-            var prayerUtc = PrayerUtc(prayer);
+            var prayerUtc = _prayerUtc(prayer);
             if (notification.NotifyBefore)
-                RaiseAlertAt(prayer, PrayerAlertMoment.Before, prayerUtc.AddMinutes(-notification.MinutesBefore), nowUtc);
+                _raiseAlertAt(prayer, PrayerAlertMoment.Before, prayerUtc.AddMinutes(-notification.MinutesBefore), nowUtc);
             if (notification.NotifyAtTime)
-                RaiseAlertAt(prayer, PrayerAlertMoment.AtTime, prayerUtc, nowUtc);
+                _raiseAlertAt(prayer, PrayerAlertMoment.AtTime, prayerUtc, nowUtc);
             if (notification.NotifyAfter)
-                RaiseAlertAt(prayer, PrayerAlertMoment.After, prayerUtc.AddMinutes(notification.MinutesAfter), nowUtc);
+                _raiseAlertAt(prayer, PrayerAlertMoment.After, prayerUtc.AddMinutes(notification.MinutesAfter), nowUtc);
         }
     }
 
-    private DateTime LocationNow() => LocationNow(_timeProvider.GetUtcNow());
+    private DateTime _locationNow() => _locationNow(_timeProvider.GetUtcNow());
 
-    private DateTime LocationNow(DateTimeOffset nowUtc) => _timeZones.ToLocal(nowUtc, _timeZone, SummerTime);
+    private DateTime _locationNow(DateTimeOffset nowUtc) => _timeZones.ToLocal(nowUtc, _timeZone, SummerTime);
 
     // Real prayer instants avoid ambiguous or missing local hours at clock changes.
-    private DateTimeOffset PrayerUtc(PrayerTime prayer) => prayer.UtcTime
+    private DateTimeOffset _prayerUtc(PrayerTime prayer) => prayer.UtcTime
         ?? _timeZones.ToUtc(prayer.LocalTime, _timeZone, SummerTime);
 
-    private void UpdateTimeZone()
+    private void _updateTimeZone()
     {
         _timeZone = _timeZones.Find(_location.TimeZoneId);
-        OnPropertyChanged(nameof(LocationTimeZoneLabel));
+        _onPropertyChanged(nameof(LocationTimeZoneLabel));
     }
 
-    private CultureInfo Culture()
+    private CultureInfo _culture()
     {
         var name = _settings.Language.ToLowerInvariant() switch
         {
@@ -1047,30 +1041,30 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         return CultureInfo.GetCultureInfo(name);
     }
 
-    private string PrayerName(Prayer prayer) => T(prayer == Prayer.Asr ? "AsrPrayer" : prayer.ToString());
-    private string T(string key) => _localizationService.Get(_settings.Language, key);
+    private string _prayerName(Prayer prayer) => _t(prayer == Prayer.Asr ? "AsrPrayer" : prayer.ToString());
+    private string _t(string key) => _localizationService[_settings.Language, key];
 
-    private void SaveAndRefresh(bool localizationChanged = false, bool calculationChanged = true, bool saveSettings = true)
+    private void _saveAndRefresh(bool localizationChanged = false, bool calculationChanged = true, bool saveSettings = true)
     {
         if (!localizationChanged && calculationChanged) _scheduleCache.Clear();
         if (saveSettings) _settingsService.Save(_settings);
-        RefreshAll();
+        _refreshAll();
         if (localizationChanged)
         {
-            OnPropertyChanged(nameof(AsrOptions));
-            OnPropertyChanged(nameof(HighLatitudeOptions));
-            UpdateSearchResults();
+            _onPropertyChanged(nameof(AsrOptions));
+            _onPropertyChanged(nameof(HighLatitudeOptions));
+            _updateSearchResults();
         }
     }
 
-    private void RaiseAll()
+    private void _raiseAll()
     {
-        OnPropertyChanged(string.Empty);
-        OnPropertyChanged("Item");
-        OnPropertyChanged("Item[]");
+        _onPropertyChanged(string.Empty);
+        _onPropertyChanged("Item");
+        _onPropertyChanged("Item[]");
     }
 
-    private void ApplyAutomaticConvention()
+    private void _applyAutomaticConvention()
     {
         if (!_settings.UseAutomaticConvention) return;
         var convention = _prayerConventionRepository.Resolve(_location);
@@ -1079,52 +1073,53 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _settings.HighLatitudeRule = convention.HighLatitudeRule;
     }
 
-    private void RebuildLocalizedCollections()
+    private void _rebuildLocalizedCollections()
     {
+        foreach (var option in AdhkarCategories) option.Translate(_t(option.Value + "Adhkar"));
         if (_asrOptions.Count > 0)
         {
-            foreach (var option in _methodOptions) option.Translate(T("Method" + option.Value.Id));
-            foreach (var option in _asrOptions) option.Translate(T(option.Value.ToString()));
-            foreach (var option in _highLatitudeOptions) option.Translate(T(option.Value.ToString()));
-            foreach (var row in _notificationRows) row.Translate(PrayerName(row.Prayer),
-                T(row.Prayer == Prayer.Sunrise ? "NotifyBeforeSunrise" : "NotifyBefore"),
-                T(row.Prayer == Prayer.Sunrise ? "NotifyAtSunrise" : "NotifyAtTime"),
-                T(row.Prayer == Prayer.Sunrise ? "NotifyAfterSunrise" : "NotifyAfter"),
-                T(row.Prayer == Prayer.Sunrise ? "AtSunriseTiming" : "AtPrayerTiming"));
+            foreach (var option in _methodOptions) option.Translate(_t("Method" + option.Value.Id));
+            foreach (var option in _asrOptions) option.Translate(_t(option.Value.ToString()));
+            foreach (var option in _highLatitudeOptions) option.Translate(_t(option.Value.ToString()));
+            foreach (var row in _notificationRows) row.Translate(_prayerName(row.Prayer),
+                _t(row.Prayer == Prayer.Sunrise ? "NotifyBeforeSunrise" : "NotifyBefore"),
+                _t(row.Prayer == Prayer.Sunrise ? "NotifyAtSunrise" : "NotifyAtTime"),
+                _t(row.Prayer == Prayer.Sunrise ? "NotifyAfterSunrise" : "NotifyAfter"),
+                _t(row.Prayer == Prayer.Sunrise ? "AtSunriseTiming" : "AtPrayerTiming"));
             return;
         }
-        _methodOptions = CalculationMethod.All.Select(method => new SelectOption<CalculationMethod>(method, T("Method" + method.Id))).ToArray();
+        _methodOptions = CalculationMethod.All.Select(method => new SelectOption<CalculationMethod>(method, _t("Method" + method.Id))).ToArray();
         _asrOptions =
         [
-            new(AsrJuristic.Standard, T("Standard")),
-            new(AsrJuristic.Hanafi, T("Hanafi"))
+            new(AsrJuristic.Standard, _t("Standard")),
+            new(AsrJuristic.Hanafi, _t("Hanafi"))
         ];
         _highLatitudeOptions =
         [
-            new(HighLatitudeRule.AngleBased, T("AngleBased")),
-            new(HighLatitudeRule.MiddleOfNight, T("MiddleOfNight")),
-            new(HighLatitudeRule.OneSeventh, T("OneSeventh"))
+            new(HighLatitudeRule.AngleBased, _t("AngleBased")),
+            new(HighLatitudeRule.MiddleOfNight, _t("MiddleOfNight")),
+            new(HighLatitudeRule.OneSeventh, _t("OneSeventh"))
         ];
         _notificationRows = Enum.GetValues<Prayer>()
             .Select(prayer => new PrayerNotificationRow(
                 prayer,
-                PrayerName(prayer),
-                T(prayer == Prayer.Sunrise ? "NotifyBeforeSunrise" : "NotifyBefore"),
-                T(prayer == Prayer.Sunrise ? "NotifyAtSunrise" : "NotifyAtTime"),
-                T(prayer == Prayer.Sunrise ? "NotifyAfterSunrise" : "NotifyAfter"),
-                T(prayer == Prayer.Sunrise ? "AtSunriseTiming" : "AtPrayerTiming"),
+                _prayerName(prayer),
+                _t(prayer == Prayer.Sunrise ? "NotifyBeforeSunrise" : "NotifyBefore"),
+                _t(prayer == Prayer.Sunrise ? "NotifyAtSunrise" : "NotifyAtTime"),
+                _t(prayer == Prayer.Sunrise ? "NotifyAfterSunrise" : "NotifyAfter"),
+                _t(prayer == Prayer.Sunrise ? "AtSunriseTiming" : "AtPrayerTiming"),
                 _settings.PrayerNotifications[prayer],
-                SaveNotificationSettings))
+                _saveNotificationSettings))
             .ToArray();
     }
 
-    private void SaveNotificationSettings()
+    private void _saveNotificationSettings()
     {
         _settingsService.Save(_settings);
         _logger.LogDebug("Saved per-prayer notification settings");
     }
 
-    private DailyPrayerTimes Calculate(DateOnly date)
+    private DailyPrayerTimes _calculate(DateOnly date)
     {
         if (_scheduleCache.TryGetValue(date, out var cached)) return cached;
         if (_scheduleCache.Count >= 10) _scheduleCache.Clear();
@@ -1134,11 +1129,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         return result;
     }
 
-    private static string FormatRemaining(TimeSpan remaining) => remaining.TotalHours >= 1
+    private static string _formatRemaining(TimeSpan remaining) => remaining.TotalHours >= 1
         ? $"{(int)remaining.TotalHours}:{remaining.Minutes:00}"
         : $"0:{Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes)):00}";
 
-    private void RaiseAlertAt(PrayerTime prayer, PrayerAlertMoment moment, DateTimeOffset alertTime, DateTimeOffset now)
+    private void _raiseAlertAt(PrayerTime prayer, PrayerAlertMoment moment, DateTimeOffset alertTime, DateTimeOffset now)
     {
         alertTime = alertTime.ToUniversalTime();
         now = now.ToUniversalTime();
@@ -1157,8 +1152,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         _settingsService.Save(_settings);
 
-        var audioPath = GetPrayerAudioPath(prayer.Prayer, moment);
-        var alert = CreatePrayerAlert(prayer, moment, audioPath);
+        var audioPath = _getPrayerAudioPath(prayer.Prayer, moment);
+        var alert = _createPrayerAlert(prayer, moment, audioPath);
         if (audioPath is not null)
             _ = _audioPlayer.PlayAsync(audioPath, _settings.AudioVolume);
         _movementPrayerRaisedThisTick = true;
@@ -1167,7 +1162,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _logger.LogInformation("Raised {Moment} reminder for {Prayer} at {LocationId}", moment, prayer.Prayer, _location.Id);
     }
 
-    private string? GetPrayerAudioPath(Prayer prayer, PrayerAlertMoment moment)
+    private string? _getPrayerAudioPath(Prayer prayer, PrayerAlertMoment moment)
     {
         var notification = _settings.PrayerNotifications[prayer];
         return moment == PrayerAlertMoment.AtTime && _settings.PrayerAudioEnabled && notification.AudioEnabled
@@ -1175,9 +1170,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             : null;
     }
 
-    private PrayerAlert CreatePrayerAlert(PrayerTime prayer, PrayerAlertMoment moment, string? audioPath)
+    private PrayerAlert _createPrayerAlert(PrayerTime prayer, PrayerAlertMoment moment, string? audioPath)
     {
-        var prayerName = PrayerName(prayer.Prayer);
+        var prayerName = _prayerName(prayer.Prayer);
         var notification = _settings.PrayerNotifications[prayer.Prayer];
         var minutes = moment == PrayerAlertMoment.Before ? notification.MinutesBefore : notification.MinutesAfter;
         // Share delivery/history identities while keeping sunrise separate in user-facing wording.
@@ -1189,14 +1184,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _ => sunrise ? "AtSunriseMessage" : "AtPrayerMessage"
         };
         var message = moment == PrayerAlertMoment.AtTime
-            ? string.Format(Culture(), T(messageKey), prayerName)
-            : string.Format(Culture(), T(messageKey), prayerName, minutes);
-        return new PrayerAlert(moment, T(sunrise ? "SunriseReminder" : "PrayerReminder"), message, prayerName,
-            prayer.LocalTime.ToString(_settings.Use24HourClock ? "HH:mm" : "h:mm tt", Culture()),
-            LocationName, T("OK"), AudioPlayer.IsSupportedFile(audioPath));
+            ? string.Format(_culture(), _t(messageKey), prayerName)
+            : string.Format(_culture(), _t(messageKey), prayerName, minutes);
+        return new PrayerAlert(moment, _t(sunrise ? "SunriseReminder" : "PrayerReminder"), message, prayerName,
+            prayer.LocalTime.ToString(_settings.Use24HourClock ? "HH:mm" : "h:mm tt", _culture()),
+            LocationName, _t("OK"), AudioPlayer.IsSupportedFile(audioPath));
     }
 
-    private void UpdateSearchResults()
+    private void _updateSearchResults()
     {
         if (_disposed) return;
         _searchTimer?.Stop();
@@ -1207,16 +1202,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             _pendingSearch = null;
             SearchResults = [];
-            OnPropertyChanged(nameof(ShowNoResults));
+            _onPropertyChanged(nameof(ShowNoResults));
             return;
         }
         _pendingSearch = (revision, query, language);
-        if (_searchTask.IsCompleted) _searchTask = SearchLocationsAsync();
+        if (_searchTask.IsCompleted) _searchTask = _searchLocationsAsync();
     }
 
     // UI-owned state and captured dispatcher context keep one query active and only the latest request pending.
     // A running SQLite call finishes/disposes normally; clearing/disposal discards its output and pending work.
-    private async Task SearchLocationsAsync()
+    private async Task _searchLocationsAsync()
     {
         // Publish the owned task before a fast query can finish or a result binding can request another search.
         await Task.Yield();
@@ -1231,7 +1226,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
                     .ToArray());
                 if (_disposed || request.Revision != _searchRevision) continue;
                 SearchResults = results;
-                OnPropertyChanged(nameof(ShowNoResults));
+                _onPropertyChanged(nameof(ShowNoResults));
             }
             catch (Exception exception)
             {
@@ -1240,46 +1235,46 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private void OnSearchTimer(object? sender, EventArgs args)
+    private void _onSearchTimer(object? sender, EventArgs args)
     {
         _searchTimer?.Stop();
-        UpdateSearchResults();
+        _updateSearchResults();
     }
 
-    private int Adjustment(Prayer prayer) => _settings.MinuteAdjustments.GetValueOrDefault(prayer);
+    private int _adjustment(Prayer prayer) => _settings.MinuteAdjustments.GetValueOrDefault(prayer);
 
-    private void SetAdjustment(Prayer prayer, int value)
+    private void _setAdjustment(Prayer prayer, int value)
     {
         value = Math.Clamp(value, -60, 60);
-        if (Adjustment(prayer) == value) return;
+        if (_adjustment(prayer) == value) return;
         if (value == 0) _settings.MinuteAdjustments.Remove(prayer);
         else _settings.MinuteAdjustments[prayer] = value;
-        StoreLocationAdjustments();
-        SaveAndRefresh();
+        _storeLocationAdjustments();
+        _saveAndRefresh();
     }
 
-    private void LoadLocationAdjustments()
+    private void _loadLocationAdjustments()
     {
         // Old profiles have one correction map. It belongs only to their selected location.
         if (_settings.LocationMinuteAdjustments.Count == 0)
-            StoreLocationAdjustments();
+            _storeLocationAdjustments();
         _settings.MinuteAdjustments = _settings.LocationMinuteAdjustments.TryGetValue(_location.Id, out var values)
             ? new(values) : [];
     }
 
-    private void StoreLocationAdjustments() =>
+    private void _storeLocationAdjustments() =>
         _settings.LocationMinuteAdjustments[_settings.LocationId] = new(_settings.MinuteAdjustments);
 
-    private bool Set<T>(ref T field, T value, [CallerMemberName] string? property = null)
+    private bool _set<T>(ref T field, T value, [CallerMemberName] string? property = null)
     {
         if (field is string first && value is string second
             ? first.Equals(second, StringComparison.OrdinalIgnoreCase)
             : EqualityComparer<T>.Default.Equals(field, value)) return false;
         field = value;
-        OnPropertyChanged(property);
+        _onPropertyChanged(property);
         return true;
     }
 
-    private void OnPropertyChanged([CallerMemberName] string? property = null) =>
+    private void _onPropertyChanged([CallerMemberName] string? property = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }

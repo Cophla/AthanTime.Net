@@ -55,6 +55,53 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
     }
 
     [Fact]
+    public void NewerBackupWithoutPrimarySuppressesFirstRunAndPreservesBackup()
+    {
+        var path = Path.Combine(_directory, "settings.json");
+        var backup = path + ".bak";
+        const string newer = """{"SchemaVersion":999,"Language":"de"}""";
+        File.WriteAllText(backup, newer);
+        var firstRunCalls = 0;
+        var store = new SettingsService(logger, manual, path, _ => firstRunCalls++);
+
+        var settings = store.Load();
+
+        Assert.Equal("SettingsLoadFailed", store.StatusKey);
+        Assert.Equal("en", settings.Language);
+        Assert.Equal(0, firstRunCalls);
+        Assert.False(File.Exists(path));
+        Assert.Equal(newer, File.ReadAllText(backup));
+    }
+
+    [Fact]
+    public void ProfileLoadKeepsValidSavedLocationAndSkipsInvalidEntries()
+    {
+        var path = Path.Combine(_directory, "settings.json");
+        var valid = new LocationInfo("manual-valid", "Valid place", "LB", 33.5, 35.4, "Asia/Beirut");
+        var profile = new AppSettings
+        {
+            LocationId = valid.Id,
+            SavedLocations =
+            [
+                valid with { Id = "manual-latitude", Latitude = 91 },
+                valid,
+                valid with { Id = "manual-zone", TimeZoneId = "GMT+3" },
+                valid with { Id = "manual-country", CountryCode = "Lebanon" }
+            ]
+        };
+        var json = JsonSerializer.Serialize(profile);
+        File.WriteAllText(path, json);
+        var store = new SettingsService(logger, manual, path);
+
+        var loaded = store.Load();
+
+        Assert.Equal(valid, Assert.Single(loaded.SavedLocations));
+        Assert.Equal(valid.Id, loaded.LocationId);
+        Assert.Empty(store.StatusKey);
+        Assert.Equal(json, File.ReadAllText(path));
+    }
+
+    [Fact]
     public void LogCleanupSettingsDefaultAndClampAndStayOutOfWholeAppBackups()
     {
         var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
@@ -169,7 +216,11 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var settings = store.Load();
         Assert.Equal(5, settings.TextAdhkar.DisplaySeconds);
         settings.StartOnLogin = true;
-        settings.TextAdhkar.Texts = ["My text"];
+        settings.TextAdhkar.Categories[AdhkarCategory.General].Texts = ["My text"];
+        settings.TextAdhkar.Categories[AdhkarCategory.Travel] = new()
+        {
+            Start = new(20, 15), End = new(1, 30), Texts = ["My travel reading"]
+        };
         var movement = new MovementBreakPreferences
         {
             Enabled = true,
@@ -178,7 +229,12 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         Assert.True(store.ExportBackup(settings, movement, "All", backup));
         var restored = Assert.IsType<SettingsBackup>(store.ReadBackup(new(), "All", backup));
         Assert.False(restored.Settings.StartOnLogin);
-        Assert.Equal("My text", Assert.Single(restored.Settings.TextAdhkar.Texts));
+        Assert.Equal("My text", Assert.Single(restored.Settings.TextAdhkar.Categories[AdhkarCategory.General].Texts));
+        var travel = restored.Settings.TextAdhkar.Categories[AdhkarCategory.Travel];
+        Assert.False(travel.Enabled);
+        Assert.Equal(new TimeOnly(20, 15), travel.Start);
+        Assert.Equal(new TimeOnly(1, 30), travel.End);
+        Assert.Equal("My travel reading", Assert.Single(travel.Texts));
         Assert.Equal(20, restored.Movement!.DisplaySeconds);
         Assert.Equal("Bouger", Assert.Single(restored.Movement.Practices).GetText("fr"));
         File.WriteAllText(backup, JsonSerializer.Serialize(settings));
@@ -283,10 +339,11 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         settings.PrayerNotifications[Prayer.Fajr].AudioPath = "/audio/fajr.ogg";
         settings.PrayerNotifications[Prayer.Sunrise].MinutesBefore = 17;
         settings.Adhkar = new() { Enabled = true, RandomOrder = true, IntervalMinutes = 13, AudioFiles = ["/audio/one.ogg", "/audio/two.ogg"] };
-        settings.TextAdhkar = new() { Enabled = true, DisplaySeconds = 45, PauseMinutes = 12, Texts = ["سبحان الله", "Custom text"] };
+        settings.TextAdhkar = new() { Enabled = true, DisplaySeconds = 45, PauseMinutes = 12 };
+        settings.TextAdhkar.Categories[AdhkarCategory.General].Texts = ["سبحان الله", "Custom text"];
         store.Save(settings);
         var loaded = new SettingsService(logger, manual, path).Load();
-        Assert.Equal(5, loaded.SchemaVersion);
+        Assert.Equal(6, loaded.SchemaVersion);
         Assert.True(loaded.UseDarkMode);
         Assert.False(loaded.SummerTimeOverrides["asia/beirut"].Automatic);
         Assert.True(loaded.SummerTimeOverrides["asia/beirut"].Enabled);
@@ -308,7 +365,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         Assert.True(loaded.TextAdhkar.Enabled);
         Assert.Equal(45, loaded.TextAdhkar.DisplaySeconds);
         Assert.Equal(12, loaded.TextAdhkar.PauseMinutes);
-        Assert.Equal(settings.TextAdhkar.Texts, loaded.TextAdhkar.Texts);
+        Assert.Equal(settings.TextAdhkar.Categories[AdhkarCategory.General].Texts, loaded.TextAdhkar.Categories[AdhkarCategory.General].Texts);
         Assert.False(File.Exists(path + ".tmp"));
     }
 
@@ -332,7 +389,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var path = Path.Combine(_directory, "settings.json");
         File.WriteAllText(path, """{"SCHEMAVERSION":2,"LANGUAGE":"AR","METHODID":"egypt","AudioVolume":500,"Adhkar":{"IntervalMinutes":0,"AudioFiles":["A.mp3","a.MP3"]},"PrayerNotifications":{"sunrise":{"MinutesBefore":900,"MinutesAfter":0}},"MinuteAdjustments":{"maghrib":5}}""");
         var loaded = new SettingsService(logger, manual, path).Load();
-        Assert.Equal(5, loaded.SchemaVersion);
+        Assert.Equal(6, loaded.SchemaVersion);
         Assert.Equal("Egypt", loaded.MethodId);
         Assert.Equal(6, loaded.PrayerNotifications.Count);
         Assert.Equal(100, loaded.AudioVolume);
@@ -424,10 +481,10 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         store = new SettingsService(logger, manual, goodPath);
         store.Save(new());
         var original = File.ReadAllText(goodPath);
-        Assert.False(ExportWholeBackup(store, new() { Language = "ar" }, goodPath));
+        Assert.False(_exportWholeBackup(store, new() { Language = "ar" }, goodPath));
         Assert.Equal("SettingsExportFailed", store.StatusKey);
         Assert.Equal(original, File.ReadAllText(goodPath));
-        Assert.False(ExportWholeBackup(store, new(), blockedPath));
+        Assert.False(_exportWholeBackup(store, new(), blockedPath));
         Assert.Equal("SettingsExportFailed", store.StatusKey);
         Assert.False(File.Exists(blockedPath + ".tmp"));
     }
@@ -446,9 +503,9 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         settings.Language = "AR";
         settings.MinuteAdjustments[Prayer.Maghrib] = 5;
 
-        Assert.True(ExportWholeBackup(store, settings, exportedPath));
+        Assert.True(_exportWholeBackup(store, settings, exportedPath));
         Assert.Equal("SettingsExported", store.StatusKey);
-        var imported = ReadWholeBackup(store, exportedPath);
+        var imported = _readWholeBackup(store, exportedPath);
 
         Assert.NotNull(imported);
         Assert.Equal("AR", imported.Language);
@@ -475,7 +532,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var original = File.ReadAllText(path);
         File.WriteAllText(importPath, json);
 
-        Assert.Null(ReadWholeBackup(store, importPath));
+        Assert.Null(_readWholeBackup(store, importPath));
 
         Assert.Equal("SettingsImportFailed", store.StatusKey);
         Assert.Equal(original, File.ReadAllText(path));
@@ -500,7 +557,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         File.WriteAllText(path, json);
         var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
 
-        Assert.Null(ReadWholeBackup(store, path));
+        Assert.Null(_readWholeBackup(store, path));
         Assert.Equal("SettingsImportFailed", store.StatusKey);
         Assert.False(File.Exists(Path.Combine(_directory, "settings.json")));
     }
@@ -512,10 +569,10 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var path = Path.Combine(_directory, "import.json");
         File.WriteAllText(path, """{"LOCATIONID":"geonames-276781","minuteAdjustments":{"maghrib":5}}""");
         var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
-        var settings = ReadWholeBackup(store, path);
+        var settings = _readWholeBackup(store, path);
 
         Assert.NotNull(settings);
-        Assert.Equal(5, settings.SchemaVersion);
+        Assert.Equal(6, settings.SchemaVersion);
         Assert.Equal(5, settings.MinuteAdjustments[Prayer.Maghrib]);
     }
 
@@ -530,17 +587,17 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         store.Save(new());
         Assert.Equal("SettingsSaveFailed", store.StatusKey);
 
-        Assert.True(ExportWholeBackup(store, new(), exportPath));
+        Assert.True(_exportWholeBackup(store, new(), exportPath));
         Assert.Equal("SettingsSaveFailed", store.StatusKey);
-        Assert.NotNull(ReadWholeBackup(store, exportPath));
+        Assert.NotNull(_readWholeBackup(store, exportPath));
         Assert.Equal("SettingsSaveFailed", store.StatusKey);
-        Assert.Null(ReadWholeBackup(store, Path.Combine(_directory, "missing.json")));
+        Assert.Null(_readWholeBackup(store, Path.Combine(_directory, "missing.json")));
         Assert.Equal("SettingsSaveFailed", store.StatusKey);
 
         Directory.Delete(blockedPath);
         store.Save(new());
         Assert.Equal("SettingsImportFailed", store.StatusKey);
-        Assert.NotNull(ReadWholeBackup(store, exportPath));
+        Assert.NotNull(_readWholeBackup(store, exportPath));
         Assert.Equal("", store.StatusKey);
     }
 
@@ -555,8 +612,8 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         File.WriteAllText(path, "{broken");
         var recovered = store.Load();
 
-        Assert.True(ExportWholeBackup(store, recovered, exported));
-        Assert.NotNull(ReadWholeBackup(store, exported));
+        Assert.True(_exportWholeBackup(store, recovered, exported));
+        Assert.NotNull(_readWholeBackup(store, exported));
         store.Save(recovered);
         Assert.Equal("SettingsRecovered", store.StatusKey);
         store.Load();
@@ -584,6 +641,24 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         Assert.Equal(backup, File.ReadAllText(path + ".bak"));
     }
 
+    [Fact]
+    public void SavingFutureSettingsPreservesHealthyPrimaryAndBackup()
+    {
+        var path = Path.Combine(_directory, "settings.json");
+        var store = new SettingsService(logger, manual, path);
+        store.Save(new() { Language = "ar" });
+        store.Save(new() { Language = "fr" });
+        var primary = File.ReadAllText(path);
+        var backup = File.ReadAllText(path + ".bak");
+        Assert.NotEqual(primary, backup);
+
+        store.Save(new() { SchemaVersion = 999, Language = "de" });
+
+        Assert.Equal("SettingsSaveFailed", store.StatusKey);
+        Assert.Equal(primary, File.ReadAllText(path));
+        Assert.Equal(backup, File.ReadAllText(path + ".bak"));
+    }
+
     /// <summary>Export cannot silently downgrade an unsupported in-memory schema either.</summary>
     [Fact]
     public void FutureSnapshot_CannotBeExportedAsTheCurrentSchema()
@@ -591,7 +666,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var path = Path.Combine(_directory, "future-export.json");
         var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
 
-        Assert.False(ExportWholeBackup(store, new() { SchemaVersion = 999 }, path));
+        Assert.False(_exportWholeBackup(store, new() { SchemaVersion = 999 }, path));
         Assert.Equal("SettingsExportFailed", store.StatusKey);
         Assert.False(File.Exists(path));
     }
@@ -605,7 +680,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var store = new SettingsService(logger, manual, path);
         var settings = store.Load();
 
-        Assert.Equal(5, settings.SchemaVersion);
+        Assert.Equal(6, settings.SchemaVersion);
         Assert.Single(settings.LocationMinuteAdjustments);
         Assert.Equal(5, settings.LocationMinuteAdjustments["sidon"][Prayer.Maghrib]);
         Assert.Equal(-2, settings.LocationMinuteAdjustments["sidon"][Prayer.Sunrise]);
@@ -639,7 +714,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
             RecentPrayerAlerts = Enumerable.Range(0, 150).Select(index => $"alert-{index}").Concat(["ALERT-149", ""]).ToArray()
         });
         File.WriteAllText(path, json);
-        var settings = ReadWholeBackup(new SettingsService(logger, manual, Path.Combine(_directory, "active.json")), path);
+        var settings = _readWholeBackup(new SettingsService(logger, manual, Path.Combine(_directory, "active.json")), path);
 
         Assert.NotNull(settings);
         Assert.Equal(6, settings.PrayerNotifications.Count);
@@ -658,12 +733,29 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var path = Path.Combine(_directory, "settings.json");
         File.WriteAllText(path, """{"schemaVersion":3,"textAdhkar":{"texts":["سبحان الله","الحمد لله","الله أكبر"]},"adhkar":{"enabled":false,"audioFiles":[]}}""");
         var loaded = new SettingsService(logger, manual, path).Load();
-        Assert.Empty(loaded.TextAdhkar.Texts);
+        Assert.Empty(loaded.TextAdhkar.Categories[AdhkarCategory.General].Texts);
         Assert.Equal(BundledAudio.AdhkarFiles, loaded.Adhkar.AudioFiles);
-        loaded.TextAdhkar.Texts.Add("Custom");
+        loaded.TextAdhkar.Categories[AdhkarCategory.General].Texts.Add("Custom");
         new SettingsService(logger, manual, path).Save(loaded);
         var saved = new SettingsService(logger, manual, path).Load();
-        Assert.Equal(["Custom"], saved.TextAdhkar.Texts);
+        Assert.Equal(["Custom"], saved.TextAdhkar.Categories[AdhkarCategory.General].Texts);
+    }
+
+    [Fact]
+    public void FlatCustomAdhkarFromSchemaFiveKeepsItsExistingRotation()
+    {
+        var path = Path.Combine(_directory, "settings.json");
+        File.WriteAllText(path, """{"schemaVersion":5,"textAdhkar":{"enabled":true,"texts":[" My text ","my text"]}}""");
+        var store = new SettingsService(logger, manual, path);
+        var settings = store.Load();
+        Assert.Equal(6, settings.SchemaVersion);
+        Assert.True(settings.TextAdhkar.Enabled);
+        var category = Assert.Single(settings.TextAdhkar.Categories, entry => entry.Value.Enabled);
+        Assert.Equal(AdhkarCategory.General, category.Key);
+        Assert.Equal(["My text"], category.Value.Texts);
+        store.Save(settings);
+        Assert.DoesNotContain("\"texts\"", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.Null(store.Load().TextAdhkar.LegacyTexts);
     }
 
     [Fact]
@@ -685,10 +777,10 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
     /// <inheritdoc />
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    private static bool ExportWholeBackup(SettingsService store, AppSettings settings, string path) =>
+    private static bool _exportWholeBackup(SettingsService store, AppSettings settings, string path) =>
         store.ExportBackup(settings, new MovementBreakPreferences(), "All", path);
 
-    private static AppSettings? ReadWholeBackup(SettingsService store, string path) =>
+    private static AppSettings? _readWholeBackup(SettingsService store, string path) =>
         store.ReadBackup(new AppSettings(), "All", path)?.Settings;
 
 }

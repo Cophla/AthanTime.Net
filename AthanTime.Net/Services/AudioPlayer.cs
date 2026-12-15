@@ -19,6 +19,8 @@ public interface IAudioPlayer
     event EventHandler<string>? StatusChanged;
     /// <summary>Replaces current playback, or skips when busy if interruption is disabled.</summary>
     Task PlayAsync(string path, int volume, bool interrupt = true);
+    /// <summary>Requests playback only when idle, using the player's own concurrency checks.</summary>
+    public Task PlayWhenIdleAsync(string path, int volume) => PlayAsync(path, volume, interrupt: false);
     /// <summary>Stops playback without blocking the UI.</summary>
     Task StopAsync();
 }
@@ -63,11 +65,11 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
                     if (_disposed || generation != Volatile.Read(ref _generation) || (!interrupt && _busy)) return;
                     try
                     {
-                        ReleasePlayback();
+                        _releasePlayback();
                         if (!IsSupportedFile(path))
                         {
                             _logger.LogWarning("Selected audio is not an existing local Ogg recording");
-                            Report("AudioFileError");
+                            _report("AudioFileError");
                             return;
                         }
                         var provider = new VorbisAudioProvider(path);
@@ -80,19 +82,19 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
                         }
                         catch { provider.Dispose(); throw; }
                         _player.Volume = Math.Clamp(volume, 0, 100) / 100f;
-                        _player.PlaybackEnded += OnEnded;
+                        _player.PlaybackEnded += _onEnded;
                         _device.MasterMixer.AddComponent(_player);
                         _busy = true;
                         _player.Play();
                         _device.Start();
-                        Report("AudioPlaying");
+                        _report("AudioPlaying");
                         _logger.LogInformation("Started playback of a local Ogg recording");
                     }
                     catch (Exception exception)
                     {
-                        ReleasePlayback();
+                        _releasePlayback();
                         _logger.LogError(exception, "Ogg Vorbis playback failed; check the recording and output device");
-                        Report("AudioError");
+                        _report("AudioError");
                     }
                 }
             });
@@ -109,26 +111,26 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
             lock (_gate)
             {
                 if (_disposed) return;
-                ReleasePlayback();
-                Report("AudioStopped");
+                _releasePlayback();
+                _report("AudioStopped");
                 _logger.LogDebug("Audio stopped");
             }
         });
     }
 
     // Cleanup must run outside the native audio callback. A stale completion cannot stop a new prayer.
-    private void OnEnded(object? sender, EventArgs args) => _ = Task.Run(() =>
+    private void _onEnded(object? sender, EventArgs args) => _ = Task.Run(() =>
     {
         lock (_gate)
         {
             if (!ReferenceEquals(sender, _player)) return;
             var error = _provider?.Error;
-            ReleasePlayback();
+            _releasePlayback();
             if (error is not null) _logger.LogError(error, "Ogg Vorbis decoding failed during playback");
-            Report(error is null ? "AudioStopped" : "AudioError");
+            _report(error is null ? "AudioStopped" : "AudioError");
         }
     });
-    private void Report(string key) => StatusChanged?.Invoke(this, key);
+    private void _report(string key) => StatusChanged?.Invoke(this, key);
 
     /// <summary>Releases native resources at application shutdown.</summary>
     public void Dispose()
@@ -138,11 +140,11 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
         {
             if (_disposed) return;
             _disposed = true;
-            ReleasePlayback();
+            _releasePlayback();
         }
     }
 
-    private void ReleasePlayback()
+    private void _releasePlayback()
     {
         // Stop the device before freeing its stream. Idle audio holds no device or decode buffers.
         var device = _device;
@@ -157,7 +159,7 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
         catch (Exception exception) { _logger.LogWarning(exception, "Audio device stop failed"); }
         if (player is not null)
         {
-            player.PlaybackEnded -= OnEnded;
+            player.PlaybackEnded -= _onEnded;
             try { device?.MasterMixer.RemoveComponent(player); }
             catch (Exception exception) { _logger.LogWarning(exception, "Audio mixer cleanup failed"); }
             try { player.Dispose(); }

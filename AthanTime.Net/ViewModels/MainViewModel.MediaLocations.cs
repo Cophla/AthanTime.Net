@@ -50,7 +50,7 @@ public sealed partial class MainViewModel
             }
             SummerDraft.Automatic = value.Value == SummerTimeMode.Automatic;
             SummerDraft.UseCustomSchedule = value.Value == SummerTimeMode.CustomDates;
-            SummerDraftChanged();
+            _summerDraftChanged();
         }
     }
 
@@ -64,59 +64,59 @@ public sealed partial class MainViewModel
     public bool ForceSummerTime => ManualSummerTime && !CustomSummerTime;
     /// <summary>Invalid draft seasons cannot replace the active rules or silently fall back to automatic.</summary>
     public string SummerTimeError => CustomSummerTime && !_timeZones.IsCustomScheduleValid(_selectedDate.Year, _timeZone, SummerDraft)
-        ? T("SummerInvalidDates") : "";
+        ? _t("SummerInvalidDates") : "";
 
     /// <summary>Indicates that the preview differs from the active clock preference.</summary>
-    public bool SummerTimeHasChanges => !SameSummerTime(SummerDraft, SummerTime);
+    public bool SummerTimeHasChanges => !_sameSummerTime(SummerDraft, SummerTime);
     /// <summary>Invalid drafts cannot replace the active clock rules.</summary>
     public bool CanApplySummerTime => (SummerTimeHasChanges
         || _settingsService.StatusKey.Equals("SettingsSaveFailed", StringComparison.OrdinalIgnoreCase)) && SummerTimeError.Length == 0;
     /// <summary>Actual active clock status, unaffected by unapplied edits.</summary>
     public bool ActiveSummerTimeEnabled => EffectiveSummerMinutes != 0;
     /// <summary>Separates draft preview from the current prayer clock.</summary>
-    public string SummerTimeEditStatus => T(SummerTimeHasChanges ? "SummerDraftPending"
+    public string SummerTimeEditStatus => _t(SummerTimeHasChanges ? "SummerDraftPending"
         : _settingsService.StatusKey.Equals("SettingsSaveFailed", StringComparison.OrdinalIgnoreCase) ? "SettingsSaveFailed" : "SummerDraftSaved");
     /// <summary>Shows the committed seasonal contribution separately from the editor preview.</summary>
-    public string ActiveSummerTimeDescription => string.Format(Culture(), T("SummerActiveClock"), EffectiveSummerMinutes);
+    public string ActiveSummerTimeDescription => string.Format(_culture(), _t("SummerActiveClock"), EffectiveSummerMinutes);
 
     /// <summary>Commits a valid preview or retries a failed save, then refreshes the prayer display.</summary>
     public void ApplySummerTimeChanges()
     {
         if (!CanApplySummerTime) return;
-        var oldToday = DateOnly.FromDateTime(LocationNow());
-        _settings.SummerTimeOverrides[_timeZone.Id] = CopySummerTime(SummerDraft);
-        SaveSummerTime(oldToday);
+        var oldToday = DateOnly.FromDateTime(_locationNow());
+        _settings.SummerTimeOverrides[_timeZone.Id] = _copySummerTime(SummerDraft);
+        _saveSummerTime(oldToday);
     }
 
     /// <summary>Discards uncommitted edits and restores the active preference.</summary>
     public void CancelSummerTimeChanges()
     {
         _summerDraftZone = "";
-        RefreshSummerTimeEditors();
-        RaiseAll();
+        _refreshSummerTimeEditors();
+        _raiseAll();
     }
 
     /// <summary>Previews automatic offline rules; Apply is still required.</summary>
     public void RestoreAutomaticSummerTime() => SelectedSummerTimeMode = _summerModes[0];
 
-    private void RefreshSummerTimeEditors()
+    private void _refreshSummerTimeEditors()
     {
         _ = SummerDraft;
-        foreach (var option in _summerModes) option.Translate(T("SummerMode" + option.Value));
-        SummerTimeStartEditor.Refresh(Culture());
-        SummerTimeEndEditor.Refresh(Culture());
+        foreach (var option in _summerModes) option.Translate(_t("SummerMode" + option.Value));
+        SummerTimeStartEditor.Refresh(_culture());
+        SummerTimeEndEditor.Refresh(_culture());
     }
 
-    private void ChangeSummerRule(Action assign)
+    private void _changeSummerRule(Action assign)
     {
         assign();
-        SummerDraftChanged();
+        _summerDraftChanged();
     }
 
-    private void SummerDraftChanged()
+    private void _summerDraftChanged()
     {
-        RefreshSummerTimeEditors();
-        RaiseAll();
+        _refreshSummerTimeEditors();
+        _raiseAll();
     }
 
     private SummerTimeSettings SummerDraft
@@ -125,30 +125,30 @@ public sealed partial class MainViewModel
         {
             if (!_summerDraftZone.Equals(_timeZone.Id, StringComparison.OrdinalIgnoreCase))
             {
-                _summerDraft = CopySummerTime(SummerTime);
+                _summerDraft = _copySummerTime(SummerTime);
                 _summerDraftZone = _timeZone.Id;
             }
             return _summerDraft;
         }
     }
 
-    private static SummerTimeSettings CopySummerTime(SummerTimeSettings value) => new()
+    private static SummerTimeSettings _copySummerTime(SummerTimeSettings value) => new()
     {
         Automatic = value.Automatic, Enabled = value.Enabled, AdjustmentMinutes = value.AdjustmentMinutes,
-        UseCustomSchedule = value.UseCustomSchedule, Start = CopySummerRule(value.Start), End = CopySummerRule(value.End)
+        UseCustomSchedule = value.UseCustomSchedule, Start = _copySummerRule(value.Start), End = _copySummerRule(value.End)
     };
 
-    private static SummerTimeRule CopySummerRule(SummerTimeRule value) => new()
+    private static SummerTimeRule _copySummerRule(SummerTimeRule value) => new()
     {
         Month = value.Month, UseWeekday = value.UseWeekday, Day = value.Day, Occurrence = value.Occurrence,
         Weekday = value.Weekday, Hour = value.Hour, Minute = value.Minute
     };
 
-    private static bool SameSummerTime(SummerTimeSettings left, SummerTimeSettings right) =>
+    private static bool _sameSummerTime(SummerTimeSettings left, SummerTimeSettings right) =>
         left.Automatic == right.Automatic && left.Enabled == right.Enabled && left.AdjustmentMinutes == right.AdjustmentMinutes
-        && left.UseCustomSchedule == right.UseCustomSchedule && SameSummerRule(left.Start, right.Start) && SameSummerRule(left.End, right.End);
+        && left.UseCustomSchedule == right.UseCustomSchedule && _sameSummerRule(left.Start, right.Start) && _sameSummerRule(left.End, right.End);
 
-    private static bool SameSummerRule(SummerTimeRule left, SummerTimeRule right) =>
+    private static bool _sameSummerRule(SummerTimeRule left, SummerTimeRule right) =>
         left.Month == right.Month && left.UseWeekday == right.UseWeekday && left.Day == right.Day
         && left.Occurrence == right.Occurrence && left.Weekday == right.Weekday && left.Hour == right.Hour && left.Minute == right.Minute;
 
@@ -162,11 +162,11 @@ public sealed partial class MainViewModel
         }
     }
 
-    private int AutomaticSummerMinutes => _selectedDate == DateOnly.FromDateTime(LocationNow())
+    private int AutomaticSummerMinutes => _selectedDate == DateOnly.FromDateTime(_locationNow())
         ? _timeZones.SavingsAt(_timeProvider.GetUtcNow(), _timeZone)
         : _timeZones.SavingsAtNoon(_selectedDate, _timeZone);
 
-    private int EffectiveSummerMinutes => _selectedDate == DateOnly.FromDateTime(LocationNow())
+    private int EffectiveSummerMinutes => _selectedDate == DateOnly.FromDateTime(_locationNow())
         ? _timeZones.EffectiveSavingsAt(_timeProvider.GetUtcNow(), _timeZone, SummerTime)
         : _timeZones.EffectiveSavingsAtNoon(_selectedDate, _timeZone, SummerTime);
 
@@ -185,14 +185,14 @@ public sealed partial class MainViewModel
     /// <summary>Whether the seasonal adjustment applies; editable only in manual on/off mode.</summary>
     public bool SummerTimeEnabled
     {
-        get => (_selectedDate == DateOnly.FromDateTime(LocationNow())
+        get => (_selectedDate == DateOnly.FromDateTime(_locationNow())
             ? _timeZones.EffectiveSavingsAt(_timeProvider.GetUtcNow(), _timeZone, SummerDraft)
             : _timeZones.EffectiveSavingsAtNoon(_selectedDate, _timeZone, SummerDraft)) != 0;
         set
         {
             if (!ForceSummerTime || value == SummerDraft.Enabled) return;
             SummerDraft.Enabled = value;
-            SummerDraftChanged();
+            _summerDraftChanged();
         }
     }
 
@@ -208,7 +208,7 @@ public sealed partial class MainViewModel
             value = Math.Clamp(value, -180, 180);
             if (value == SummerDraft.AdjustmentMinutes) return;
             SummerDraft.AdjustmentMinutes = value;
-            SummerDraftChanged();
+            _summerDraftChanged();
         }
     }
 
@@ -220,8 +220,8 @@ public sealed partial class MainViewModel
             if (CustomSummerTime)
             {
                 if (SummerTimeError.Length > 0) return "";
-                return T("SummerModeCustomDates") + " · " + _timeZone.Id + " · " + _selectedDate.Year + "\n"
-                    + FormatSummerTransitions(_timeZones.CustomTransitions(_selectedDate.Year, SummerDraft));
+                return _t("SummerModeCustomDates") + " · " + _timeZone.Id + " · " + _selectedDate.Year + "\n"
+                    + _formatSummerTransitions(_timeZones.CustomTransitions(_selectedDate.Year, SummerDraft));
             }
             if (_summerYear != _selectedDate.Year || !_summerZoneId.Equals(_timeZone.Id, StringComparison.OrdinalIgnoreCase))
             {
@@ -230,65 +230,65 @@ public sealed partial class MainViewModel
                 _summerTransitions = _timeZones.Transitions(_summerYear, _timeZone);
             }
             var heading = $"{_timeZone.Id} · {_summerYear} · {_timeZones.Version}";
-            if (_summerTransitions.Count == 0) return heading + "\n" + T("SummerTimeNoChanges");
-            return heading + "\n" + FormatSummerTransitions(_summerTransitions);
+            if (_summerTransitions.Count == 0) return heading + "\n" + _t("SummerTimeNoChanges");
+            return heading + "\n" + _formatSummerTransitions(_summerTransitions);
         }
     }
 
-    private string FormatSummerTransitions(IReadOnlyList<SummerTimeTransition> changes) => string.Join("\n", changes.Select(change =>
-                T(change.SavingsBeforeMinutes == 0 ? "SummerTimeStart" : change.SavingsAfterMinutes == 0
-                    ? "SummerTimeEnd" : "SummerTimeChange") + ": \u2068" + change.Before.ToString("ddd d MMM yyyy HH:mm", Culture())
+    private string _formatSummerTransitions(IReadOnlyList<SummerTimeTransition> changes) => string.Join("\n", changes.Select(change =>
+                _t(change.SavingsBeforeMinutes == 0 ? "SummerTimeStart" : change.SavingsAfterMinutes == 0
+                    ? "SummerTimeEnd" : "SummerTimeChange") + ": \u2068" + change.Before.ToString("ddd d MMM yyyy HH:mm", _culture())
                 + "\u2069" + (SelectedLanguage.IsRightToLeft ? " ← " : " → ")
-                + "\u2068" + change.After.ToString("ddd d MMM yyyy HH:mm", Culture()) + "\u2069"
+                + "\u2068" + change.After.ToString("ddd d MMM yyyy HH:mm", _culture()) + "\u2069"
                 // Isolate numerical offsets so RTL never reverses a sign or the before/after sequence.
-                + $"\n\u2066({change.SavingsBeforeMinutes:+0;-0;0} → {change.SavingsAfterMinutes:+0;-0;0} {T("Minutes")})\u2069"));
+                + $"\n\u2066({change.SavingsBeforeMinutes:+0;-0;0} → {change.SavingsAfterMinutes:+0;-0;0} {_t("Minutes")})\u2069"));
 
-    private void SaveSummerTime(DateOnly oldToday)
+    private void _saveSummerTime(DateOnly oldToday)
     {
-        if (_selectedDate == oldToday) _selectedDate = DateOnly.FromDateTime(LocationNow());
-        SaveAndRefresh();
+        if (_selectedDate == oldToday) _selectedDate = DateOnly.FromDateTime(_locationNow());
+        _saveAndRefresh();
         _logger.LogInformation("Seasonal clock preference for {Zone}: mode {Mode}, enabled {Enabled}, manual minutes {Minutes}, start {@Start}, end {@End}",
             _timeZone.Id, SelectedSummerTimeMode.Value, SummerTime.Enabled, SummerTime.AdjustmentMinutes, SummerTime.Start, SummerTime.End);
     }
 
-    public string ManualName { get => _manualName; set => Set(ref _manualName, value); }
-    public string ManualCountry { get => _manualCountry; set => Set(ref _manualCountry, value); }
+    public string ManualName { get => _manualName; set => _set(ref _manualName, value); }
+    public string ManualCountry { get => _manualCountry; set => _set(ref _manualCountry, value); }
     /// <summary>The custom location's proposed IANA zone, initially mapped from this computer.</summary>
     public string ManualTimeZone
     {
         get => _manualTimeZone ?? _computerTimeZone.Value ?? "";
         set
         {
-            if (!Set(ref _manualTimeZone, value ?? "")) return;
-            OnPropertyChanged(nameof(ManualTimeZoneLabel));
+            if (!_set(ref _manualTimeZone, value ?? "")) return;
+            _onPropertyChanged(nameof(ManualTimeZoneLabel));
             if (_locationErrorKey != "InvalidTimeZone") return;
             _locationErrorKey = "";
-            OnPropertyChanged(nameof(LocationError));
+            _onPropertyChanged(nameof(LocationError));
         }
     }
 
     /// <summary>Shows the current zone independently of the custom location draft.</summary>
-    public string LocationTimeZoneLabel => FormatTimeZone(_timeZone.Id);
+    public string LocationTimeZoneLabel => _formatTimeZone(_timeZone.Id);
 
     /// <summary>Shows the proposed zone or explains how to choose one if detection fails.</summary>
     public string ManualTimeZoneLabel => string.IsNullOrWhiteSpace(ManualTimeZone)
-        ? T("ChooseManualTimeZone") : FormatTimeZone(ManualTimeZone);
+        ? _t("ChooseManualTimeZone") : _formatTimeZone(ManualTimeZone);
 
     /// <summary>Routes the shared city search to the custom form while choosing a zone.</summary>
     public bool IsPickingManualTimeZone
     {
         get => _isPickingManualTimeZone;
-        private set => Set(ref _isPickingManualTimeZone, value);
+        private set => _set(ref _isPickingManualTimeZone, value);
     }
 
-    private string FormatTimeZone(string id)
+    private string _formatTimeZone(string id)
     {
         // Etc/GMT IDs use the opposite sign from ordinary GMT offset labels.
         if (id.StartsWith("Etc/GMT+", StringComparison.OrdinalIgnoreCase)
             || id.StartsWith("Etc/GMT-", StringComparison.OrdinalIgnoreCase))
-            return string.Format(T("TimeZoneName"), id);
+            return string.Format(_t("TimeZoneName"), id);
         var name = id[(id.LastIndexOf('/') + 1)..].Replace('_', ' ');
-        return string.Format(T("TimeZoneName"), name);
+        return string.Format(_t("TimeZoneName"), name);
     }
 
     /// <summary>Uses the existing catalog search to pick a zone without changing the active location.</summary>
@@ -315,21 +315,21 @@ public sealed partial class MainViewModel
         ManualTimeZone = _timeZones.GetSystemZoneId() ?? "";
         CancelPickingManualTimeZone();
     }
-    public decimal? ManualLatitude { get => _manualLatitude; set => Set(ref _manualLatitude, value); }
-    public decimal? ManualLongitude { get => _manualLongitude; set => Set(ref _manualLongitude, value); }
+    public decimal? ManualLatitude { get => _manualLatitude; set => _set(ref _manualLatitude, value); }
+    public decimal? ManualLongitude { get => _manualLongitude; set => _set(ref _manualLongitude, value); }
     public IReadOnlyList<string> TimeZones => _manualLocations.TimeZones;
     public IReadOnlyList<LocationInfo> SavedLocations => _settings.SavedLocations;
-    public string LocationError => T(_locationErrorKey);
-    public string AudioStatus => T(_audioStatusKey);
+    public string LocationError => _t(_locationErrorKey);
+    public string AudioStatus => _t(_audioStatusKey);
     public IReadOnlyList<string> AdhkarFiles => _settings.Adhkar.AudioFiles;
-    public string? SelectedAdhkarFile { get => _selectedAdhkarFile; set => Set(ref _selectedAdhkarFile, value); }
+    public string? SelectedAdhkarFile { get => _selectedAdhkarFile; set => _set(ref _selectedAdhkarFile, value); }
 
     public LocationInfo? SelectedSavedLocation
     {
         get => _selectedSavedLocation;
         set
         {
-            if (value is null || !Set(ref _selectedSavedLocation, value)) return;
+            if (value is null || !_set(ref _selectedSavedLocation, value)) return;
             SelectLocation(new LocationResult(value, value.City, value.CountryCode));
         }
     }
@@ -343,8 +343,8 @@ public sealed partial class MainViewModel
             // Preserve immediate saves for actual edits without rewriting the profile for repeated slider values.
             if (value == _settings.AudioVolume) return;
             _settings.AudioVolume = value;
-            SaveNotificationSettings();
-            OnPropertyChanged();
+            _saveNotificationSettings();
+            _onPropertyChanged();
         }
     }
     public bool AdhkarEnabled
@@ -354,14 +354,14 @@ public sealed partial class MainViewModel
         {
             if (value == AdhkarEnabled) return;
             _settings.Adhkar.Enabled = value;
-            SaveAdhkar();
+            _saveAdhkar();
             _logger.LogInformation("Automatic Adhkar audio {State}", value ? "enabled" : "disabled");
         }
     }
     public bool AdhkarRandomOrder
     {
         get => _settings.Adhkar.RandomOrder;
-        set { if (value == AdhkarRandomOrder) return; _settings.Adhkar.RandomOrder = value; SaveAdhkar(); }
+        set { if (value == AdhkarRandomOrder) return; _settings.Adhkar.RandomOrder = value; _saveAdhkar(); }
     }
     public int AdhkarIntervalMinutes
     {
@@ -371,27 +371,33 @@ public sealed partial class MainViewModel
             value = Math.Clamp(value, 1, 1440);
             if (value == AdhkarIntervalMinutes) return;
             _settings.Adhkar.IntervalMinutes = value;
-            SaveAdhkar();
+            _saveAdhkar();
         }
     }
 
     /// <summary>Validates and saves a named coordinate location, then selects it.</summary>
     public void AddManualLocation()
     {
-        if (!_manualLocations.TryCreate(ManualName, (double?)ManualLatitude ?? double.NaN,
-            (double?)ManualLongitude ?? double.NaN, ManualTimeZone, ManualCountry, out var location, out _locationErrorKey))
+        var result = _manualLocations.Create(ManualName, (double?)ManualLatitude ?? double.NaN,
+            (double?)ManualLongitude ?? double.NaN, ManualTimeZone, ManualCountry);
+        switch (result)
         {
-            OnPropertyChanged(nameof(LocationError));
-            _logger.LogWarning("Manual location validation failed: {Reason}", _locationErrorKey);
-            return;
+            case LocationInfo location:
+                _locationErrorKey = "";
+                _settings.SavedLocations = [.. _settings.SavedLocations, location];
+                _selectedSavedLocation = location;
+                SelectLocation(new LocationResult(location, location.City, location.CountryCode));
+                _onPropertyChanged(nameof(SavedLocations));
+                _onPropertyChanged(nameof(SelectedSavedLocation));
+                _onPropertyChanged(nameof(LocationError));
+                _logger.LogInformation("Saved manual location {Id}", location.Id);
+                break;
+            case string errorKey:
+                _locationErrorKey = errorKey;
+                _onPropertyChanged(nameof(LocationError));
+                _logger.LogWarning("Manual location validation failed: {Reason}", errorKey);
+                break;
         }
-        _settings.SavedLocations = [.. _settings.SavedLocations, location!];
-        _selectedSavedLocation = location;
-        SelectLocation(new LocationResult(location!, location!.City, location.CountryCode));
-        OnPropertyChanged(nameof(SavedLocations));
-        OnPropertyChanged(nameof(SelectedSavedLocation));
-        OnPropertyChanged(nameof(LocationError));
-        _logger.LogInformation("Saved manual location {Id}", location.Id);
     }
 
     /// <summary>Removes only the selected saved entry; recordings and bundled locations are never deleted.</summary>
@@ -406,16 +412,16 @@ public sealed partial class MainViewModel
             var fallback = _locationRepository.Get("geonames-276781");
             SelectLocation(new LocationResult(fallback, fallback.City, fallback.CountryCode));
         }
-        SaveNotificationSettings();
-        OnPropertyChanged(nameof(SavedLocations));
-        OnPropertyChanged(nameof(SelectedSavedLocation));
+        _saveNotificationSettings();
+        _onPropertyChanged(nameof(SavedLocations));
+        _onPropertyChanged(nameof(SelectedSavedLocation));
         _logger.LogInformation("Removed saved location {Id}", removed.Id);
     }
 
     /// <summary>Assigns a local Ogg file to a prayer or sunrise; its at-time reminder must be enabled.</summary>
     public void SetPrayerAudio(PrayerNotificationRow row, string path)
     {
-        if (!AudioPlayer.IsSupportedFile(path)) { SetAudioStatus("AudioFileError"); return; }
+        if (!AudioPlayer.IsSupportedFile(path)) { _setAudioStatus("AudioFileError"); return; }
         row.AudioPath = path;
         row.AudioEnabled = true;
     }
@@ -425,11 +431,11 @@ public sealed partial class MainViewModel
     {
         foreach (var path in paths)
         {
-            if (!AudioPlayer.IsSupportedFile(path)) { SetAudioStatus("AudioFileError"); continue; }
+            if (!AudioPlayer.IsSupportedFile(path)) { _setAudioStatus("AudioFileError"); continue; }
             if (!_settings.Adhkar.AudioFiles.Contains(path, StringComparer.OrdinalIgnoreCase))
                 _settings.Adhkar.AudioFiles.Add(path);
         }
-        SaveAdhkar();
+        _saveAdhkar();
     }
 
     /// <summary>Removes an entry from the playlist without deleting the file.</summary>
@@ -438,7 +444,7 @@ public sealed partial class MainViewModel
         if (SelectedAdhkarFile is null) return;
         _settings.Adhkar.AudioFiles.RemoveAll(path => path.Equals(SelectedAdhkarFile, StringComparison.OrdinalIgnoreCase));
         SelectedAdhkarFile = null;
-        SaveAdhkar();
+        _saveAdhkar();
     }
 
     /// <summary>Moves the selected recording one position earlier in sequential playback order.</summary>
@@ -448,19 +454,19 @@ public sealed partial class MainViewModel
         var index = files.FindIndex(path => path.Equals(SelectedAdhkarFile, StringComparison.OrdinalIgnoreCase));
         if (index <= 0) return;
         (files[index - 1], files[index]) = (files[index], files[index - 1]);
-        SaveAdhkar();
+        _saveAdhkar();
     }
 
     /// <summary>Tests the next actual prayer popup and configured audio without recording delivery or changing switches.</summary>
     public async Task TestPrayerReminderAsync()
     {
         var now = _timeProvider.GetUtcNow();
-        var daily = Calculate(DateOnly.FromDateTime(LocationNow()));
-        var prayer = FindCurrentAndNext(daily, now).Next
-            ?? Calculate(daily.Date.AddDays(1)).Times.First(time => time.Prayer == Prayer.Fajr);
+        var daily = _calculate(DateOnly.FromDateTime(_locationNow()));
+        var prayer = _findCurrentAndNext(daily, now).Next
+            ?? _calculate(daily.Date.AddDays(1)).Times.First(time => time.Prayer == Prayer.Fajr);
         DismissTextAdhkar();
-        var audioPath = GetPrayerAudioPath(prayer.Prayer, PrayerAlertMoment.AtTime);
-        PrayerDue?.Invoke(this, CreatePrayerAlert(prayer, PrayerAlertMoment.AtTime, audioPath));
+        var audioPath = _getPrayerAudioPath(prayer.Prayer, PrayerAlertMoment.AtTime);
+        PrayerDue?.Invoke(this, _createPrayerAlert(prayer, PrayerAlertMoment.AtTime, audioPath));
         if (audioPath is not null)
             await _audioPlayer.PlayAsync(audioPath, AudioVolume);
         _logger.LogDebug("Tested prayer reminder for {Prayer}", prayer.Prayer);
@@ -476,26 +482,26 @@ public sealed partial class MainViewModel
     /// <summary>Stops current audio, including when the app is accessed through the tray.</summary>
     public Task StopAudioAsync() => _audioPlayer.StopAsync();
 
-    private void SaveAdhkar()
+    private void _saveAdhkar()
     {
         _adhkarScheduler.Reset();
-        SaveNotificationSettings();
+        _saveNotificationSettings();
         // New list snapshots notify ItemsControls of edits; language changes never replace selections.
         _settings.Adhkar.AudioFiles = _settings.Adhkar.AudioFiles.ToList();
-        OnPropertyChanged(nameof(AdhkarFiles));
-        OnPropertyChanged(nameof(AdhkarEnabled));
-        OnPropertyChanged(nameof(AdhkarRandomOrder));
-        OnPropertyChanged(nameof(AdhkarIntervalMinutes));
+        _onPropertyChanged(nameof(AdhkarFiles));
+        _onPropertyChanged(nameof(AdhkarEnabled));
+        _onPropertyChanged(nameof(AdhkarRandomOrder));
+        _onPropertyChanged(nameof(AdhkarIntervalMinutes));
     }
 
-    private void OnAudioStatusChanged(object? sender, string key) => Dispatcher.UIThread.Post(() =>
+    private void _onAudioStatusChanged(object? sender, string key) => Dispatcher.UIThread.Post(() =>
     {
-        if (!_disposed) SetAudioStatus(key);
+        if (!_disposed) _setAudioStatus(key);
     });
 
-    private void SetAudioStatus(string key)
+    private void _setAudioStatus(string key)
     {
         _audioStatusKey = key;
-        OnPropertyChanged(nameof(AudioStatus));
+        _onPropertyChanged(nameof(AudioStatus));
     }
 }

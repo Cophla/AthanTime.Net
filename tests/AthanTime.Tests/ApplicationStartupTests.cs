@@ -12,6 +12,32 @@ namespace AthanTime.Tests;
 [Collection("UI")]
 public sealed class ApplicationStartupTests(UiTestHost ui)
 {
+    [Fact]
+    public Task LoggingAndViewModelShareOneInjectedStartupProfileRead() => ui.Run(() =>
+    {
+        var directory = Directory.CreateTempSubdirectory("athan-host-profile-test-");
+        try
+        {
+            var settings = new MemorySettings();
+            settings.Value.Language = "fr";
+            using var host = global::Program.CreateHost([], directory.FullName, "Release", services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton<ISettingsService>(settings));
+                services.Replace(ServiceDescriptor.Singleton<ILoginStartupService, FakeLoginStartupService>());
+            });
+            Assert.Equal(0, settings.ProfileLoads);
+
+            var startupProfile = host.Services.GetRequiredService<Lazy<AppSettings>>();
+            Assert.Equal("fr", startupProfile.Value.Language);
+            var viewModel = host.Services.GetRequiredService<MainViewModel>();
+
+            Assert.Equal("fr", viewModel.SelectedLanguage.Code);
+            Assert.Equal(1, settings.ProfileLoads);
+            Assert.False(File.Exists(Path.Combine(directory.FullName, "movement-reminders.db")));
+        }
+        finally { directory.Delete(recursive: true); }
+    });
+
     /// <summary>Host disposal cannot release a pre-host mutex on another thread; the external startup owner retains it.</summary>
     [Fact]
     public Task HostDoesNotDisposeTheExternallyOwnedSingleInstanceLease() => ui.Run(() =>

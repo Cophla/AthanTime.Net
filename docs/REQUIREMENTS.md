@@ -23,7 +23,8 @@ platform-specific differences and limitations made explicit. The mandatory
 engineering and verification rules are in [AGENTS.md](../AGENTS.md#working-rules).
 
 The shared .NET 11 target applies to the application, tests, single-instance probe,
-installer builder, icon builder and location-data builder. Self-contained downloads
+installer builder, icon builder and location-data builder, with C# 15 as the
+default language version. Self-contained downloads
 include .NET; developers need the .NET 11 SDK. Keep Windows x64, Linux x64/ARM64
 and macOS Intel/Apple Silicon targets. .NET 11 raises the supported macOS baseline
 to 15; Ubuntu 22.04/24.04/26.04 and Debian 13 remain declared Linux desktop baselines.
@@ -133,9 +134,18 @@ preserve existing published versions and binaries unless their exact change is c
 - Adhkar audio: multiple local recordings, sequential or random (repeats allowed),
   intervals 1–1440 minutes. Prayer audio takes priority; busy/missed intervals are
   skipped, never queued. Keep decoding streamed and release idle audio resources.
-- Text Adhkar: sourced Arabic morning/evening/general defaults with meanings in all
-  eight languages, editable multiline custom list, display 5–600 seconds then close
-  and wait 1–1440 minutes. Reuse the app clock; no catch-up windows. Source/scheduling
+- Text Adhkar: read morning, evening, and general Adhkar from *Hisnul Muslim*
+  on demand in Settings > Audio & Adhkar > Text Adhkar. General includes selected
+  supplications and remembrances suitable throughout the day. Readings
+  show sourced Arabic and concise meanings in all eight languages. Each category can be enabled and scheduled independently
+  using daily times in the selected city's clock. Equal times cover all day and
+  an earlier end continues past midnight. Historical Travel settings carry forward
+  as inactive data in profiles and backups. Merge eligible
+  categories in one ordered rotation, deduplicating identical readings and using a
+  custom list in place of the bundled texts for its category. Show only one reading
+  for 5–600 seconds, then close and wait 1–1440 minutes. Schema 6 moves older custom
+  texts to General and preserves their prior automatic rotation. Reuse the app
+  clock and keep category preferences in existing backups. Source/scheduling
   caveats and default audio provenance are in [audio help](AUDIO.md).
 - Desktop: tray prayer/countdown status, show/exit/play/stop/category controls and
   global pause 1–1440 minutes in app/tray. Pause stops current audio/text immediately.
@@ -428,9 +438,10 @@ comfort/safety note, not a prescribed treatment routine.
 
 Keep practice text, per-language translations and movement settings in writable
 `movement-reminders.db` under the current OS user's app-data folder, separate
-from the read-only location catalog. Seed eight original ideas in all eight
-languages only when creating a database; an intentionally empty saved list stays
-empty. Bound the list to 100 ideas and each instruction to 1,000 characters per
+from the read-only location catalog. When the database is absent at startup,
+read the eight original ideas in all eight languages from the bundled seed.
+Create the user database on the first save. Load existing preferences at startup
+and preserve deliberately empty saved lists. Bound the list to 100 ideas and each instruction to 1,000 characters per
 language. Cache the bounded list in memory, use short-lived connections on load or
 edit, and perform no database queries, extra timers or network calls on ticks.
 Transactionally upgrade the early development database shape that lacks stored

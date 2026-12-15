@@ -1,34 +1,691 @@
 {
-  "entries": [
-    {
-      "id": "morning-praise", "period": "morning", "source": "Sahih Muslim 2692",
-      "arabic": "سُبْحَانَ اللهِ وَبِحَمْدِهِ",
-      "meanings": { "en": "Glory and praise be to Allah (100 times in the morning).", "ar": "تسبيح الله وحمده (مئة مرة صباحًا).", "fr": "Gloire et louange à Allah (100 fois le matin).", "es": "Gloria y alabanza a Alá (100 veces por la mañana).", "tr": "Allah'ı tesbih eder ve O'na hamd ederim (sabah 100 kez).", "de": "Gepriesen und gelobt sei Allah (morgens 100-mal).", "id": "Mahasuci Allah dan segala puji bagi-Nya (100 kali pagi hari).", "ur": "اللہ پاک ہے اور اسی کی حمد ہے (صبح ۱۰۰ مرتبہ)۔" }
-    },
-    {
-      "id": "evening-praise", "period": "evening", "source": "Sahih Muslim 2692",
-      "arabic": "سُبْحَانَ اللهِ وَبِحَمْدِهِ",
-      "meanings": { "en": "Glory and praise be to Allah (100 times in the evening).", "ar": "تسبيح الله وحمده (مئة مرة مساءً).", "fr": "Gloire et louange à Allah (100 fois le soir).", "es": "Gloria y alabanza a Alá (100 veces por la tarde).", "tr": "Allah'ı tesbih eder ve O'na hamd ederim (akşam 100 kez).", "de": "Gepriesen und gelobt sei Allah (abends 100-mal).", "id": "Mahasuci Allah dan segala puji bagi-Nya (100 kali petang hari).", "ur": "اللہ پاک ہے اور اسی کی حمد ہے (شام ۱۰۰ مرتبہ)۔" }
-    },
-    {
-      "id": "tahlil", "period": "any", "source": "Sahih al-Bukhari 6403",
-      "arabic": "لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
-      "meanings": { "en": "None has the right to be worshipped but Allah alone. His is the dominion and praise; He has power over all things.", "ar": "لا معبود بحق إلا الله وحده؛ له الملك والحمد وهو على كل شيء قدير.", "fr": "Nul ne mérite l'adoration sauf Allah seul. À Lui la royauté et la louange ; Il est capable de toute chose.", "es": "Nadie merece adoración sino Alá solo. Suyos son el reino y la alabanza; Él tiene poder sobre todo.", "tr": "Allah'tan başka ibadete layık ilah yoktur. Mülk ve hamd O'nundur; O'nun her şeye gücü yeter.", "de": "Niemand ist der Anbetung würdig außer Allah allein. Ihm gehören Herrschaft und Lob; Er hat Macht über alles.", "id": "Tiada yang berhak disembah selain Allah semata. Milik-Nya kerajaan dan pujian; Dia Mahakuasa atas segala sesuatu.", "ur": "اللہ کے سوا کوئی عبادت کے لائق نہیں۔ بادشاہی اور حمد اسی کی ہے، اور وہ ہر چیز پر قادر ہے۔" }
-    },
-    {
-      "id": "tasbih", "period": "any", "source": "Sahih Muslim 597",
-      "arabic": "سُبْحَانَ اللهِ",
-      "meanings": { "en": "Glory be to Allah.", "ar": "الله منزّه عن كل نقص.", "fr": "Gloire à Allah.", "es": "Gloria a Alá.", "tr": "Allah'ı tesbih ederim.", "de": "Gepriesen sei Allah.", "id": "Mahasuci Allah.", "ur": "اللہ پاک ہے۔" }
-    },
-    {
-      "id": "tahmid", "period": "any", "source": "Sahih Muslim 597",
-      "arabic": "الْحَمْدُ لِلَّهِ",
-      "meanings": { "en": "All praise is for Allah.", "ar": "كل الحمد لله.", "fr": "Toute louange revient à Allah.", "es": "Toda alabanza es para Alá.", "tr": "Hamd Allah'a mahsustur.", "de": "Alles Lob gebührt Allah.", "id": "Segala puji bagi Allah.", "ur": "تمام تعریف اللہ کے لیے ہے۔" }
-    },
-    {
-      "id": "takbir", "period": "any", "source": "Sahih Muslim 597",
-      "arabic": "اللهُ أَكْبَرُ",
-      "meanings": { "en": "Allah is the greatest.", "ar": "الله أعظم من كل شيء.", "fr": "Allah est le plus grand.", "es": "Alá es el más grande.", "tr": "Allah en büyüktür.", "de": "Allah ist der Größte.", "id": "Allah Maha Besar.", "ur": "اللہ سب سے بڑا ہے۔" }
-    }
-  ]
+    "entries":  [
+                    {
+                        "id":  "hisn-01",
+                        "period":  "daily",
+                        "source":  "Abu Dawud 3667",
+                        "arabic":  "الحَمْدُ لِلَّهِ وَحْدَهُ، وَالصَّلَاةُ وَالسَّلَامُ عَلَى مَنْ لَا نَبِيَّ بَعْدَهُ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "Praise Allah alone and send blessings and peace upon the final Prophet.",
+                                         "ar":  "الحمد لله وحده، والصلاة والسلام على خاتم النبيين.",
+                                         "fr":  "Louer Allah seul et appeler les bénédictions et la paix sur le dernier Prophète.",
+                                         "es":  "Alabar solo a Alá y pedir bendiciones y paz para el último Profeta.",
+                                         "tr":  "Yalnız Allah’a hamd etmek ve son Peygamber’e salât ve selâm dilemek.",
+                                         "de":  "Allah allein loben und Segen und Frieden für den letzten Propheten erbitten.",
+                                         "id":  "Memuji Allah semata dan memohon selawat serta salam untuk Nabi terakhir.",
+                                         "ur":  "صرف اللہ کی حمد اور آخری نبی پر درود و سلام۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-02",
+                        "period":  "daily",
+                        "source":  "Qurâ€™an 2:255",
+                        "arabic":  "أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ\n{اللّهُ لاَ إِلَـهَ إِلاَّ هُوَ الْحَيُّ الْقَيُّومُ لاَ تَأْخُذُهُ سِنَةٌ وَلاَ نَوْمٌ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الأَرْضِ مَن ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلاَّ بِإِذْنِهِ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ وَلاَ يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلاَّ بِمَا شَاء وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالأَرْضَ وَلاَ يَؤُودُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيمُ}",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "The Throne Verse affirms that Allah alone sustains all creation. Neither sleep nor weariness overtakes Him, and His knowledge and authority encompass the heavens and earth.",
+                                         "ar":  "آية الكرسي تثبت وحدانية الله وقيّوميته وإحاطة علمه وسلطانه بالسماوات والأرض، ولا يأخذه نوم ولا يعجزه حفظهما.",
+                                         "fr":  "Le verset du Trône affirme qu’Allah seul soutient la création. Ni sommeil ni fatigue ne L’atteignent. Son savoir et Son autorité embrassent les cieux et la terre.",
+                                         "es":  "El Versículo del Trono afirma que solo Alá sostiene la creación. Ni el sueño ni el cansancio lo vencen. Su saber y autoridad abarcan los cielos y la tierra.",
+                                         "tr":  "Âyetü’l-Kürsî, yaratılışı yalnız Allah’ın ayakta tuttuğunu bildirir. O’nu uyku ve yorgunluk tutmaz, ilmi ve hükmü gökleri ve yeri kuşatır.",
+                                         "de":  "Der Thronvers bekräftigt, dass Allah allein die Schöpfung erhält. Schlaf und Ermüdung erreichen Ihn nicht. Sein Wissen und Seine Macht umfassen Himmel und Erde.",
+                                         "id":  "Ayat Kursi menegaskan bahwa hanya Allah yang menopang seluruh ciptaan. Dia tidak tidur atau letih. Ilmu dan kekuasaan-Nya meliputi langit dan bumi.",
+                                         "ur":  "آیت الکرسی میں اللہ کی وحدانیت اور نگہبانی کا بیان ہے۔ اسے نیند یا تھکن نہیں آتی۔ اس کا علم اور اختیار آسمانوں اور زمین کو گھیرے ہوئے ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-03",
+                        "period":  "daily",
+                        "source":  "Qurâ€™an 112â€“114 آ· Abu Dawud 5082",
+                        "arabic":  "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ\n{قُلْ هُوَ اللَّهُ أَحَدٌ * اللَّهُ الصَّمَدُ * لَمْ يَلِدْ وَلَمْ يُولَدْ * وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ}\n\nبِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ\n{قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ * مِن شَرِّ مَا خَلَقَ * وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ * وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ * وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ}\n\nبِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ\n{قُلْ أَعُوذُ بِرَبِّ النَّاسِ * مَلِكِ النَّاسِ * إِلَهِ النَّاسِ * مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ * الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ * مِنَ الْجِنَّةِ وَالنَّاسِ}",
+                        "repeats":  3,
+                        "meanings":  {
+                                         "en":  "Al-Ikhlas affirms Allah’s oneness. Al-Falaq and An-Nas seek His protection from harm, envy and whispering. Recite each surah three times.",
+                                         "ar":  "الإخلاص توحّد الله، والفلق والناس استعاذة به من الشر والحسد والوسوسة. تُقرأ كل سورة ثلاث مرات.",
+                                         "fr":  "Al-Ikhlas affirme l’unicité d’Allah. Al-Falaq et An-Nas demandent Sa protection contre le mal, l’envie et les mauvais murmures. Réciter chaque sourate trois fois.",
+                                         "es":  "Al-Ijlas afirma la unicidad de Alá. Al-Falaq y An-Nas piden Su protección contra el mal, la envidia y los susurros. Recita cada sura tres veces.",
+                                         "tr":  "İhlâs Allah’ın birliğini bildirir. Felak ve Nâs kötülükten, hasetten ve vesveseden O’na sığınmayı öğretir. Her sûreyi üç kez oku.",
+                                         "de":  "Al-Ichlas bekräftigt Allahs Einheit. Al-Falaq und An-Nas bitten um Schutz vor Übel, Neid und Einflüsterungen. Jede Sure dreimal lesen.",
+                                         "id":  "Al-Ikhlas menegaskan keesaan Allah. Al-Falaq dan An-Nas memohon perlindungan dari kejahatan, dengki, dan bisikan. Baca setiap surah tiga kali.",
+                                         "ur":  "سورۂ اخلاص اللہ کی وحدانیت بیان کرتی ہے۔ فلق اور ناس میں شر، حسد اور وسوسوں سے پناہ مانگی جاتی ہے۔ ہر سورت تین مرتبہ پڑھیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-04",
+                        "period":  "morning",
+                        "source":  "Muslim 2723",
+                        "arabic":  "أَصْبَحْنَا وَأَصْبَحَ المُلْكُ لِلَّهِ، وَالحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ المُلْكُ وَلَهُ الحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا اليَوْمِ وَخَيْرَ مَا بَعْدَهُ وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا اليَوْمِ وَشَرِّ مَا بَعْدَهُ رَبِّ أَعُوذُ بِكَ مِنَ الكَسَلِ وَسُوءِ الكِبَرِ، رَبِّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي القَبْرِ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "All sovereignty and praise belong to Allah. Ask for the good of this time and what follows, and seek protection from evil, laziness, the hardships of old age and punishment in the Fire and the grave.",
+                                         "ar":  "المُلك والحمد لله. نسأله خير هذا الوقت وما بعده، ونعوذ به من الشر والكسل وسوء الكبر وعذاب النار والقبر.",
+                                         "fr":  "À Allah appartiennent la souveraineté et la louange. Demander le bien de ce moment et de ce qui suit, et chercher refuge contre le mal, la paresse, les maux du grand âge et les châtiments du Feu et de la tombe.",
+                                         "es":  "De Alá son el dominio y la alabanza. Pide el bien de este momento y de lo que sigue, y protégete en Él del mal, la pereza, las dificultades de la vejez y el castigo del Fuego y de la tumba.",
+                                         "tr":  "Mülk ve hamd Allah’ındır. Bu vaktin ve sonrasının hayrını dile, kötülükten, tembellikten, yaşlılığın sıkıntılarından ve ateş ile kabir azabından O’na sığın.",
+                                         "de":  "Herrschaft und Lob gebühren Allah. Bitte um das Gute dieser Zeit und danach und um Schutz vor Übel, Trägheit, Altersbeschwerden sowie vor der Strafe des Feuers und des Grabes.",
+                                         "id":  "Kekuasaan dan pujian milik Allah. Mohon kebaikan saat ini dan sesudahnya, serta perlindungan dari keburukan, kemalasan, beratnya usia tua, dan azab neraka serta kubur.",
+                                         "ur":  "بادشاہی اور حمد اللہ کی ہے۔ اس وقت اور اس کے بعد کی بھلائی مانگیں اور برائی، سستی، بڑھاپے کی سختی اور آگ اور قبر کے عذاب سے پناہ مانگیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-04-evening",
+                        "period":  "evening",
+                        "source":  "Muslim 2723",
+                        "arabic":  "أَمْسَيْنَا وَأَمْسَى المُلْكُ لِلَّهِ، وَالحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ المُلْكُ وَلَهُ الحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذِهِ اللَّيْلَةِ وَخَيْرَ مَا بَعْدَهَا وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذِهِ اللَّيْلَةِ وَشَرَّ مَا بَعْدَهَا رَبِّ أَعُوذُ بِكَ مِنَ الكَسَلِ وَسُوءِ الكِبَرِ، رَبَّ أَعُوذُ بِكَ مِنْ عَذَابٍ فِي النَّارِ وَعَذَابٍ فِي القَبْرِ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "All sovereignty and praise belong to Allah. Ask for the good of this time and what follows, and seek protection from evil, laziness, the hardships of old age and punishment in the Fire and the grave.",
+                                         "ar":  "المُلك والحمد لله. نسأله خير هذا الوقت وما بعده، ونعوذ به من الشر والكسل وسوء الكبر وعذاب النار والقبر.",
+                                         "fr":  "À Allah appartiennent la souveraineté et la louange. Demander le bien de ce moment et de ce qui suit, et chercher refuge contre le mal, la paresse, les maux du grand âge et les châtiments du Feu et de la tombe.",
+                                         "es":  "De Alá son el dominio y la alabanza. Pide el bien de este momento y de lo que sigue, y protégete en Él del mal, la pereza, las dificultades de la vejez y el castigo del Fuego y de la tumba.",
+                                         "tr":  "Mülk ve hamd Allah’ındır. Bu vaktin ve sonrasının hayrını dile, kötülükten, tembellikten, yaşlılığın sıkıntılarından ve ateş ile kabir azabından O’na sığın.",
+                                         "de":  "Herrschaft und Lob gebühren Allah. Bitte um das Gute dieser Zeit und danach und um Schutz vor Übel, Trägheit, Altersbeschwerden sowie vor der Strafe des Feuers und des Grabes.",
+                                         "id":  "Kekuasaan dan pujian milik Allah. Mohon kebaikan saat ini dan sesudahnya, serta perlindungan dari keburukan, kemalasan, beratnya usia tua, dan azab neraka serta kubur.",
+                                         "ur":  "بادشاہی اور حمد اللہ کی ہے۔ اس وقت اور اس کے بعد کی بھلائی مانگیں اور برائی، سستی، بڑھاپے کی سختی اور آگ اور قبر کے عذاب سے پناہ مانگیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-05",
+                        "period":  "morning",
+                        "source":  "At-Tirmidhi 3391",
+                        "arabic":  "اللَّهُمَّ بِكَ أَصْبَحْنَا وَبِكَ أَمْسَيْنَا وَبِكَ نَحْيَا وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "By Allah we reach morning and evening, live and die. To Him we will be raised.",
+                                         "ar":  "بالله ندرك الصباح والمساء ونحيا ونموت، وإليه نُبعث.",
+                                         "fr":  "Par Allah nous atteignons le matin et le soir, nous vivons et mourons. Vers Lui nous serons ressuscités.",
+                                         "es":  "Por Alá llegamos a la mañana y a la noche, vivimos y morimos. Hacia Él seremos resucitados.",
+                                         "tr":  "Allah’ın dilemesiyle sabaha ve akşama erer, yaşar ve ölürüz. Diriltilip O’na döneceğiz.",
+                                         "de":  "Durch Allah erleben wir Morgen und Abend, leben und sterben wir. Zu Ihm werden wir auferweckt.",
+                                         "id":  "Dengan kehendak Allah kita mencapai pagi dan petang, hidup dan mati. Kepada-Nya kita dibangkitkan.",
+                                         "ur":  "اللہ کی مشیت سے ہم صبح و شام کو پہنچتے ہیں، جیتے اور مرتے ہیں۔ اسی کی طرف اٹھائے جائیں گے۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-05-evening",
+                        "period":  "evening",
+                        "source":  "At-Tirmidhi 3391",
+                        "arabic":  "اللَّهُمَّ بِكَ أَمْسَيْنَا وَبِكَ أَصْبَحْنَا وَبِكَ نَحْيَا وَبِكَ نَمُوتُ وَإِلَيْكَ المَصِيرُ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "By Allah we reach evening and morning, live and die. To Him is our final return.",
+                                         "ar":  "بالله ندرك المساء والصباح ونحيا ونموت، وإليه المصير.",
+                                         "fr":  "Par Allah nous atteignons le soir et le matin, nous vivons et mourons. Vers Lui est le retour final.",
+                                         "es":  "Por Alá llegamos a la noche y a la mañana, vivimos y morimos. A Él es el retorno final.",
+                                         "tr":  "Allah’ın dilemesiyle akşama ve sabaha erer, yaşar ve ölürüz. Son dönüş O’nadır.",
+                                         "de":  "Durch Allah erleben wir Abend und Morgen, leben und sterben wir. Zu Ihm führt die letzte Rückkehr.",
+                                         "id":  "Dengan kehendak Allah kita mencapai petang dan pagi, hidup dan mati. Kepada-Nya tempat kembali.",
+                                         "ur":  "اللہ کی مشیت سے ہم شام و صبح کو پہنچتے ہیں، جیتے اور مرتے ہیں۔ آخری واپسی اسی کی طرف ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-06",
+                        "period":  "daily",
+                        "source":  "Al-Bukhari 6306",
+                        "arabic":  "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُك، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي، فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "Allah alone is my Lord and Creator. I strive to keep my covenant, acknowledge His gifts and my sin, and ask Him to forgive me.",
+                                         "ar":  "الله وحده ربي وخالقي. ألتزم بعهده ما استطعت، وأقرّ بنعمته وبذنبي وأسأله المغفرة.",
+                                         "fr":  "Allah seul est mon Seigneur et mon Créateur. Je m’efforce de tenir mon engagement, je reconnais Ses bienfaits et ma faute, et je Lui demande pardon.",
+                                         "es":  "Solo Alá es mi Señor y Creador. Procuro cumplir mi pacto, reconozco Sus dones y mi pecado y le pido perdón.",
+                                         "tr":  "Rabbim ve yaratıcım yalnız Allah’tır. Ahdime gücüm yettiğince bağlı kalır, nimetini ve günahımı kabul eder, bağışlanma dilerim.",
+                                         "de":  "Allah allein ist mein Herr und Schöpfer. Ich halte meinen Bund nach Kräften, erkenne Seine Gaben und meine Sünde an und bitte Ihn um Vergebung.",
+                                         "id":  "Hanya Allah Tuhan dan Penciptaku. Aku berusaha menepati janji, mengakui nikmat-Nya dan dosaku, lalu memohon ampun kepada-Nya.",
+                                         "ur":  "اللہ ہی میرا رب اور خالق ہے۔ اپنی استطاعت کے مطابق عہد نبھاتا ہوں، اس کی نعمت اور اپنے گناہ کا اقرار کرتا ہوں اور بخشش مانگتا ہوں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-07",
+                        "period":  "morning",
+                        "source":  "Abu Dawud 5069",
+                        "arabic":  "اللَّهُمَّ إِنِّي أَصْبَحْتُ أُشْهِدُكَ وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلَائِكَتَكَ وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ",
+                        "repeats":  4,
+                        "meanings":  {
+                                         "en":  "Call Allah, the bearers of His Throne, His angels and all creation to witness that He alone is God and Muhammad is His servant and Messenger.",
+                                         "ar":  "نُشهد الله وحملة عرشه وملائكته وخلقه على وحدانيته وأن محمدًا عبده ورسوله.",
+                                         "fr":  "Prendre Allah, les porteurs de Son Trône, Ses anges et toute la création à témoin de Son unicité et que Muhammad est Son serviteur et messager.",
+                                         "es":  "Tomar por testigos a Alá, los portadores de Su Trono, Sus ángeles y toda la creación de que solo Él es Dios y Muhammad es Su siervo y mensajero.",
+                                         "tr":  "Allah’ı, arşını taşıyanları, meleklerini ve bütün yaratılmışları, O’nun tek ilâh ve Muhammed’in O’nun kulu ve elçisi olduğuna şahit tutmak.",
+                                         "de":  "Allah, die Träger Seines Throns, Seine Engel und die ganze Schöpfung bezeugen lassen, dass Er allein Gott und Muhammad Sein Diener und Gesandter ist.",
+                                         "id":  "Menjadikan Allah, para pemikul Arasy, para malaikat, dan seluruh ciptaan sebagai saksi bahwa hanya Dia Tuhan dan Muhammad hamba serta utusan-Nya.",
+                                         "ur":  "اللہ، عرش اٹھانے والوں، فرشتوں اور تمام مخلوق کو گواہ بنانا کہ وہی معبود ہے اور محمد اس کے بندے اور رسول ہیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-07-evening",
+                        "period":  "evening",
+                        "source":  "Abu Dawud 5069",
+                        "arabic":  "اللَّهُمَّ إِنِّي أَمْسَيْتُ أُشْهِدُكَ وَأُشْهِدُ حَمَلَةَ عَرْشِكَ، وَمَلَائِكَتَكَ وَجَمِيعَ خَلْقِكَ، أَنَّكَ أَنْتَ اللَّهُ لَا إِلَهَ إِلَّا أَنْتَ وَحْدَكَ لَا شَرِيكَ لَكَ، وَأَنَّ مُحَمَّدًا عَبْدُكَ وَرَسُولُكَ",
+                        "repeats":  4,
+                        "meanings":  {
+                                         "en":  "Call Allah, the bearers of His Throne, His angels and all creation to witness that He alone is God and Muhammad is His servant and Messenger.",
+                                         "ar":  "نُشهد الله وحملة عرشه وملائكته وخلقه على وحدانيته وأن محمدًا عبده ورسوله.",
+                                         "fr":  "Prendre Allah, les porteurs de Son Trône, Ses anges et toute la création à témoin de Son unicité et que Muhammad est Son serviteur et messager.",
+                                         "es":  "Tomar por testigos a Alá, los portadores de Su Trono, Sus ángeles y toda la creación de que solo Él es Dios y Muhammad es Su siervo y mensajero.",
+                                         "tr":  "Allah’ı, arşını taşıyanları, meleklerini ve bütün yaratılmışları, O’nun tek ilâh ve Muhammed’in O’nun kulu ve elçisi olduğuna şahit tutmak.",
+                                         "de":  "Allah, die Träger Seines Throns, Seine Engel und die ganze Schöpfung bezeugen lassen, dass Er allein Gott und Muhammad Sein Diener und Gesandter ist.",
+                                         "id":  "Menjadikan Allah, para pemikul Arasy, para malaikat, dan seluruh ciptaan sebagai saksi bahwa hanya Dia Tuhan dan Muhammad hamba serta utusan-Nya.",
+                                         "ur":  "اللہ، عرش اٹھانے والوں، فرشتوں اور تمام مخلوق کو گواہ بنانا کہ وہی معبود ہے اور محمد اس کے بندے اور رسول ہیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-08",
+                        "period":  "morning",
+                        "source":  "Abu Dawud 5073",
+                        "arabic":  "اللَّهُمَّ مَا أَصْبَحَ بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الحَمْدُ وَلَكَ الشُّكْرُ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "Every blessing that reaches me or any of Your creation is from You alone. All praise and thanks are Yours.",
+                                         "ar":  "كل نعمة تصيبني أو أحدًا من خلقك فمنك وحدك، فلك الحمد والشكر.",
+                                         "fr":  "Tout bienfait qui me parvient ou touche Ta création vient de Toi seul. À Toi la louange et la gratitude.",
+                                         "es":  "Toda bendición que recibo yo o cualquier criatura viene solo de Ti. Tuyas son la alabanza y la gratitud.",
+                                         "tr":  "Bana veya kullarından birine gelen her nimet yalnız sendendir. Hamd ve şükür sanadır.",
+                                         "de":  "Jede Gabe, die mich oder eines Deiner Geschöpfe erreicht, kommt von Dir allein. Dir gebühren Lob und Dank.",
+                                         "id":  "Setiap nikmat yang sampai kepadaku atau kepada ciptaan-Mu datang dari-Mu semata. Bagi-Mu pujian dan syukur.",
+                                         "ur":  "مجھے یا کسی مخلوق کو ملنے والی ہر نعمت صرف تیری طرف سے ہے۔ حمد اور شکر تیرے لیے ہیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-08-evening",
+                        "period":  "evening",
+                        "source":  "Abu Dawud 5073",
+                        "arabic":  "اللَّهُمَّ مَا أَمْسَى بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الحَمْدُ وَلَكَ الشُّكْرُ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "Every blessing that reaches me or any of Your creation is from You alone. All praise and thanks are Yours.",
+                                         "ar":  "كل نعمة تصيبني أو أحدًا من خلقك فمنك وحدك، فلك الحمد والشكر.",
+                                         "fr":  "Tout bienfait qui me parvient ou touche Ta création vient de Toi seul. À Toi la louange et la gratitude.",
+                                         "es":  "Toda bendición que recibo yo o cualquier criatura viene solo de Ti. Tuyas son la alabanza y la gratitud.",
+                                         "tr":  "Bana veya kullarından birine gelen her nimet yalnız sendendir. Hamd ve şükür sanadır.",
+                                         "de":  "Jede Gabe, die mich oder eines Deiner Geschöpfe erreicht, kommt von Dir allein. Dir gebühren Lob und Dank.",
+                                         "id":  "Setiap nikmat yang sampai kepadaku atau kepada ciptaan-Mu datang dari-Mu semata. Bagi-Mu pujian dan syukur.",
+                                         "ur":  "مجھے یا کسی مخلوق کو ملنے والی ہر نعمت صرف تیری طرف سے ہے۔ حمد اور شکر تیرے لیے ہیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-09",
+                        "period":  "daily",
+                        "source":  "Abu Dawud 5090",
+                        "arabic":  "اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَه إِلَّا أَنْتَ. اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الكُفْرِ، وَالفَقْرِ، وَأَعُوذُ بِكَ مِنْ عَذَابِ القَبْرِ، لَا إِلَهَ إِلَّا أَنْتَ",
+                        "repeats":  3,
+                        "meanings":  {
+                                         "en":  "Ask Allah for health of body, hearing and sight, and refuge from disbelief, poverty and punishment in the grave.",
+                                         "ar":  "نسأل الله عافية البدن والسمع والبصر، ونعوذ به من الكفر والفقر وعذاب القبر.",
+                                         "fr":  "Demander à Allah la santé du corps, de l’ouïe et de la vue, et protection contre l’incroyance, la pauvreté et le châtiment de la tombe.",
+                                         "es":  "Pedir a Alá salud del cuerpo, el oído y la vista, y refugio de la incredulidad, la pobreza y el castigo de la tumba.",
+                                         "tr":  "Allah’tan beden, işitme ve görme sağlığı iste; inkârdan, yoksulluktan ve kabir azabından O’na sığın.",
+                                         "de":  "Allah um Gesundheit für Körper, Gehör und Augen bitten und bei Ihm Schutz vor Unglauben, Armut und der Strafe des Grabes suchen.",
+                                         "id":  "Memohon kesehatan badan, pendengaran, dan penglihatan serta perlindungan dari kekufuran, kemiskinan, dan azab kubur.",
+                                         "ur":  "اللہ سے جسم، سماعت اور بصارت کی عافیت اور کفر، فقر اور قبر کے عذاب سے پناہ مانگیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-10",
+                        "period":  "daily",
+                        "source":  "Abu Dawud 5081",
+                        "arabic":  "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ العَرْشِ العَظِيمِ",
+                        "repeats":  7,
+                        "meanings":  {
+                                         "en":  "Allah suffices me. There is no deity but Him. I trust in Him, the Lord of the Mighty Throne.",
+                                         "ar":  "الله يكفيني، لا إله إلا هو، عليه توكلت وهو رب العرش العظيم.",
+                                         "fr":  "Allah me suffit. Lui seul est Dieu. Je place ma confiance en Lui, Seigneur du Trône immense.",
+                                         "es":  "Alá me basta. Solo Él es Dios. Confío en Él, Señor del Trono inmenso.",
+                                         "tr":  "Allah bana yeter. O’ndan başka ilâh yoktur. Yüce Arş’ın Rabbi olan O’na güvenirim.",
+                                         "de":  "Allah genügt mir. Es gibt keinen Gott außer Ihm. Ich vertraue Ihm, dem Herrn des gewaltigen Throns.",
+                                         "id":  "Cukuplah Allah bagiku. Tiada Tuhan selain Dia. Kepada-Nya aku bertawakal, Tuhan Arasy yang agung.",
+                                         "ur":  "اللہ میرے لیے کافی ہے۔ اس کے سوا کوئی معبود نہیں۔ اسی پر میرا بھروسا ہے، وہ عرش عظیم کا رب ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-11",
+                        "period":  "daily",
+                        "source":  "Abu Dawud 5074",
+                        "arabic":  "اللَّهُمَّ إِنِّي أَسْأَلُكَ العَفْوَ وَالعَافِيَةَ فِي الدُّنْيَا وَالآخِرَةِ، اللَّهُمَّ إِنِّي أَسْأَلُكَ العَفْوَ وَالعَافِيَةَ فِي دِينِي وَدُنْيَايَ وَأَهْلِي وَمَالِي، اللَّهُمَّ اسْتُرْ عَوْرَاتِي وَآمِنْ رَوْعَاتِي، اللَّهُمَّ احْفَظْنِي مِنْ بَيْنِ يَدَيَّ وَمِنْ خَلْفِي وَعَنْ يَمِينِي وَعَنْ شِمَالِي وَمِنْ فَوْقِي وَأَعُوذُ بِعَظَمَتِكَ أَنْ أُغْتَالَ مِنْ تَحْتِي",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "Ask Allah for pardon and well-being in both lives, and for safety in faith, family and possessions and protection from every direction.",
+                                         "ar":  "نسأل الله العفو والعافية في الدارين، وحفظ الدين والأهل والمال، والأمان والحماية من كل جهة.",
+                                         "fr":  "Demander à Allah le pardon et le bien-être ici-bas et dans l’au-delà, la protection de sa foi, de sa famille et de ses biens, et la sécurité de tous côtés.",
+                                         "es":  "Pedir a Alá perdón y bienestar en ambas vidas, protección para la fe, la familia y los bienes, y seguridad por todos lados.",
+                                         "tr":  "Allah’tan dünyada ve âhirette af ve âfiyet, dinin, ailenin ve malın korunmasını ve her yönden güven dile.",
+                                         "de":  "Allah um Vergebung und Wohlergehen in beiden Welten bitten, um Schutz für Glauben, Familie und Besitz und um Sicherheit aus allen Richtungen.",
+                                         "id":  "Memohon ampun dan kesejahteraan di dunia dan akhirat, keselamatan agama, keluarga, harta, dan perlindungan dari segala arah.",
+                                         "ur":  "دونوں جہانوں میں معافی اور عافیت، دین، اہل اور مال کی سلامتی اور ہر سمت سے حفاظت مانگیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-12",
+                        "period":  "daily",
+                        "source":  "At-Tirmidhi 3392",
+                        "arabic":  "اللَّهُمَّ عَالِمَ الغَيْبِ وَالشَّهَادَةِ، فَاطِرَ السَّمَوَاتِ وَالأَرْضِ، رَبَّ كُلِّ شَيْءٍ وَمَلِيكَهُ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا أَنْتَ أَعُوذُ بِكَ مِنْ شَرِّ نَفْسِي وَمِنْ شَرِّ الشَّيْطَانِ وَشِرْكِهِ وَأَنْ أَقْتَرِفَ عَلَى نَفْسِي سُوءًا أَوْ أَجُرَّهُ إِلَى مُسْلِمٍ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "Seeking refuge with the Creator, who knows the unseen and seen, from my own evil, Satan’s evil, and wronging myself or another Muslim.",
+                                         "ar":  "نستعيذ بالخالق عالم الغيب والشهادة من شر النفس والشيطان، ومن إيقاع السوء بأنفسنا أو بمسلم.",
+                                         "fr":  "Chercher refuge auprès du Créateur, qui connaît le visible et l’invisible, contre son propre mal, le mal de Satan et le tort causé à soi-même ou à un autre musulman.",
+                                         "es":  "Buscar refugio en el Creador, que conoce lo oculto y lo visible, del propio mal, del mal de Satanás y de perjudicarse o perjudicar a otro musulmán.",
+                                         "tr":  "Gizliyi ve açığı bilen Yaratıcı’ya nefsin ve şeytanın şerrinden, kendine veya bir Müslümana kötülük etmekten sığınmak.",
+                                         "de":  "Beim Schöpfer, der das Sichtbare und Verborgene kennt, Schutz vor eigenem Übel, Satans Übel und Unrecht gegen sich selbst oder einen Muslim suchen.",
+                                         "id":  "Berlindung kepada Pencipta yang mengetahui yang gaib dan nyata, dari kejahatan diri dan setan, serta dari mencelakakan diri atau sesama Muslim.",
+                                         "ur":  "غیب و ظاہر جاننے والے خالق کی پناہ مانگیں، نفس اور شیطان کے شر سے اور خود کو یا کسی مسلمان کو نقصان پہنچانے سے۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-13",
+                        "period":  "daily",
+                        "source":  "Abu Dawud 5088",
+                        "arabic":  "بِسْمِ اللَّهِ الذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ العَلِيمُ",
+                        "repeats":  3,
+                        "meanings":  {
+                                         "en":  "In Allah’s name nothing on earth or in heaven can harm. He hears and knows everything.",
+                                         "ar":  "باسم الله لا يضر شيء في الأرض ولا في السماء، وهو السميع العليم.",
+                                         "fr":  "Au nom d’Allah, rien sur terre ni dans le ciel ne peut nuire. Il entend et sait tout.",
+                                         "es":  "En el nombre de Alá, nada en la tierra ni en el cielo puede hacer daño. Él todo lo oye y todo lo sabe.",
+                                         "tr":  "Allah’ın adıyla yerde ve gökte hiçbir şey zarar veremez. O her şeyi işitir ve bilir.",
+                                         "de":  "Im Namen Allahs kann nichts auf Erden oder im Himmel schaden. Er hört und weiß alles.",
+                                         "id":  "Dengan nama Allah tiada sesuatu di bumi atau langit yang dapat membahayakan. Dia Maha Mendengar dan Maha Mengetahui.",
+                                         "ur":  "اللہ کے نام کے ساتھ زمین یا آسمان کی کوئی چیز نقصان نہیں دیتی۔ وہ سب کچھ سننے اور جاننے والا ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-14",
+                        "period":  "daily",
+                        "source":  "Abu Dawud 5072",
+                        "arabic":  "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالإِسْلَامِ دِينًا وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا",
+                        "repeats":  3,
+                        "meanings":  {
+                                         "en":  "I am content with Allah as Lord, Islam as religion and Muhammad as Prophet.",
+                                         "ar":  "رضيت بالله ربًّا، وبالإسلام دينًا، وبمحمد نبيًّا.",
+                                         "fr":  "Je suis satisfait d’Allah comme Seigneur, de l’islam comme religion et de Muhammad comme Prophète.",
+                                         "es":  "Estoy conforme con Alá como Señor, el islam como religión y Muhammad como Profeta.",
+                                         "tr":  "Allah’ı Rab, İslâm’ı din ve Muhammed’i peygamber olarak gönülden kabul ettim.",
+                                         "de":  "Ich bin zufrieden mit Allah als Herrn, dem Islam als Religion und Muhammad als Propheten.",
+                                         "id":  "Aku rida Allah sebagai Tuhan, Islam sebagai agama, dan Muhammad sebagai nabi.",
+                                         "ur":  "میں اللہ کو رب، اسلام کو دین اور محمد کو نبی مان کر راضی ہوں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-15",
+                        "period":  "daily",
+                        "source":  "Al-Hakim 1/545",
+                        "arabic":  "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ أَصْلِحْ لِي شَأْنِي كُلَّهُ وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "O Ever-Living Sustainer, help me through Your mercy, set all my affairs right and never leave me to myself.",
+                                         "ar":  "يا حي يا قيوم، أغثني برحمتك وأصلح أحوالي ولا تتركني إلى نفسي أبدًا.",
+                                         "fr":  "Ô Vivant qui subsistes par Toi-même, aide-moi par Ta miséricorde, rétablis toutes mes affaires et ne me laisse jamais à moi-même.",
+                                         "es":  "Oh Viviente y Sustentador, socórreme con Tu misericordia, ordena todos mis asuntos y nunca me dejes a mi suerte.",
+                                         "tr":  "Ey Hayy ve Kayyûm, rahmetinle yardım et, bütün işlerimi düzelt ve beni bir an bile nefsime bırakma.",
+                                         "de":  "Ewig Lebendiger und Erhalter, hilf mir durch Dein Erbarmen, ordne all meine Angelegenheiten und überlasse mich nie mir selbst.",
+                                         "id":  "Wahai Yang Mahahidup dan terus mengurus ciptaan, tolonglah aku dengan rahmat-Mu, perbaiki semua urusanku, dan jangan serahkan aku kepada diriku sendiri.",
+                                         "ur":  "اے ہمیشہ زندہ اور سب کو سنبھالنے والے، اپنی رحمت سے میری مدد فرما، میرے سب کام درست کر اور مجھے میرے نفس کے حوالے نہ کر۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-16",
+                        "period":  "morning",
+                        "source":  "Abu Dawud 5084",
+                        "arabic":  "أَصْبَحْنَا وَأَصْبَحَ المُلْكُ لِلَّهِ رَبِّ العَالَمِينَ، اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ هَذَا اليَوْمِ: فَتْحَهُ، وَنَصْرَهُ، وَنُورَهُ، وَبَرَكَتَهُ، وَهُدَاهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِيهِ وَشَرِّ مَا بَعْدَهُ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "All rule belongs to Allah, Lord of all worlds. Ask for this time’s good, victory, light, blessing and guidance, and protection from its evil and what follows.",
+                                         "ar":  "المُلك لله رب العالمين. نسأله خير هذا الوقت وفتحه ونصره ونوره وبركته وهدايته، ونعوذ به من شره وشر ما بعده.",
+                                         "fr":  "La souveraineté appartient à Allah, Seigneur des mondes. Demander le bien de ce moment, son succès, sa lumière, sa bénédiction et sa guidance, et protection contre son mal et celui qui suit.",
+                                         "es":  "El dominio pertenece a Alá, Señor de los mundos. Pide el bien de este momento, su éxito, luz, bendición y guía, y protección del mal que traiga ahora o después.",
+                                         "tr":  "Mülk âlemlerin Rabbi Allah’ındır. Vaktin hayrını, fethini, yardımını, nurunu, bereketini ve hidayetini dile, şerrinden ve sonrasının şerrinden O’na sığın.",
+                                         "de":  "Herrschaft gebührt Allah, dem Herrn der Welten. Bitte um Gutes, Erfolg, Licht, Segen und Führung in dieser Zeit und um Schutz vor dem Übel jetzt und danach.",
+                                         "id":  "Kekuasaan milik Allah, Tuhan seluruh alam. Mohon kebaikan, kemenangan, pertolongan, cahaya, berkah, dan petunjuk, serta perlindungan dari keburukan saat ini dan sesudahnya.",
+                                         "ur":  "بادشاہی اللہ رب العالمین کی ہے۔ اس وقت کی بھلائی، فتح، مدد، نور، برکت اور ہدایت مانگیں اور اس کے اور بعد کے شر سے پناہ چاہیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-16-evening",
+                        "period":  "evening",
+                        "source":  "Abu Dawud 5084",
+                        "arabic":  "أَمْسَيْنَا وَأَمْسَى المُلْكُ لِلَّهِ رَبِّ العَالَمِينَ، اللَّهُمَّ إِنِّي أَسْأَلُكَ خَيْرَ هَذِهِ اللَّيْلَةِ: فَتْحَهَا، وَنَصْرَهَا، وَنُورَهَا، وَبَرَكَتَهَا، وَهُدَاهَا، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِيهَا وَشَرِّ مَا بَعْدَهَا",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "All rule belongs to Allah, Lord of all worlds. Ask for this time’s good, victory, light, blessing and guidance, and protection from its evil and what follows.",
+                                         "ar":  "المُلك لله رب العالمين. نسأله خير هذا الوقت وفتحه ونصره ونوره وبركته وهدايته، ونعوذ به من شره وشر ما بعده.",
+                                         "fr":  "La souveraineté appartient à Allah, Seigneur des mondes. Demander le bien de ce moment, son succès, sa lumière, sa bénédiction et sa guidance, et protection contre son mal et celui qui suit.",
+                                         "es":  "El dominio pertenece a Alá, Señor de los mundos. Pide el bien de este momento, su éxito, luz, bendición y guía, y protección del mal que traiga ahora o después.",
+                                         "tr":  "Mülk âlemlerin Rabbi Allah’ındır. Vaktin hayrını, fethini, yardımını, nurunu, bereketini ve hidayetini dile, şerrinden ve sonrasının şerrinden O’na sığın.",
+                                         "de":  "Herrschaft gebührt Allah, dem Herrn der Welten. Bitte um Gutes, Erfolg, Licht, Segen und Führung in dieser Zeit und um Schutz vor dem Übel jetzt und danach.",
+                                         "id":  "Kekuasaan milik Allah, Tuhan seluruh alam. Mohon kebaikan, kemenangan, pertolongan, cahaya, berkah, dan petunjuk, serta perlindungan dari keburukan saat ini dan sesudahnya.",
+                                         "ur":  "بادشاہی اللہ رب العالمین کی ہے۔ اس وقت کی بھلائی، فتح، مدد، نور، برکت اور ہدایت مانگیں اور اس کے اور بعد کے شر سے پناہ چاہیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-17",
+                        "period":  "morning",
+                        "source":  "Ahmad 3/406â€“407",
+                        "arabic":  "أَصْبَحْنَا عَلَى فِطْرَةِ الإِسْلَامِ وَعَلَى كَلِمَةِ الإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفًا مُسْلِمًا وَمَا كَانَ مِنَ المُشْرِكِينَ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "We enter this time on the natural faith of Islam and sincere monotheism, following Muhammad and Abraham, who devoted himself to Allah alone.",
+                                         "ar":  "ندخل هذا الوقت على فطرة الإسلام وكلمة التوحيد ودين محمد وملة إبراهيم المخلص لله وحده.",
+                                         "fr":  "Nous entrons dans ce moment avec la disposition naturelle de l’islam et le monothéisme sincère, sur la voie de Muhammad et d’Abraham, voué à Allah seul.",
+                                         "es":  "Entramos en este momento con la disposición natural del islam y el monoteísmo sincero, siguiendo a Muhammad y a Abraham, que se consagró solo a Alá.",
+                                         "tr":  "Bu vakte İslâm fıtratı ve ihlâslı tevhid üzere, Muhammed’in dini ve yalnız Allah’a yönelen İbrahim’in yolu üzere gireriz.",
+                                         "de":  "Wir beginnen diese Zeit mit der natürlichen Hingabe des Islams und aufrichtigem Ein-Gott-Glauben, auf dem Weg Muhammads und Abrahams, der sich Allah allein hingab.",
+                                         "id":  "Kita memasuki waktu ini di atas fitrah Islam dan tauhid yang ikhlas, mengikuti Muhammad dan Ibrahim yang mengabdi hanya kepada Allah.",
+                                         "ur":  "ہم یہ وقت اسلام کی فطرت اور خالص توحید پر، محمد کے دین اور اللہ کی طرف یکسو ابراہیم کی ملت پر پاتے ہیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-17-evening",
+                        "period":  "evening",
+                        "source":  "Ahmad 3/406â€“407",
+                        "arabic":  "أَمْسَيْنَا عَلَى فِطْرَةِ الإِسْلَامِ وَعَلَى كَلِمَةِ الإِخْلَاصِ، وَعَلَى دِينِ نَبِيِّنَا مُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ، وَعَلَى مِلَّةِ أَبِينَا إِبْرَاهِيمَ حَنِيفًا مُسْلِمًا وَمَا كَانَ مِنَ المُشْرِكِينَ",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "We enter this time on the natural faith of Islam and sincere monotheism, following Muhammad and Abraham, who devoted himself to Allah alone.",
+                                         "ar":  "ندخل هذا الوقت على فطرة الإسلام وكلمة التوحيد ودين محمد وملة إبراهيم المخلص لله وحده.",
+                                         "fr":  "Nous entrons dans ce moment avec la disposition naturelle de l’islam et le monothéisme sincère, sur la voie de Muhammad et d’Abraham, voué à Allah seul.",
+                                         "es":  "Entramos en este momento con la disposición natural del islam y el monoteísmo sincero, siguiendo a Muhammad y a Abraham, que se consagró solo a Alá.",
+                                         "tr":  "Bu vakte İslâm fıtratı ve ihlâslı tevhid üzere, Muhammed’in dini ve yalnız Allah’a yönelen İbrahim’in yolu üzere gireriz.",
+                                         "de":  "Wir beginnen diese Zeit mit der natürlichen Hingabe des Islams und aufrichtigem Ein-Gott-Glauben, auf dem Weg Muhammads und Abrahams, der sich Allah allein hingab.",
+                                         "id":  "Kita memasuki waktu ini di atas fitrah Islam dan tauhid yang ikhlas, mengikuti Muhammad dan Ibrahim yang mengabdi hanya kepada Allah.",
+                                         "ur":  "ہم یہ وقت اسلام کی فطرت اور خالص توحید پر، محمد کے دین اور اللہ کی طرف یکسو ابراہیم کی ملت پر پاتے ہیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-18",
+                        "period":  "daily",
+                        "source":  "Muslim 2692",
+                        "arabic":  "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+                        "repeats":  100,
+                        "meanings":  {
+                                         "en":  "Glory and praise be to Allah.",
+                                         "ar":  "سبحان الله وبحمده.",
+                                         "fr":  "Gloire et louange à Allah.",
+                                         "es":  "Gloria y alabanza a Alá.",
+                                         "tr":  "Allah’ı tesbih eder, O’na hamd ederim.",
+                                         "de":  "Gepriesen und gelobt sei Allah.",
+                                         "id":  "Mahasuci Allah dan segala puji bagi-Nya.",
+                                         "ur":  "اللہ پاک ہے اور اسی کی حمد ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-19",
+                        "period":  "daily",
+                        "source":  "An-Nasaâ€™i, â€کAmal al-Yawm wa al-Laylah 24",
+                        "arabic":  "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ المُلْكُ وَلَهُ الحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+                        "repeats":  10,
+                        "meanings":  {
+                                         "en":  "Allah alone is God, without partner. To Him belong sovereignty and praise. He has power over all things.",
+                                         "ar":  "الله وحده لا شريك له، له المُلك والحمد، وهو قادر على كل شيء.",
+                                         "fr":  "Allah seul est Dieu, sans associé. À Lui la souveraineté et la louange. Il est capable de toute chose.",
+                                         "es":  "Solo Alá es Dios, sin copartícipe. Suyos son el dominio y la alabanza. Él tiene poder sobre todas las cosas.",
+                                         "tr":  "Allah tek ilâhtır, ortağı yoktur. Mülk ve hamd O’nundur. O’nun her şeye gücü yeter.",
+                                         "de":  "Allah allein ist Gott, ohne Teilhaber. Ihm gebühren Herrschaft und Lob. Er hat Macht über alle Dinge.",
+                                         "id":  "Hanya Allah Tuhan, tiada sekutu bagi-Nya. Milik-Nya kekuasaan dan pujian. Dia Mahakuasa atas segala sesuatu.",
+                                         "ur":  "اللہ ہی معبود ہے، اس کا کوئی شریک نہیں۔ بادشاہی اور حمد اسی کی ہے اور وہ ہر چیز پر قادر ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-20",
+                        "period":  "morning",
+                        "source":  "Al-Bukhari 3293 آ· Muslim 2691",
+                        "arabic":  "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ المُلْكُ وَلَهُ الحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+                        "repeats":  100,
+                        "meanings":  {
+                                         "en":  "Allah alone is God, without partner. To Him belong sovereignty and praise. He has power over all things.",
+                                         "ar":  "الله وحده لا شريك له، له المُلك والحمد، وهو قادر على كل شيء.",
+                                         "fr":  "Allah seul est Dieu, sans associé. À Lui la souveraineté et la louange. Il est capable de toute chose.",
+                                         "es":  "Solo Alá es Dios, sin copartícipe. Suyos son el dominio y la alabanza. Él tiene poder sobre todas las cosas.",
+                                         "tr":  "Allah tek ilâhtır, ortağı yoktur. Mülk ve hamd O’nundur. O’nun her şeye gücü yeter.",
+                                         "de":  "Allah allein ist Gott, ohne Teilhaber. Ihm gebühren Herrschaft und Lob. Er hat Macht über alle Dinge.",
+                                         "id":  "Hanya Allah Tuhan, tiada sekutu bagi-Nya. Milik-Nya kekuasaan dan pujian. Dia Mahakuasa atas segala sesuatu.",
+                                         "ur":  "اللہ ہی معبود ہے، اس کا کوئی شریک نہیں۔ بادشاہی اور حمد اسی کی ہے اور وہ ہر چیز پر قادر ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-21",
+                        "period":  "morning",
+                        "source":  "Muslim 2726",
+                        "arabic":  "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ عَدَدَ خَلْقِهِ وَرِضَا نَفْسِهِ وَزِنَةَ عَرْشِهِ وَمِدَادَ كَلِمَاتِهِ",
+                        "repeats":  3,
+                        "meanings":  {
+                                         "en":  "Glorify and praise Allah by the number of His creatures, as pleases Him, by the weight of His Throne and the measure of the ink of His words.",
+                                         "ar":  "نسبّح الله ونحمده عدد خلقه ورضا نفسه وزنة عرشه ومداد كلماته.",
+                                         "fr":  "Glorifier et louer Allah au nombre de Ses créatures, à la mesure de Son agrément, du poids de Son Trône et de l’encre de Ses paroles.",
+                                         "es":  "Glorificar y alabar a Alá en la medida del número de Sus criaturas, de lo que le complace, del peso de Su Trono y de la tinta de Sus palabras.",
+                                         "tr":  "Allah’ı yarattıklarının sayısınca, hoşnutluğu kadar, arşının ağırlığınca ve sözlerinin mürekkebi ölçüsünce tesbih ve hamd ederiz.",
+                                         "de":  "Allah loben und preisen nach der Zahl Seiner Geschöpfe, nach Seinem Wohlgefallen, dem Gewicht Seines Throns und dem Maß der Tinte Seiner Worte.",
+                                         "id":  "Menyucikan dan memuji Allah sebanyak ciptaan-Nya, sebesar keridaan-Nya, seberat Arasy-Nya, dan sebanyak tinta kalimat-Nya.",
+                                         "ur":  "اللہ کی تسبیح اور حمد اس کی مخلوق کی تعداد، اس کی رضا، عرش کے وزن اور اس کے کلمات کی سیاہی کے برابر۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-22",
+                        "period":  "morning",
+                        "source":  "Ibn Majah 925",
+                        "arabic":  "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا",
+                        "repeats":  1,
+                        "meanings":  {
+                                         "en":  "Ask Allah for beneficial knowledge, good provision and deeds He accepts.",
+                                         "ar":  "نسأل الله علمًا نافعًا ورزقًا طيبًا وعملًا مقبولًا.",
+                                         "fr":  "Demander à Allah un savoir utile, une subsistance bonne et des œuvres qu’Il accepte.",
+                                         "es":  "Pedir a Alá conocimiento útil, sustento bueno y obras que Él acepte.",
+                                         "tr":  "Allah’tan faydalı ilim, helâl ve güzel rızık ve kabul edilen amel dile.",
+                                         "de":  "Allah um nützliches Wissen, guten Lebensunterhalt und angenommene Taten bitten.",
+                                         "id":  "Memohon ilmu yang bermanfaat, rezeki yang baik, dan amal yang diterima Allah.",
+                                         "ur":  "اللہ سے نفع بخش علم، پاک رزق اور قبول ہونے والا عمل مانگیں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-23",
+                        "period":  "daily",
+                        "source":  "Al-Bukhari 6307 آ· Muslim 2702",
+                        "arabic":  "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
+                        "repeats":  100,
+                        "meanings":  {
+                                         "en":  "I ask Allah to forgive me and turn to Him in repentance.",
+                                         "ar":  "أطلب مغفرة الله وأتوب إليه.",
+                                         "fr":  "Je demande pardon à Allah et je reviens à Lui repentant.",
+                                         "es":  "Pido perdón a Alá y vuelvo a Él arrepentido.",
+                                         "tr":  "Allah’tan bağışlanma diler ve O’na tövbe ederim.",
+                                         "de":  "Ich bitte Allah um Vergebung und kehre reumütig zu Ihm zurück.",
+                                         "id":  "Aku memohon ampun kepada Allah dan bertobat kepada-Nya.",
+                                         "ur":  "میں اللہ سے مغفرت مانگتا ہوں اور اسی کی طرف توبہ کرتا ہوں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-evening-protection",
+                        "period":  "evening",
+                        "source":  "Muslim 2709 آ· At-Tirmidhi 3604",
+                        "arabic":  "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",
+                        "repeats":  3,
+                        "meanings":  {
+                                         "en":  "I seek refuge in Allah’s perfect words from the evil of what He has created.",
+                                         "ar":  "أعتصم بكلمات الله التامات من شرّ ما خلق.",
+                                         "fr":  "Je cherche refuge dans les paroles parfaites d’Allah contre le mal de ce qu’Il a créé.",
+                                         "es":  "Busco refugio en las palabras perfectas de Alá contra el mal de lo que ha creado.",
+                                         "tr":  "Yarattıklarının şerrinden Allah’ın eksiksiz sözlerine sığınırım.",
+                                         "de":  "Ich suche in Allahs vollkommenen Worten Zuflucht vor dem Übel dessen, was Er erschaffen hat.",
+                                         "id":  "Aku berlindung dengan kalimat Allah yang sempurna dari kejahatan makhluk-Nya.",
+                                         "ur":  "میں اللہ کے کامل کلمات کے ذریعے اس کی مخلوق کے شر سے پناہ مانگتا ہوں۔"
+                                     }
+                    },
+                    {
+                        "id":  "hisn-24",
+                        "period":  "daily",
+                        "source":  "At-Tabarani آ· Majmaâ€ک az-Zawaâ€™id 10/120",
+                        "arabic":  "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
+                        "repeats":  10,
+                        "meanings":  {
+                                         "en":  "Ask Allah to send blessings and peace upon Prophet Muhammad.",
+                                         "ar":  "نسأل الله الصلاة والسلام على النبي محمد.",
+                                         "fr":  "Demander à Allah d’accorder bénédictions et paix au Prophète Muhammad.",
+                                         "es":  "Pedir a Alá bendiciones y paz para el Profeta Muhammad.",
+                                         "tr":  "Allah’tan Peygamber Muhammed’e salât ve selâm dile.",
+                                         "de":  "Allah um Segen und Frieden für den Propheten Muhammad bitten.",
+                                         "id":  "Memohon kepada Allah selawat dan salam untuk Nabi Muhammad.",
+                                         "ur":  "اللہ سے نبی محمد پر درود و سلام کی دعا کریں۔"
+                                     }
+                    },
+                    {
+                        "id":  "tahlil",
+                        "period":  "any",
+                        "source":  "Sahih al-Bukhari 6403",
+                        "arabic":  "لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+                        "meanings":  {
+                                         "en":  "None has the right to be worshipped but Allah alone. His is the dominion and praise; He has power over all things.",
+                                         "ar":  "لا معبود بحق إلا الله وحده؛ له الملك والحمد وهو على كل شيء قدير.",
+                                         "fr":  "Nul ne mérite l\u0027adoration sauf Allah seul. À Lui la royauté et la louange ; Il est capable de toute chose.",
+                                         "es":  "Nadie merece adoración sino Alá solo. Suyos son el reino y la alabanza; Él tiene poder sobre todo.",
+                                         "tr":  "Allah\u0027tan başka ibadete layık ilah yoktur. Mülk ve hamd O\u0027nundur; O\u0027nun her şeye gücü yeter.",
+                                         "de":  "Niemand ist der Anbetung würdig außer Allah allein. Ihm gehören Herrschaft und Lob; Er hat Macht über alles.",
+                                         "id":  "Tiada yang berhak disembah selain Allah semata. Milik-Nya kerajaan dan pujian; Dia Mahakuasa atas segala sesuatu.",
+                                         "ur":  "اللہ کے سوا کوئی عبادت کے لائق نہیں۔ بادشاہی اور حمد اسی کی ہے، اور وہ ہر چیز پر قادر ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "tasbih",
+                        "period":  "any",
+                        "source":  "Sahih Muslim 597",
+                        "arabic":  "سُبْحَانَ اللهِ",
+                        "meanings":  {
+                                         "en":  "Glory be to Allah.",
+                                         "ar":  "الله منزّه عن كل نقص.",
+                                         "fr":  "Gloire à Allah.",
+                                         "es":  "Gloria a Alá.",
+                                         "tr":  "Allah\u0027ı tesbih ederim.",
+                                         "de":  "Gepriesen sei Allah.",
+                                         "id":  "Mahasuci Allah.",
+                                         "ur":  "اللہ پاک ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "tahmid",
+                        "period":  "any",
+                        "source":  "Sahih Muslim 597",
+                        "arabic":  "الْحَمْدُ لِلَّهِ",
+                        "meanings":  {
+                                         "en":  "All praise is for Allah.",
+                                         "ar":  "كل الحمد لله.",
+                                         "fr":  "Toute louange revient à Allah.",
+                                         "es":  "Toda alabanza es para Alá.",
+                                         "tr":  "Hamd Allah\u0027a mahsustur.",
+                                         "de":  "Alles Lob gebührt Allah.",
+                                         "id":  "Segala puji bagi Allah.",
+                                         "ur":  "تمام تعریف اللہ کے لیے ہے۔"
+                                     }
+                    },
+                    {
+                        "id":  "takbir",
+                        "period":  "any",
+                        "source":  "Sahih Muslim 597",
+                        "arabic":  "اللهُ أَكْبَرُ",
+                        "meanings":  {
+                                         "en":  "Allah is the greatest.",
+                                         "ar":  "الله أعظم من كل شيء.",
+                                         "fr":  "Allah est le plus grand.",
+                                         "es":  "Alá es el más grande.",
+                                         "tr":  "Allah en büyüktür.",
+                                         "de":  "Allah ist der Größte.",
+                                         "id":  "Allah Maha Besar.",
+                                         "ur":  "اللہ سب سے بڑا ہے۔"
+                                     }
+                    },
+                    {
+                        "id": "hisn-general-250",
+                        "period": "any",
+                        "source": "Hisn al-Muslim 250 · At-Tirmidhi 3577",
+                        "arabic": "أَسْتَغْفِرُ اللَّهَ العَظِيمَ الذِي لَا إِلَهَ إِلَّا هُوَ الحَيُّ القَيُّومُ وَأَتُوبُ إِلَيْهِ",
+                        "meanings": {
+                            "en": "I seek forgiveness from Allah the Magnificent, the Ever-Living Sustainer. There is no deity but Him, and I turn to Him in repentance.",
+                            "ar": "أطلب المغفرة من الله العظيم الحي القيوم، لا معبود بحق سواه، وأتوب إليه.",
+                            "fr": "Je demande pardon à Allah le Magnifique, le Vivant qui soutient toute chose. Lui seul mérite l’adoration, et je reviens à Lui repentant.",
+                            "es": "Pido perdón a Alá, el Magnífico, el Viviente que sostiene todo. Solo Él merece adoración y a Él vuelvo arrepentido.",
+                            "tr": "Yüce, daima diri ve her şeyi ayakta tutan Allah’tan bağışlanma dilerim. O’ndan başka ibadete layık ilah yoktur ve O’na tövbe ederim.",
+                            "de": "Ich bitte Allah, den Gewaltigen, den Ewiglebenden und Erhalter, um Vergebung. Ihm allein gebührt Anbetung, und zu Ihm kehre ich reumütig zurück.",
+                            "id": "Aku memohon ampun kepada Allah Yang Mahaagung, Mahahidup, dan terus mengurus segala sesuatu. Hanya Dia yang berhak disembah, dan kepada-Nya aku bertobat.",
+                            "ur": "میں اللہ عظیم، ہمیشہ زندہ اور سب کو سنبھالنے والے سے بخشش مانگتا ہوں۔ اسی کے سوا کوئی معبود نہیں اور میں اسی کی طرف توبہ کرتا ہوں۔"
+                        }
+                    },
+                    {
+                        "id": "hisn-general-256",
+                        "period": "any",
+                        "source": "Hisn al-Muslim 256 · Muslim 2694",
+                        "arabic": "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ العَظِيمِ",
+                        "meanings": {
+                            "en": "Glory and praise belong to Allah. Glory be to Allah the Magnificent.",
+                            "ar": "أسبّح الله وأحمده، وأسبّح الله العظيم.",
+                            "fr": "Gloire et louange à Allah. Gloire à Allah le Magnifique.",
+                            "es": "Gloria y alabanza a Alá. Gloria a Alá, el Magnífico.",
+                            "tr": "Allah’ı hamd ile tesbih ederim. Yüce Allah’ı tesbih ederim.",
+                            "de": "Gepriesen und gelobt sei Allah. Gepriesen sei Allah, der Gewaltige.",
+                            "id": "Mahasuci Allah dan segala puji bagi-Nya. Mahasuci Allah Yang Mahaagung.",
+                            "ur": "اللہ پاک ہے اور اسی کی حمد ہے۔ اللہ عظیم ہر عیب سے پاک ہے۔"
+                        }
+                    },
+                    {
+                        "id": "hisn-general-259",
+                        "period": "any",
+                        "source": "Hisn al-Muslim 259 · At-Tirmidhi 3464",
+                        "arabic": "سُبْحَانَ اللَّهِ العَظِيمِ وَبِحَمْدِهِ",
+                        "meanings": {
+                            "en": "Glory and praise belong to Allah the Magnificent.",
+                            "ar": "أسبّح الله العظيم وأحمده.",
+                            "fr": "Gloire et louange à Allah le Magnifique.",
+                            "es": "Gloria y alabanza a Alá, el Magnífico.",
+                            "tr": "Yüce Allah’ı hamd ile tesbih ederim.",
+                            "de": "Gepriesen und gelobt sei Allah, der Gewaltige.",
+                            "id": "Mahasuci Allah Yang Mahaagung dan segala puji bagi-Nya.",
+                            "ur": "اللہ عظیم پاک ہے اور اسی کی حمد ہے۔"
+                        }
+                    },
+                    {
+                        "id": "hisn-general-260",
+                        "period": "any",
+                        "source": "Hisn al-Muslim 260 · Al-Bukhari 6384",
+                        "arabic": "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+                        "meanings": {
+                            "en": "All strength and ability come from Allah.",
+                            "ar": "لا قدرة على تحوّل أو عمل إلا بعون الله.",
+                            "fr": "Toute force et toute capacité viennent d’Allah.",
+                            "es": "Toda fuerza y capacidad vienen de Alá.",
+                            "tr": "Güç ve kuvvet ancak Allah’ın yardımıyla mümkündür.",
+                            "de": "Kraft und Vermögen kommen allein von Allah.",
+                            "id": "Tiada daya dan kekuatan kecuali dengan pertolongan Allah.",
+                            "ur": "طاقت اور قوت صرف اللہ کی مدد سے ہے۔"
+                        }
+                    },
+                    {
+                        "id": "hisn-general-263",
+                        "period": "any",
+                        "source": "Hisn al-Muslim 263 · Muslim 2697",
+                        "arabic": "اللَّهُمَّ اغْفِرْ لِي، وَارْحَمْنِي، وَاهْدِنِي، وَعَافِنِي وَارْزُقْنِي",
+                        "meanings": {
+                            "en": "O Allah, forgive me, have mercy on me, guide me, grant me well-being, and provide for me.",
+                            "ar": "يا الله، أسألك المغفرة والرحمة والهداية والعافية والرزق.",
+                            "fr": "Ô Allah, pardonne-moi, fais-moi miséricorde, guide-moi, accorde-moi la santé et pourvois à mes besoins.",
+                            "es": "Oh, Alá, perdóname, ten misericordia de mí, guíame, concédeme bienestar y susténtame.",
+                            "tr": "Allah’ım, beni bağışla, bana merhamet et, beni doğru yola ilet, bana âfiyet ve rızık ver.",
+                            "de": "O Allah, vergib mir, erbarme Dich meiner, leite mich, schenke mir Wohlergehen und versorge mich.",
+                            "id": "Ya Allah, ampuni aku, rahmati aku, beri aku petunjuk, anugerahkan kesehatan dan keselamatan, serta karuniakan rezeki kepadaku.",
+                            "ur": "اے اللہ، مجھے بخش دے، مجھ پر رحم فرما، مجھے ہدایت اور عافیت عطا فرما اور مجھے رزق دے۔"
+                        }
+                    },
+                    {
+                        "id": "hisn-general-265",
+                        "period": "any",
+                        "source": "Hisn al-Muslim 265 · Ahmad 513 (Ahmad Shakir edition)",
+                        "arabic": "سُبْحَانَ اللَّهِ، وَالحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+                        "meanings": {
+                            "en": "Glory and praise belong to Allah. He alone is worthy of worship. Allah is the greatest. All strength and ability come from Him.",
+                            "ar": "أسبّح الله وأحمده، وأقرّ أنه وحده المستحق للعبادة وأنه أكبر من كل شيء، ولا قوة إلا بعونه.",
+                            "fr": "Gloire et louange à Allah. Lui seul mérite l’adoration. Allah est le plus grand. Toute force et toute capacité viennent de Lui.",
+                            "es": "Gloria y alabanza a Alá. Solo Él merece adoración. Alá es el más grande. Toda fuerza y capacidad vienen de Él.",
+                            "tr": "Allah’ı tesbih eder ve O’na hamd ederim. İbadete yalnız O layıktır. Allah en büyüktür. Güç ve kuvvet ancak O’nun yardımıyladır.",
+                            "de": "Gepriesen und gelobt sei Allah. Ihm allein gebührt Anbetung. Allah ist am größten. Kraft und Vermögen kommen allein von Ihm.",
+                            "id": "Mahasuci Allah dan segala puji bagi-Nya. Hanya Dia yang berhak disembah. Allah Mahabesar. Tiada daya dan kekuatan kecuali dengan pertolongan-Nya.",
+                            "ur": "اللہ پاک ہے اور تمام حمد اسی کے لیے ہے۔ اسی کے سوا کوئی معبود نہیں۔ اللہ سب سے بڑا ہے اور طاقت اور قوت اسی کی مدد سے ہے۔"
+                        }
+                    }
+                ]
 }

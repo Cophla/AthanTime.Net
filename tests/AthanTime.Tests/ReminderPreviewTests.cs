@@ -82,7 +82,7 @@ public sealed class ReminderPreviewTests(UiTestHost ui, ViewModelHarness harness
         using var vm = harness.Create();
         harness.Settings.Value.TextAdhkar.Enabled = false;
         harness.Settings.Value.TextAdhkar.DisplaySeconds = 5;
-        harness.Settings.Value.TextAdhkar.Texts = ["first text", "selected text"];
+        harness.Settings.Value.TextAdhkar.Categories[AthanTime.Net.Models.AdhkarCategory.General].Texts = ["first text", "selected text"];
         if (paused) harness.Settings.Value.NotificationsPausedUntilUtc = harness.Clock.Now.AddHours(1);
         vm.SelectedAdhkarText = "selected text";
         var texts = new List<string?>();
@@ -111,13 +111,14 @@ public sealed class ReminderPreviewTests(UiTestHost ui, ViewModelHarness harness
     public void TextPreviewDoesNotAdvanceAutomaticRotationAndDismissStartsAFullPause()
     {
         var scheduler = new TextAdhkarScheduler();
-        var settings = new AthanTime.Net.Models.TextAdhkarSettings { Enabled = true, PauseMinutes = 1, Texts = ["first", "second"] };
+        var settings = new AthanTime.Net.Models.TextAdhkarSettings { Enabled = true, PauseMinutes = 1 };
+        string[] texts = ["first", "second"];
         var now = DateTimeOffset.UtcNow;
         scheduler.Preview("test", settings, now);
         scheduler.Dismiss(settings, now.AddSeconds(1));
         Assert.False(scheduler.IsPreview);
-        Assert.False(scheduler.Tick(settings, now.AddSeconds(60)));
-        Assert.True(scheduler.Tick(settings, now.AddSeconds(61)));
+        Assert.False(scheduler.Tick(settings, now.AddSeconds(60), texts));
+        Assert.True(scheduler.Tick(settings, now.AddSeconds(61), texts));
         Assert.Equal("first", scheduler.CurrentText);
         scheduler.Preview("another", settings, now.AddSeconds(62));
         scheduler.Reset();

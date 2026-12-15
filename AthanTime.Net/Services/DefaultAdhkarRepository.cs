@@ -1,40 +1,56 @@
 using System.Reflection;
 using System.Text.Json;
+using AthanTime.Net.Models;
 using Microsoft.Extensions.Logging;
 
 namespace AthanTime.Net.Services;
 
-/// <summary>Reads the bundled, sourced morning/evening/general Adhkar and their eight meanings.</summary>
-public sealed class DefaultAdhkarRepository
+/// <summary>Reads bundled Adhkar with sourced Arabic recitations and meanings in eight languages.</summary>
+public sealed class DefaultAdhkarRepository(ILogger<DefaultAdhkarRepository> logger)
 {
-    private readonly List<Entry> _entries;
+    private readonly Lazy<List<Entry>> _entries = new(() => _load(logger));
 
-    /// <summary>Loads the offline JSON once; no network or user-profile access is needed.</summary>
-    public DefaultAdhkarRepository(ILogger<DefaultAdhkarRepository> logger)
+    private static List<Entry> _load(ILogger<DefaultAdhkarRepository> logger)
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("AthanTime.Net.Data.default-adhkar.json")
             ?? throw new InvalidOperationException("Bundled Adhkar JSON is missing.");
-        _entries = JsonSerializer.Deserialize<Catalog>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.Entries
+        var entries = JsonSerializer.Deserialize<Catalog>(stream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })?.Entries
             ?? throw new InvalidOperationException("Bundled Adhkar JSON is invalid.");
-        logger.LogInformation("Loaded {Count} bundled Adhkar texts", _entries.Count);
+        foreach (var entry in entries)
+            entry.Meanings = new(entry.Meanings, StringComparer.OrdinalIgnoreCase);
+        logger.LogDebug("Loaded {Count} bundled Adhkar texts", entries.Count);
+        return entries;
     }
 
-    /// <summary>Returns Arabic recitation plus meaning in the selected language for the local hour.</summary>
-    public IReadOnlyList<string> GetTexts(string language, int localHour) => _entries
-        .Where(entry => entry.Period.Equals("any", StringComparison.OrdinalIgnoreCase)
-            || (localHour is >= 4 and < 12 && entry.Period.Equals("morning", StringComparison.OrdinalIgnoreCase))
-            || (localHour is >= 16 and < 24 && entry.Period.Equals("evening", StringComparison.OrdinalIgnoreCase)))
-        .Select(entry => entry.Arabic + "\n" + (entry.Meanings.FirstOrDefault(item =>
-            item.Key.Equals(language, StringComparison.OrdinalIgnoreCase)).Value
-            ?? entry.Meanings.GetValueOrDefault("en") ?? ""))
-        .ToArray();
+    /// <summary>Returns the Arabic recitations and selected meanings for one category in source order.</summary>
+    public IEnumerable<string> GetTexts(string language, AdhkarCategory category, bool includeReadingDetails = false)
+    {
+        var period = category switch
+        {
+            AdhkarCategory.General => "any",
+            AdhkarCategory.Morning => "morning",
+            AdhkarCategory.Evening => "evening",
+            _ => string.Empty
+        };
+        if (period.Length == 0) yield break;
+        foreach (var entry in _entries.Value)
+        {
+            if (entry.Period != period && !(period != "any" && entry.Period == "daily")) continue;
+            var meaning = entry.Meanings.GetValueOrDefault(language) ?? entry.Meanings["en"];
+            var text = entry.Arabic + "\n" + meaning;
+            if (entry.Repeats > 1) text += FormattableString.Invariant($"\n×{entry.Repeats}");
+            if (includeReadingDetails) text += "\n" + entry.Source;
+            yield return text;
+        }
+    }
 
     private sealed class Catalog { public List<Entry> Entries { get; set; } = []; }
     private sealed class Entry
     {
-        public string Id { get; set; } = "";
         public string Period { get; set; } = "any";
-        public string Arabic { get; set; } = "";
+        public string Arabic { get; set; } = string.Empty;
+        public string Source { get; set; } = string.Empty;
+        public int Repeats { get; set; } = 1;
         public Dictionary<string, string> Meanings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     }
 }

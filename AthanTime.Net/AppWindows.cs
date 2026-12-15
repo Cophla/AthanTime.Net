@@ -12,10 +12,10 @@ using AthanTime.Net.ViewModels;
 namespace AthanTime.Net;
 
 /// <summary>Shares the main window's live appearance, icon and card surface with secondary windows.</summary>
-public class AppWindow : Window
+public closed class AppWindow : Window
 {
     /// <summary>Connects a secondary window to the application's selected theme and reading direction.</summary>
-    public AppWindow(MainViewModel viewModel)
+    protected AppWindow(MainViewModel viewModel)
     {
         DataContext = viewModel;
         this.Bind(RequestedThemeVariantProperty, new Binding(nameof(viewModel.SelectedTheme)));
@@ -23,10 +23,20 @@ public class AppWindow : Window
         Icon = App.CreateDesktopIcon();
     }
 
-    internal void SetBody(Control body, bool scroll = true)
+    protected void _SetBody(Control body, bool scroll = true)
     {
         var card = new Border { Classes = { "card" }, Margin = new Thickness(12), Child = body };
         Content = scroll ? new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = card } : card;
+    }
+}
+
+/// <summary>Hosts an owner-centered confirmation or information dialog in the shared card.</summary>
+internal sealed class AppDialogWindow : AppWindow
+{
+    public AppDialogWindow(MainViewModel viewModel, Control body) : base(viewModel)
+    {
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        _SetBody(body);
     }
 }
 
@@ -54,7 +64,7 @@ internal sealed class ReleaseNoticeWindow : AppWindow
         var dismiss = new Button { Content = viewModel.OkLabel, Margin = new Thickness(0, 4, 8, 4) };
         dismiss.Click += (_, _) => Close();
         var buttons = new WrapPanel { Children = { view, dismiss } };
-        SetBody(new StackPanel { Spacing = 12, Children = { message, buttons } }, scroll: false);
+        _SetBody(new StackPanel { Spacing = 12, Children = { message, buttons } }, scroll: false);
     }
 }
 
@@ -83,7 +93,7 @@ public sealed class AboutWindow : AppWindow
         close.Bind(ContentControl.ContentProperty, new Binding(nameof(viewModel.OkLabel)));
         close.Click += (_, _) => Close();
         panel.Children.Add(close);
-        SetBody(panel);
+        _SetBody(panel);
 
         void AddLink(string name, string captionKey, string url)
         {
@@ -135,7 +145,7 @@ public sealed class PrayerNotificationWindow : AppWindow
         var dismiss = new Button { Content = alert.DismissLabel, Margin = new Thickness(4) };
         dismiss.Click += (_, _) => Close();
         buttons.Children.Add(dismiss);
-        SetBody(new StackPanel { Spacing = 12, Children = { heading, message, location, buttons } });
+        _SetBody(new StackPanel { Spacing = 12, Children = { heading, message, location, buttons } });
     }
 }
 
@@ -164,7 +174,7 @@ public sealed class MovementBreakWindow : AppWindow
         panel.Children.Add(new ScrollViewer { Content = content });
         var buttons = new WrapPanel { Children = { done, snooze } };
         Grid.SetRow(buttons, 1); panel.Children.Add(buttons);
-        SetBody(panel, scroll: false);
+        _SetBody(panel, scroll: false);
         Opened += (_, _) =>
         {
             if (Screens.ScreenFromWindow(this) is not { } screen) return;
@@ -206,7 +216,7 @@ public sealed class TextAdhkarWindow : AppWindow
         });
         Grid.SetRow(dismiss, 1);
         panel.Children.Add(dismiss);
-        SetBody(panel, scroll: false);
+        _SetBody(panel, scroll: false);
         Opened += (_, _) =>
         {
             if (Screens.Primary is not { } screen) return;

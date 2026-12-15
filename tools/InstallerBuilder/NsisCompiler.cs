@@ -32,7 +32,7 @@ public sealed class NsisCompiler(HttpClient client)
                 response.EnsureSuccessStatusCode();
                 await using (var output = new FileStream(temporary, FileMode.CreateNew))
                     await response.Content.CopyToAsync(output, cancellationToken);
-                VerifyArchive(temporary);
+                _verifyArchive(temporary);
                 File.Move(temporary, archive);
             }
             catch (HttpRequestException exception)
@@ -49,9 +49,9 @@ public sealed class NsisCompiler(HttpClient client)
         }
 
         // Verify cached archives as well, so offline provisioning cannot bypass the pinned checksum.
-        VerifyArchive(archive);
+        _verifyArchive(archive);
         var compilerDirectory = Path.Combine(cacheDirectory, $"nsis-{Version}");
-        var compiler = FindCompiler(compilerDirectory);
+        var compiler = _findCompiler(compilerDirectory);
         if (compiler is not null) return compiler;
         if (Directory.Exists(compilerDirectory))
             throw new IOException($"Portable NSIS cache is incomplete: {compilerDirectory}. Remove that directory and retry.");
@@ -61,10 +61,10 @@ public sealed class NsisCompiler(HttpClient client)
         {
             ZipFile.ExtractToDirectory(archive, staging);
             var extracted = Path.Combine(staging, $"nsis-{Version}");
-            if (FindCompiler(extracted) is null)
+            if (_findCompiler(extracted) is null)
                 throw new IOException("The verified NSIS archive does not contain makensis.exe.");
             Directory.Move(extracted, compilerDirectory);
-            return FindCompiler(compilerDirectory)!;
+            return _findCompiler(compilerDirectory)!;
         }
         finally { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
     }
@@ -85,11 +85,11 @@ public sealed class NsisCompiler(HttpClient client)
         }
     }
 
-    private static string? FindCompiler(string directory) =>
+    private static string? _findCompiler(string directory) =>
         new[] { Path.Combine(directory, "Bin", "makensis.exe"), Path.Combine(directory, "makensis.exe") }
             .FirstOrDefault(File.Exists);
 
-    private static void VerifyArchive(string path)
+    private static void _verifyArchive(string path)
     {
         using var input = File.OpenRead(path);
         if (!Convert.ToHexString(SHA256.HashData(input)).Equals(ArchiveSha256, StringComparison.OrdinalIgnoreCase))

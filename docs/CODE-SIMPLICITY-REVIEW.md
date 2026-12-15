@@ -1,5 +1,122 @@
 # Code simplicity and resource review
 
+## Windows desktop memory by app state, 2026-12-14
+
+Two isolated native desktop runs used the Release build of 1.0.2-beta.17 on
+Windows x64 build 26300 with .NET 11.0.1. The probe used the production host
+factory, the real Avalonia window and tray, and the SoundFlow playback device.
+Each run had its own profile with reminders, logging, and network checks
+disabled. Playback used the bundled Takbeer at zero app volume for three
+seconds, followed by the normal Stop action.
+
+| State | Working set (MiB) | Private memory (MiB) | Managed heap estimate (MiB) |
+| --- | ---: | ---: | ---: |
+| Visible | 193.3–194.2 | 194.0–195.7 | 14.6 |
+| Tray, before playback | 191.7–192.1 | 182.1–182.7 | 14.8 |
+| Tray, about 8 seconds after Stop | 193.5–194.3 | 180.4–180.5 | 16.7 |
+| Tray, about 33 seconds after Stop | 195.9–196.0 | 182.4–183.4 | 16.9 |
+| Visible after restoring | 200.1–200.3 | 196.0–196.8 | 17.1 |
+
+Ranges give the two run medians, each based on five half-second samples per
+state. Closing to tray reduced private memory by about 12–13 MiB and working
+set by about 1–3 MiB. After Stop, private memory returned close to its
+pre-playback tray level. The retained main window goes through the existing
+hide and restore path. The measured managed heap remained a small part of
+the process footprint. The probe did not force GC or attribute memory to
+individual native libraries. Long-running behavior, natural playback
+completion, and macOS/Linux memory were outside this check.
+
+## General Adhkar, 2026-12-14
+
+Six recitations from *Hisnul Muslim* extend General to ten readings in the
+existing embedded catalog. They use the existing on-demand reader and reminder
+rotation. The Arabic was compared with the source transcription, and all eight
+meanings and category boundaries were checked in the test suite.
+
+Windows x64 Debug and Release each passed 649 tests, with eight skips for
+symbolic-link permissions. All five self-contained payloads built on Windows
+and contained the new readings and updated provenance. Native macOS and Linux
+execution were outside this check.
+
+## C# 15 review, 2026-12-14
+
+The shared .NET 11 target resolves to stable C# 15 in the desktop app, tests,
+single-instance probe and three build tools. Settings saves handle both cases
+of the profile-read union explicitly and protect the existing profile and
+backup on a schema mismatch. Movement validation and GeoNames language lookup
+use collection arguments to express their case-insensitive comparison and,
+where known, collection capacity. Localization tests exercise the same
+extension indexer as the app. The Avalonia bindings still use their instance
+indexers, and secondary windows use the existing closed hierarchy.
+
+Windows x64 Debug and Release each passed 649 tests, with eight skips for
+symbolic-link permissions. The icon check and all five portable installer
+dry runs passed. Windows-built self-contained payloads included the .NET 11
+runtime on all five targets. Native macOS and Linux execution remain unverified.
+
+## Offline Adhkar and C# conventions, 2026-12-14
+
+The two *Hisnul Muslim* sections share 15 catalog entries. One embedded JSON
+catalog supplies both sections and the reminder queue. The repository reads
+it on first use. Collapsed sections leave the reading text empty, and automatic
+reminders reuse their merged rotation until an eligible schedule or preference
+changes. Legacy Travel entries stay inactive in saved profiles and backups.
+The catalog's references and transcription license are recorded in the
+[third-party notices](../THIRD-PARTY-NOTICES.md#bundled-adhkar).
+
+The first-party naming review covered the app, build tools and tests.
+Private helpers and non-public constants follow the repository conventions
+while preserving names used by XAML, reflection, framework overrides and
+native entry points. Serialized settings keys and public contracts retain
+their established names.
+
+An isolated Windows x64 headless probe compared the preceding build with
+the updated Release build. Five measured launches per build and profile
+used separate processes, after one warmup per case. Median time through
+main-window construction went from 2.06 to 1.85 seconds for fresh profiles
+and from 1.67 to 1.55 seconds for existing profiles. Each used about 106 KiB
+less managed allocation. The probe covers startup through construction.
+Native desktop startup and process working set require separate measurements.
+
+Self-contained payload builds preserved the transcription notice on Windows
+x64, Linux x64 and ARM64, and macOS Intel and Apple Silicon. The builds ran
+on Windows. macOS and Linux desktop execution and signing remain unverified.
+Windows Debug and Release each passed 648 tests, with eight skips for
+symbolic-link permissions. The bundled Arabic and repetition counts were
+compared with the downloaded chapters in source order.
+
+## Startup and dependency injection
+
+The desktop host supplies the same lazy profile read to logging setup and the
+first view model. The movement repository loads existing SQLite data at startup
+and serves bundled ideas directly for a new profile. The first save creates the
+movement database. Bundled Adhkar load on first use. The SQLite city catalog and
+movement database continue using bounded reads and short-lived connections.
+
+InstallerBuilder receives a process runner and NSIS resolver. LocationDataBuilder
+receives its HTTP client and logger. IconBuilder receives its output writer.
+Each tool wires those dependencies in its own entry point. The desktop app
+continues to use its existing host container.
+
+On 2026-12-13, an isolated Windows x64 headless probe measured median host and
+window initialization at 1.82 s before and 1.76 s after for fresh profiles, and
+1.46 s before and 1.36 s after for existing profiles. Seven samples per build
+and profile used separate processes. Fresh startup allocated about 114 KB less
+managed memory. Existing profiles allocated about 20 KB more in the final sample
+set. These measurements cover startup work through main window construction.
+
+## Source organization
+
+`SettingsService.cs` brings profile recovery and portable settings backups
+together with the JSON normalization and atomic writes they share.
+`LocationServices.cs` groups catalog lookup and manual coordinate validation as
+separate services. The offline catalog builder compiles `LocationSearch.cs`
+directly, so that shared search code has its own source file.
+
+`LocationTests.cs` groups catalog and manual-location tests. `AdhkarTests.cs`
+groups audio scheduling and text reading tests, with the UI collection scoped
+to the text fixture.
+
 ## Log retention
 
 The existing file sink owns the single cleanup timer. It records the last check
@@ -15,6 +132,15 @@ clock covered the strict age boundary, restart timing, updated policies, and
 disabling cleanup without waiting for a real timer.
 
 ## Reminder file organization
+
+`IAudioPlayer.PlayWhenIdleAsync` expresses the scheduled Adhkar playback policy
+through the existing player interface. Its default method delegates to the
+adapter's non-interrupting playback path, where the adapter checks for concurrent
+playback. The regular playback path still serves prayer alerts and manual tests.
+
+`AppWindow` is a closed hierarchy for the app's secondary windows. Its shared
+base owns the theme, icon and card surface. Exit, settings and information dialogs
+use the same owner-centered dialog class, which applies the shared card.
 
 `AppWindows.cs` contains the two reading popups and the shared highlight control
 they use. The highlight timer stops at the end of the text or when either popup

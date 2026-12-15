@@ -16,7 +16,7 @@ namespace AthanTime.Tests;
 /// <summary>Checks exact movement deadlines, full post-reminder pauses and occupied-slot behavior without devices.</summary>
 public sealed class MovementBreakSchedulerTests
 {
-    private static readonly DateTimeOffset Start = new(2026, 11, 18, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _start = new(2026, 11, 18, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
     public void DeadlineIsNotEarlyAndExpiryStartsAFullPause()
@@ -24,15 +24,15 @@ public sealed class MovementBreakSchedulerTests
         var clock = new MovementBreakScheduler();
         var settings = new MovementBreakPreferences { Enabled = true, IntervalMinutes = 1, DisplaySeconds = 5 };
         string[] texts = ["first", "second"];
-        Assert.False(clock.Tick(settings, texts, Start));
-        Assert.False(clock.Tick(settings, texts, Start.AddSeconds(59.999)));
-        Assert.True(clock.Tick(settings, texts, Start.AddMinutes(1)));
+        Assert.False(clock.Tick(settings, texts, _start));
+        Assert.False(clock.Tick(settings, texts, _start.AddSeconds(59.999)));
+        Assert.True(clock.Tick(settings, texts, _start.AddMinutes(1)));
         Assert.Equal("first", clock.CurrentText);
-        Assert.False(clock.Tick(settings, texts, Start.AddSeconds(64.999)));
-        Assert.True(clock.Tick(settings, texts, Start.AddSeconds(65)));
+        Assert.False(clock.Tick(settings, texts, _start.AddSeconds(64.999)));
+        Assert.True(clock.Tick(settings, texts, _start.AddSeconds(65)));
         Assert.Null(clock.CurrentText);
-        Assert.False(clock.Tick(settings, texts, Start.AddSeconds(124.999)));
-        Assert.True(clock.Tick(settings, texts, Start.AddSeconds(125)));
+        Assert.False(clock.Tick(settings, texts, _start.AddSeconds(124.999)));
+        Assert.True(clock.Tick(settings, texts, _start.AddSeconds(125)));
         Assert.Equal("second", clock.CurrentText);
     }
 
@@ -42,16 +42,16 @@ public sealed class MovementBreakSchedulerTests
         var clock = new MovementBreakScheduler();
         var settings = new MovementBreakPreferences { Enabled = true, IntervalMinutes = 1 };
         string[] texts = ["first", "second"];
-        Assert.False(clock.Tick(settings, texts, Start));
-        Assert.False(clock.Tick(settings, texts, Start.AddMinutes(1), blocked: true));
+        Assert.False(clock.Tick(settings, texts, _start));
+        Assert.False(clock.Tick(settings, texts, _start.AddMinutes(1), blocked: true));
         Assert.Null(clock.CurrentText);
-        Assert.False(clock.Tick(settings, texts, Start.AddSeconds(61)));
-        Assert.True(clock.Tick(settings, texts, Start.AddMinutes(2)));
+        Assert.False(clock.Tick(settings, texts, _start.AddSeconds(61)));
+        Assert.True(clock.Tick(settings, texts, _start.AddMinutes(2)));
         Assert.Equal("first", clock.CurrentText);
-        Assert.True(clock.Tick(settings, texts, Start.AddSeconds(121), blocked: true));
+        Assert.True(clock.Tick(settings, texts, _start.AddSeconds(121), blocked: true));
         Assert.Null(clock.CurrentText);
-        Assert.False(clock.Tick(settings, texts, Start.AddSeconds(180)));
-        Assert.True(clock.Tick(settings, texts, Start.AddSeconds(181)));
+        Assert.False(clock.Tick(settings, texts, _start.AddSeconds(180)));
+        Assert.True(clock.Tick(settings, texts, _start.AddSeconds(181)));
         Assert.Equal("second", clock.CurrentText);
     }
 
@@ -61,16 +61,16 @@ public sealed class MovementBreakSchedulerTests
         var clock = new MovementBreakScheduler();
         var settings = new MovementBreakPreferences { IntervalMinutes = 1, DisplaySeconds = 5 };
         string[] texts = ["first", "second"];
-        clock.Preview("manual", 5, Start);
+        clock.Preview("manual", 5, _start);
         Assert.True(clock.IsPreview);
-        Assert.False(clock.Tick(settings, texts, Start.AddSeconds(4), paused: true));
+        Assert.False(clock.Tick(settings, texts, _start.AddSeconds(4), paused: true));
         Assert.Equal("manual", clock.CurrentText);
-        Assert.True(clock.Tick(settings, texts, Start.AddSeconds(5), paused: true));
+        Assert.True(clock.Tick(settings, texts, _start.AddSeconds(5), paused: true));
         Assert.False(clock.IsPreview);
         Assert.Null(clock.CurrentText);
         settings.Enabled = true;
-        Assert.False(clock.Tick(settings, texts, Start.AddSeconds(64)));
-        Assert.True(clock.Tick(settings, texts, Start.AddSeconds(65)));
+        Assert.False(clock.Tick(settings, texts, _start.AddSeconds(64)));
+        Assert.True(clock.Tick(settings, texts, _start.AddSeconds(65)));
         Assert.Equal("first", clock.CurrentText);
     }
 
@@ -79,15 +79,15 @@ public sealed class MovementBreakSchedulerTests
     {
         var clock = new MovementBreakScheduler();
         var settings = new MovementBreakPreferences { Enabled = true, IntervalMinutes = 1 };
-        clock.Preview("manual", 30, Start);
-        clock.Dismiss(Start, 5);
-        Assert.False(clock.Tick(settings, ["first"], Start.AddSeconds(299.999)));
-        Assert.True(clock.Tick(settings, ["first"], Start.AddMinutes(5)));
-        clock.Preview("another", 30, Start.AddMinutes(5));
+        clock.Preview("manual", 30, _start);
+        clock.Dismiss(_start, 5);
+        Assert.False(clock.Tick(settings, ["first"], _start.AddSeconds(299.999)));
+        Assert.True(clock.Tick(settings, ["first"], _start.AddMinutes(5)));
+        clock.Preview("another", 30, _start.AddMinutes(5));
         clock.Reset();
         Assert.Null(clock.CurrentText);
         Assert.False(clock.IsPreview);
-        Assert.False(clock.Tick(settings, ["first"], Start.AddMinutes(5)));
+        Assert.False(clock.Tick(settings, ["first"], _start.AddMinutes(5)));
     }
 
     [Fact]
@@ -95,14 +95,14 @@ public sealed class MovementBreakSchedulerTests
     {
         var clock = new MovementBreakScheduler();
         var settings = new MovementBreakPreferences { Enabled = true, IntervalMinutes = 1 };
-        Assert.False(clock.Tick(settings, [], Start));
-        Assert.False(clock.Tick(settings, [], Start.AddMinutes(10)));
-        Assert.False(clock.Tick(settings, ["first"], Start.AddMinutes(10), paused: true));
+        Assert.False(clock.Tick(settings, [], _start));
+        Assert.False(clock.Tick(settings, [], _start.AddMinutes(10)));
+        Assert.False(clock.Tick(settings, ["first"], _start.AddMinutes(10), paused: true));
         settings.Enabled = false;
-        Assert.False(clock.Tick(settings, ["first"], Start.AddMinutes(20)));
+        Assert.False(clock.Tick(settings, ["first"], _start.AddMinutes(20)));
         settings.Enabled = true;
-        Assert.False(clock.Tick(settings, ["first"], Start.AddMinutes(20)));
-        Assert.True(clock.Tick(settings, ["first"], Start.AddMinutes(21)));
+        Assert.False(clock.Tick(settings, ["first"], _start.AddMinutes(20)));
+        Assert.True(clock.Tick(settings, ["first"], _start.AddMinutes(21)));
     }
 }
 
@@ -114,22 +114,22 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
     public Task OrdinaryTicksUseCachedStatementsAndNeverPollOrWriteTheDatabase() => ui.Run(() =>
     {
         harness.Settings.Value.NotificationsEnabled = false;
-        var repository = EnabledRepository();
+        var repository = _enabledRepository();
         using var vm = harness.Create(movementRepository: repository);
         var changes = new List<string?>();
         vm.MovementBreakChanged += (_, text) => changes.Add(text);
         vm.Tick();
-        Advance(vm, 59);
+        _advanceTime(vm, 59);
         Assert.Empty(changes);
-        Advance(vm, 1);
+        _advanceTime(vm, 1);
         Assert.Equal("Rest your hands.", changes.Last());
-        Advance(vm, 5);
+        _advanceTime(vm, 5);
         Assert.Null(changes.Last());
-        Advance(vm, 59);
+        _advanceTime(vm, 59);
         Assert.Null(changes.Last());
-        Advance(vm, 1);
+        _advanceTime(vm, 1);
         Assert.Equal("Stand comfortably.", changes.Last());
-        Advance(vm, 1000);
+        _advanceTime(vm, 1000);
         Assert.Equal(1, repository.Loads);
         Assert.Equal(0, repository.Saves);
         Assert.Empty(harness.Audio.Played);
@@ -141,17 +141,17 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
     public Task ClockJumpClearsStalePopupAndStartsANewInterval(bool backwards) => ui.Run(() =>
     {
         harness.Settings.Value.NotificationsEnabled = false;
-        using var vm = harness.Create(movementRepository: EnabledRepository());
+        using var vm = harness.Create(movementRepository: _enabledRepository());
         string? current = null;
         vm.MovementBreakChanged += (_, text) => current = text;
-        vm.Tick(); Advance(vm, 60);
+        vm.Tick(); _advanceTime(vm, 60);
         Assert.NotNull(current);
         harness.Clock.Now = harness.Clock.Now.AddMinutes(backwards ? -30 : 30);
         vm.Tick();
         Assert.Null(current);
-        Advance(vm, 59);
+        _advanceTime(vm, 59);
         Assert.Null(current);
-        Advance(vm, 1);
+        _advanceTime(vm, 1);
         Assert.Equal("Rest your hands.", current);
     });
 
@@ -159,22 +159,22 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
     public Task SilentPrayerPopupPreemptsMovementAndBlocksPreviewWithoutAudio() => ui.Run(() =>
     {
         harness.Settings.Value.NotificationsEnabled = false;
-        using var vm = harness.Create(movementRepository: EnabledRepository());
+        using var vm = harness.Create(movementRepository: _enabledRepository());
         string? current = null;
         vm.MovementBreakChanged += (_, text) => current = text;
-        vm.Tick(); Advance(vm, 60);
+        vm.Tick(); _advanceTime(vm, 60);
         Assert.NotNull(current);
         Assert.False(harness.Audio.IsBusy);
         vm.SetPrayerReminderVisible(true);
         Assert.Null(current);
         vm.TestMovementBreak();
         Assert.Null(current);
-        Advance(vm, 60);
+        _advanceTime(vm, 60);
         Assert.Null(current);
         vm.SetPrayerReminderVisible(false);
-        Advance(vm, 59);
+        _advanceTime(vm, 59);
         Assert.Null(current);
-        Advance(vm, 1);
+        _advanceTime(vm, 1);
         Assert.Equal("Stand comfortably.", current);
     });
 
@@ -182,17 +182,17 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
     public Task SnoozeUsesFiveMinutesInsteadOfTheConfiguredOneMinutePause() => ui.Run(() =>
     {
         harness.Settings.Value.NotificationsEnabled = false;
-        var repository = EnabledRepository();
+        var repository = _enabledRepository();
         using var vm = harness.Create(movementRepository: repository);
         string? current = null;
         vm.MovementBreakChanged += (_, text) => current = text;
-        vm.Tick(); Advance(vm, 60);
+        vm.Tick(); _advanceTime(vm, 60);
         Assert.Equal("Rest your hands.", current);
         vm.SnoozeMovementBreak();
         Assert.Null(current);
-        Advance(vm, 299);
+        _advanceTime(vm, 299);
         Assert.Null(current);
-        Advance(vm, 1);
+        _advanceTime(vm, 1);
         Assert.Equal("Stand comfortably.", current);
         Assert.Equal(1, vm.MovementIntervalMinutes);
         Assert.Equal(0, repository.Saves);
@@ -212,9 +212,9 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
         vm.Tick(); vm.TestMovementBreak();
         Assert.Equal("Stand comfortably.", current);
         Assert.False(vm.MovementBreaksEnabled);
-        Advance(vm, 4);
+        _advanceTime(vm, 4);
         Assert.NotNull(current);
-        Advance(vm, 1);
+        _advanceTime(vm, 1);
         Assert.Null(current);
         Assert.Equal(0, repository.Saves);
         Assert.True(vm.NotificationsPaused);
@@ -224,7 +224,7 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
     public Task PauseImportAndDisposalClearPreviewWithoutChangingMovementPreferences() => ui.Run(() =>
     {
         harness.Settings.Value.NotificationsEnabled = false;
-        var repository = EnabledRepository();
+        var repository = _enabledRepository();
         var vm = harness.Create(movementRepository: repository);
         string? current = null;
         vm.MovementBreakChanged += (_, text) => current = text;
@@ -354,9 +354,9 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
         Assert.Equal("Texte original", Assert.Single(vm.MovementPractices).Label);
 
         vm.Tick();
-        Advance(vm, 47 * 60 - 1);
+        _advanceTime(vm, 47 * 60 - 1);
         Assert.Null(current);
-        Advance(vm, 1);
+        _advanceTime(vm, 1);
         Assert.Equal("Texte original", current);
     });
 
@@ -426,7 +426,7 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
         Assert.True(vm.MovementStorageFailed);
         Assert.Equal(vm["MovementStorageError"], vm.MovementStatus);
         vm.TestMovementBreak(); Assert.Null(current);
-        vm.Tick(); Advance(vm, 100);
+        vm.Tick(); _advanceTime(vm, 100);
         Assert.Equal(1, repository.Loads);
         repository.Fail = false;
         vm.ReloadMovementBreaks();
@@ -439,7 +439,7 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
         Assert.Null(current);
         vm.TestMovementBreak(); Assert.Null(current);
         var saves = repository.Saves;
-        Advance(vm, 100);
+        _advanceTime(vm, 100);
         Assert.Equal(saves, repository.Saves);
         Assert.Equal(2, repository.Loads);
         repository.Fail = false;
@@ -498,7 +498,7 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
                 Dispatcher.UIThread.RunJobs(); main.UpdateLayout();
                 Assert.Equal(language.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
                     main.FindControl<TextBox>("MovementInstructionInput")!.FlowDirection);
-                Capture(main, "settings", language.Code, dark);
+                _capture(main, "settings", language.Code, dark);
                 test.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(repository.Value.Practices[0].GetText(language.Code), current);
                 var popup = new MovementBreakWindow(vm, "أرح يديك.");
@@ -517,7 +517,7 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
                     var snooze = popup.GetVisualDescendants().OfType<Button>().Single(item => item.Name == "MovementSnoozeButton");
                     Assert.Equal(expected[language.Code].Done, done.Content);
                     Assert.Equal(expected[language.Code].Snooze, snooze.Content);
-                    Capture(popup, "popup", language.Code, dark);
+                    _capture(popup, "popup", language.Code, dark);
                     (dark ? snooze : done).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.False(popup.IsVisible);
                     Assert.Null(current);
@@ -528,7 +528,7 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
         finally { main.Close(); }
     });
 
-    private static MemoryMovementRepository EnabledRepository()
+    private static MemoryMovementRepository _enabledRepository()
     {
         var repository = new MemoryMovementRepository();
         repository.Value.Enabled = true;
@@ -537,7 +537,7 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
         return repository;
     }
 
-    private void Advance(MainViewModel vm, int seconds)
+    private void _advanceTime(MainViewModel vm, int seconds)
     {
         for (var second = 0; second < seconds; second++)
         {
@@ -546,7 +546,7 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
         }
     }
 
-    private static void Capture(Window window, string kind, string language, bool dark)
+    private static void _capture(Window window, string kind, string language, bool dark)
     {
         if (language is not ("en" or "ar")) return;
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout();

@@ -58,7 +58,7 @@ public sealed class WindowPositionService(ILogger<WindowPositionService> logger,
     public static PixelPoint? Constrain(PixelPoint requested, PixelSize frame, IReadOnlyList<PixelRect> workAreas)
     {
         if (frame.Width <= 0 || frame.Height <= 0) return null;
-        if (FindWorkArea(requested, workAreas) is not { } area) return null;
+        if (_findWorkArea(requested, workAreas) is not { } area) return null;
         if (!area.Contains(requested))
         {
             requested = area.CenterRect(new PixelRect(frame)).Position;
@@ -80,7 +80,7 @@ public sealed class WindowPositionService(ILogger<WindowPositionService> logger,
             || minimumSize.Width < 0 || minimumSize.Height < 0
             || !double.IsFinite(frameBorder.Width) || !double.IsFinite(frameBorder.Height)
             || frameBorder.Width < 0 || frameBorder.Height < 0
-            || FindWorkArea(requested, workAreas) is not { } area) return null;
+            || _findWorkArea(requested, workAreas) is not { } area) return null;
 
         // DesktopScaling, rather than rendering density, also handles macOS desktop coordinates.
         var maximum = new Size(Math.Floor(area.Width / desktopScaling - frameBorder.Width),
@@ -93,7 +93,7 @@ public sealed class WindowPositionService(ILogger<WindowPositionService> logger,
         return (Constrain(requested, frame, [area])!.Value, client, minimum);
     }
 
-    private static PixelRect? FindWorkArea(PixelPoint requested, IReadOnlyList<PixelRect> workAreas)
+    private static PixelRect? _findWorkArea(PixelPoint requested, IReadOnlyList<PixelRect> workAreas)
     {
         PixelRect? fallback = null;
         foreach (var area in workAreas)

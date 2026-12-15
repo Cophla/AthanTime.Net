@@ -10,7 +10,7 @@ public sealed class AppSettings
     public const int MaximumLogCleanupIntervalDays = 30;
     public const int MaximumLogRetentionDays = 365;
 
-    public int SchemaVersion { get; set; } = 5;
+    public int SchemaVersion { get; set; } = 6;
     public string LocationId { get; set; } = "geonames-276781";
     public string Language { get; set; } = "en";
     /// <summary>Only new regional defaults require confirmation; missing legacy fields remain confirmed.</summary>
@@ -110,5 +110,39 @@ public sealed class TextAdhkarSettings
     public bool Enabled { get; set; }
     public int DisplaySeconds { get; set; } = 5;
     public int PauseMinutes { get; set; } = 30;
-    public List<string> Texts { get; set; } = ["سبحان الله", "الحمد لله", "الله أكبر"];
+    public Dictionary<AdhkarCategory, AdhkarCategorySettings> Categories { get; set; } = CreateCategories();
+
+    [System.Text.Json.Serialization.JsonPropertyName("texts")]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? LegacyTexts { get; set; }
+
+    internal static Dictionary<AdhkarCategory, AdhkarCategorySettings> CreateCategories() => new()
+    {
+        [AdhkarCategory.General] = new(),
+        [AdhkarCategory.Morning] = new() { Start = new(4, 0), End = new(12, 0) },
+        [AdhkarCategory.Evening] = new() { Start = new(16, 0) }
+    };
+}
+
+/// <summary>Identifies the bundled reading groups and their custom lists.</summary>
+public enum AdhkarCategory
+{
+    General,
+    Morning,
+    Evening,
+    Travel // Legacy JSON key retained for existing profiles and backups.
+}
+
+/// <summary>Defines one daily window in the selected city's time and an optional custom list.</summary>
+public sealed class AdhkarCategorySettings
+{
+    public bool Enabled { get; set; } = true;
+    public TimeOnly Start { get; set; }
+    public TimeOnly End { get; set; }
+    public List<string> Texts { get; set; } = [];
+
+    /// <summary>Tests a start-inclusive, end-exclusive window. Matching times mean all day.</summary>
+    public bool IsActive(TimeOnly time) => Enabled && (Start < End
+        ? time >= Start && time < End
+        : time >= Start || time < End);
 }

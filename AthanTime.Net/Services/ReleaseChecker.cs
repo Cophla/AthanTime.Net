@@ -10,15 +10,15 @@ public sealed record PublishedUpdate(string Version, string Url);
 /// <summary>Reads public GitHub releases using a bounded, credential-free request.</summary>
 public sealed class ReleaseChecker(HttpClient client) : IDisposable
 {
-    private const string ReleasesApi = "https://api.github.com/repos/" + App.ProjectRepository + "/releases?per_page=30";
+    private const string _RELEASES_API = "https://api.github.com/repos/" + App.ProjectRepository + "/releases?per_page=30";
 
     /// <summary>Finds the highest compatible release among the most recent published releases.</summary>
     public async Task<PublishedUpdate?> FindNewerAsync(string installedVersion, CancellationToken cancellationToken)
     {
-        if (!TryReadVersion(installedVersion, out var newest))
+        if (!_tryReadVersion(installedVersion, out var newest))
             throw new InvalidOperationException("The installed release version could not be compared.");
         var includeBetas = newest.Beta is not null;
-        using var request = new HttpRequestMessage(HttpMethod.Get, ReleasesApi);
+        using var request = new HttpRequestMessage(HttpMethod.Get, _RELEASES_API);
         request.Headers.UserAgent.ParseAdd("AthanTime");
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -36,7 +36,7 @@ public sealed class ReleaseChecker(HttpClient client) : IDisposable
                 || !item.TryGetProperty("tag_name", out var tagValue) || tagValue.ValueKind != JsonValueKind.String)
                 continue;
             var tag = tagValue.GetString()!;
-            if (!TryReadVersion(tag, out var candidate) || (candidate.Beta is not null) != preview.GetBoolean()
+            if (!_tryReadVersion(tag, out var candidate) || (candidate.Beta is not null) != preview.GetBoolean()
                 || (!includeBetas && preview.GetBoolean()) || candidate.CompareTo(newest) <= 0)
                 continue;
             newest = candidate;
@@ -47,7 +47,7 @@ public sealed class ReleaseChecker(HttpClient client) : IDisposable
         return update;
     }
 
-    private static bool TryReadVersion(string tag, out ReleaseNumber version)
+    private static bool _tryReadVersion(string tag, out ReleaseNumber version)
     {
         version = default;
         if (tag.Length is < 5 or > 64) return false;
@@ -68,8 +68,8 @@ public sealed class ReleaseChecker(HttpClient client) : IDisposable
     }
 
     internal static bool IsNewerThan(string version, string? previous) =>
-        previous is null || !TryReadVersion(previous, out var last)
-        || (TryReadVersion(version, out var current) && current.CompareTo(last) > 0);
+        previous is null || !_tryReadVersion(previous, out var last)
+        || (_tryReadVersion(version, out var current) && current.CompareTo(last) > 0);
 
     private readonly record struct ReleaseNumber(Version Core, int? Beta) : IComparable<ReleaseNumber>
     {

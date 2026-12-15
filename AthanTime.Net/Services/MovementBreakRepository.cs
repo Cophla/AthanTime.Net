@@ -33,6 +33,8 @@ public sealed class MovementBreakPreferences
 /// <summary>Stores movement data in per-user SQLite and transfers bounded snapshots as JSON.</summary>
 public interface IMovementBreakRepository
 {
+    /// <summary>Reads preferences for startup. A persistent store may defer initialization of a missing profile.</summary>
+    public MovementBreakPreferences LoadForStartup() => Load();
     /// <summary>Initializes original translated suggestions only when creating a new database.</summary>
     MovementBreakPreferences Load();
     /// <summary>Atomically saves the bounded suggestion list and preferences, including an empty list.</summary>
@@ -46,11 +48,12 @@ public interface IMovementBreakRepository
 /// <summary>Uses short-lived, unpooled connections; no SQL or file handle remains active between edits.</summary>
 public sealed class MovementBreakRepository(string databasePath, string seedPath) : IMovementBreakRepository
 {
-    private const int SchemaVersion = 1;
-    private const int TransferSchemaVersion = 1;
-    private const int MaximumTransferBytes = 8 * 1024 * 1024;
-    private const string TransferFormat = "AthanTime.MovementBreaks";
-    private static readonly string[] _languages = ["en", "ar", "fr", "es", "tr", "de", "id", "ur"];
+    private const int _SCHEMA_VERSION = 1;
+    private const int _TRANSFER_SCHEMA_VERSION = 1;
+    private const int _MAXIMUM_TRANSFER_BYTES = 8 * 1024 * 1024;
+    private const string _TRANSFER_FORMAT = "AthanTime.MovementBreaks";
+    private static readonly HashSet<string> _languages =
+        [with(StringComparer.OrdinalIgnoreCase), "en", "ar", "fr", "es", "tr", "de", "id", "ur"];
     private static readonly JsonSerializerOptions _transferJson = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -58,21 +61,28 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
     };
 
     /// <inheritdoc />
-    public MovementBreakPreferences Load()
+    public MovementBreakPreferences Load() => _load(createDatabase: true);
+
+    /// <inheritdoc />
+    public MovementBreakPreferences LoadForStartup() => _load(createDatabase: false);
+
+    private MovementBreakPreferences _load(bool createDatabase)
     {
-        try { return Read(); }
+        try { return _read(createDatabase); }
         catch (Exception exception) when (exception is FormatException or OverflowException or InvalidCastException or InvalidOperationException)
         {
             throw new InvalidDataException("Saved movement data has an invalid value or schema.", exception);
         }
     }
 
-    private MovementBreakPreferences Read()
+    private MovementBreakPreferences _read(bool createDatabase)
     {
-        CheckPaths();
+        _checkPaths(validateTypes: !createDatabase);
         var newDatabase = !File.Exists(databasePath);
-        var initial = newDatabase ? ReadSeed() : null;
-        using var connection = Open(initial, out _);
+        var initial = newDatabase ? _readSeed() : null;
+        // Defaults are ready to display, but a new database is only needed when something is saved.
+        if (initial is not null && !createDatabase) return initial;
+        using var connection = _open(initial, out _);
         // A concurrent Debug instance may save; all three reads must see one snapshot.
         using var transaction = connection.BeginTransaction(deferred: true);
         var preferences = new MovementBreakPreferences();
@@ -129,11 +139,11 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
     public void Save(MovementBreakPreferences preferences)
     {
         var validated = Normalize(preferences);
-        CheckPaths();
-        using var connection = Open(validated, out var initialized);
+        _checkPaths();
+        using var connection = _open(validated, out var initialized);
         if (initialized) return;
         using var transaction = connection.BeginTransaction();
-        Write(connection, transaction, validated);
+        _write(connection, transaction, validated);
         transaction.Commit();
     }
 
@@ -141,30 +151,30 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
     public void Export(MovementBreakPreferences preferences, string path)
     {
         var snapshot = Normalize(preferences);
-        var destination = ValidateTransferPath(path, forExport: true);
+        var destination = _validateTransferPath(path, forExport: true);
         var document = new MovementTransferDocument
         {
-            Format = TransferFormat,
-            SchemaVersion = TransferSchemaVersion,
+            Format = _TRANSFER_FORMAT,
+            SchemaVersion = _TRANSFER_SCHEMA_VERSION,
             Enabled = snapshot.Enabled,
             IntervalMinutes = snapshot.IntervalMinutes,
             DisplaySeconds = snapshot.DisplaySeconds,
             Practices = snapshot.Practices
         };
-        WriteAtomic(destination, document);
+        _writeAtomic(destination, document);
     }
 
     /// <inheritdoc />
     public MovementBreakPreferences ReadImport(string path)
     {
-        var source = ValidateTransferPath(path, forExport: false);
+        var source = _validateTransferPath(path, forExport: false);
         using var stream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length > MaximumTransferBytes)
+        if (stream.Length > _MAXIMUM_TRANSFER_BYTES)
             throw new InvalidDataException("The movement reminder import exceeds the supported size.");
         var document = JsonSerializer.Deserialize<MovementTransferDocument>(stream, _transferJson)
             ?? throw new InvalidDataException("The movement reminder import must be a JSON object.");
-        if (!string.Equals(document.Format, TransferFormat, StringComparison.Ordinal)
-            || document.SchemaVersion != TransferSchemaVersion
+        if (!string.Equals(document.Format, _TRANSFER_FORMAT, StringComparison.Ordinal)
+            || document.SchemaVersion != _TRANSFER_SCHEMA_VERSION
             || document.Enabled is null || document.IntervalMinutes is null || document.DisplaySeconds is null
             || document.IntervalMinutes is < 1 or > 1440 || document.DisplaySeconds is < 5 or > 600
             || document.Practices is null)
@@ -185,7 +195,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         }
     }
 
-    private MovementBreakPreferences ReadSeed()
+    private MovementBreakPreferences _readSeed()
     {
         using var stream = File.OpenRead(seedPath);
         if (stream.Length > 1024 * 1024) throw new InvalidDataException("The movement suggestion seed exceeds the supported size.");
@@ -193,36 +203,36 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
             ?? throw new InvalidDataException("Movement suggestions are missing.");
         var result = Normalize(new MovementBreakPreferences { Practices = practices });
-        if (result.Practices.Count == 0 || result.Practices.Any(practice => practice.Texts.Count != _languages.Length))
+        if (result.Practices.Count == 0 || result.Practices.Any(practice => practice.Texts.Count != _languages.Count))
             throw new InvalidDataException("Default movement suggestions need all supported translations.");
         return result;
     }
 
-    private SqliteConnection Open(MovementBreakPreferences? initial, out bool initialized)
+    private SqliteConnection _open(MovementBreakPreferences? initial, out bool initialized)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
-        CheckPaths();
+        _checkPaths();
         initialized = false;
         if (!File.Exists(databasePath))
         {
             if (initial is null) throw new InvalidDataException("The movement database disappeared while loading.");
-            initialized = Initialize(initial);
+            initialized = _initialize(initial);
         }
-        var connection = CreateConnection(databasePath);
+        var connection = _createConnection(databasePath);
         try
         {
             connection.Open();
             using var command = connection.CreateCommand();
             command.CommandText = "PRAGMA user_version";
-            if (Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) != SchemaVersion)
+            if (Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) != _SCHEMA_VERSION)
                 throw new InvalidDataException("The movement database version is not supported; its contents were kept.");
-            UpgradeLegacyTranslationOrder(connection);
+            _upgradeLegacyTranslationOrder(connection);
             return connection;
         }
         catch { connection.Dispose(); throw; }
     }
 
-    private bool Initialize(MovementBreakPreferences initial)
+    private bool _initialize(MovementBreakPreferences initial)
     {
         if (File.Exists(databasePath)) return false;
         var temporary = databasePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -231,7 +241,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         using (new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
         try
         {
-            using (var connection = CreateConnection(temporary))
+            using (var connection = _createConnection(temporary))
             {
                 connection.Open();
                 using var transaction = connection.BeginTransaction();
@@ -252,10 +262,10 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
                     PRAGMA user_version=1;
                     """;
                 command.ExecuteNonQuery();
-                Write(connection, transaction, initial);
+                _write(connection, transaction, initial);
                 transaction.Commit();
             }
-            CheckPaths();
+            _checkPaths();
             try { File.Move(temporary, databasePath, overwrite: false); return true; }
             catch (IOException) when (File.Exists(databasePath))
             {
@@ -269,13 +279,13 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         }
     }
 
-    private static SqliteConnection CreateConnection(string path) => new(new SqliteConnectionStringBuilder
+    private static SqliteConnection _createConnection(string path) => new(new SqliteConnectionStringBuilder
     {
         DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false,
         DefaultTimeout = 2, ForeignKeys = true
     }.ToString());
 
-    private static void UpgradeLegacyTranslationOrder(SqliteConnection connection)
+    private static void _upgradeLegacyTranslationOrder(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT count(*) FROM pragma_table_info('movement_texts') WHERE name = 'position' COLLATE NOCASE";
@@ -305,7 +315,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         transaction.Commit();
     }
 
-    private static void Write(SqliteConnection connection, SqliteTransaction transaction, MovementBreakPreferences preferences)
+    private static void _write(SqliteConnection connection, SqliteTransaction transaction, MovementBreakPreferences preferences)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -337,19 +347,19 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         }
     }
 
-    private string ValidateTransferPath(string path, bool forExport)
+    private string _validateTransferPath(string path, bool forExport)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A movement reminder transfer path is required.", nameof(path));
         var fullPath = Path.GetFullPath(path);
         var ownedPaths = new[] { databasePath, databasePath + "-journal", databasePath + "-wal", databasePath + "-shm", seedPath };
-        if (ownedPaths.Any(owned => PathsEqual(fullPath, Path.GetFullPath(owned)))
+        if (ownedPaths.Any(owned => _pathsEqual(fullPath, Path.GetFullPath(owned)))
             || fullPath.StartsWith(Path.GetFullPath(databasePath) + ".", PathComparison))
             throw new IOException("Movement reminder transfers cannot use application-owned database or seed paths.");
         if (forExport)
         {
             var directory = Path.GetDirectoryName(fullPath)!;
             if (!Path.GetExtension(fullPath).Equals(".json", StringComparison.OrdinalIgnoreCase)
-                || (PathsEqual(directory, Path.GetDirectoryName(Path.GetFullPath(databasePath))!)
+                || (_pathsEqual(directory, Path.GetDirectoryName(Path.GetFullPath(databasePath))!)
                     && Path.GetFileName(fullPath).Equals("settings.json", StringComparison.OrdinalIgnoreCase)))
                 throw new IOException("Select a JSON backup path outside the active profile files.");
             if (Directory.Exists(directory) && (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
@@ -360,7 +370,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         return fullPath;
     }
 
-    private static void WriteAtomic(string path, MovementTransferDocument document)
+    private static void _writeAtomic(string path, MovementTransferDocument document)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -379,7 +389,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
     private static StringComparison PathComparison => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
         ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-    private static bool PathsEqual(string left, string right) => string.Equals(left, right, PathComparison);
+    private static bool _pathsEqual(string left, string right) => string.Equals(left, right, PathComparison);
 
     private sealed class MovementTransferDocument
     {
@@ -402,7 +412,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
             IntervalMinutes = Math.Clamp(preferences.IntervalMinutes, 1, 1440),
             DisplaySeconds = Math.Clamp(preferences.DisplaySeconds, 5, 600)
         };
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> ids = [with(capacity: preferences.Practices.Count, comparer: StringComparer.OrdinalIgnoreCase)];
         foreach (var practice in preferences.Practices)
         {
             if (practice is null || string.IsNullOrWhiteSpace(practice.Id) || practice.Id.Length > 80
@@ -412,7 +422,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
             var texts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var text in practice.Texts)
             {
-                if (text.Key is null || !_languages.Contains(text.Key, StringComparer.OrdinalIgnoreCase)
+                if (text.Key is null || !_languages.Contains(text.Key)
                     || string.IsNullOrWhiteSpace(text.Value) || text.Value.Length > 1000
                     || !texts.TryAdd(text.Key.ToLowerInvariant(), text.Value.Trim()))
                     throw new ArgumentException("Movement text needs a supported language and 1–1000 characters.", nameof(preferences));
@@ -422,7 +432,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         return result;
     }
 
-    private void CheckPaths()
+    private void _checkPaths(bool validateTypes = false)
     {
         if (!Path.IsPathFullyQualified(databasePath)) throw new ArgumentException("The movement database path must be absolute.");
         var directory = Path.GetDirectoryName(databasePath)!;
@@ -431,8 +441,11 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
             if (!Path.Exists(path)) continue;
             try
             {
-                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("Linked movement database paths are not supported.");
+                if (validateTypes && attributes.HasFlag(FileAttributes.Directory) != (path == directory))
+                    throw new IOException("A file or directory blocks the movement database path.");
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }

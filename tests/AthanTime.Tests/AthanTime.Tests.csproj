@@ -19,15 +19,16 @@
     <Content Include="../../AthanTime.Net/Data/locations.db.zip" Link="ReferenceData/locations.db.zip" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../tools/LocationDataBuilder/LocationCatalog.targets" Link="ReferenceData/LocationCatalog.targets" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../AthanTime.Net/Assets/athan-icon*.*" Link="ReferenceData/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="Xunit.DependencyInjection" Version="12.0.1" />
-    <PackageReference Include="Avalonia.Headless" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../SingleInstanceProbe/SingleInstanceProbe.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\AthanTime.Net\AthanTime.Net.csproj" />
     <ProjectReference Include="..\..\tools\InstallerBuilder\InstallerBuilder.csproj" />
+    <ProjectReference Include="../../tools/LocationDataBuilder/LocationDataBuilder.csproj" />
   </ItemGroup>
 
   <Target Name="CopySingleInstanceProbe" AfterTargets="Build">

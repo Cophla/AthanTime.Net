@@ -34,7 +34,7 @@ public sealed class PublishPayloadTests
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 await File.WriteAllTextAsync(path, "Publish sentinel; never executed.", TestContext.Current.CancellationToken);
             }
-            var passed = await RunGuard(directory, runtime);
+            var passed = await _runGuard(directory, runtime);
             Assert.True(passed.ExitCode == 0, passed.Output);
             foreach (var missing in new[]
             {
@@ -46,7 +46,7 @@ public sealed class PublishPayloadTests
             {
                 var path = Path.Combine(directory, missing);
                 File.Delete(path);
-                var failed = await RunGuard(directory, runtime);
+                var failed = await _runGuard(directory, runtime);
                 Assert.NotEqual(0, failed.ExitCode);
                 Assert.Contains("Missing offline deployment file:", failed.Output);
                 Assert.Contains(missing, failed.Output);
@@ -68,14 +68,14 @@ public sealed class PublishPayloadTests
         var directory = Directory.CreateTempSubdirectory("athan invalid publish ").FullName;
         try
         {
-            var result = await RunGuard(directory, "win-x64", property, value);
+            var result = await _runGuard(directory, "win-x64", property, value);
             Assert.NotEqual(0, result.ExitCode);
             Assert.Contains(message, result.Output);
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
 
-    private static async Task<(int ExitCode, string Output)> RunGuard(string directory, string runtime,
+    private static async Task<(int ExitCode, string Output)> _runGuard(string directory, string runtime,
         string? property = null, string? value = null)
     {
         var target = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "RecipeFiles", "App.csproj"))

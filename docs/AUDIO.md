@@ -98,8 +98,8 @@ Each Audio & Adhkar tab has a **Test** button:
   audio when the master audio switch and that prayer's audio switch are enabled.
 - **Adhkar recordings** plays the selected recording, otherwise the first playlist
   entry, otherwise bundled Takbeer. Stop audio ends playback.
-- **Text Adhkar** displays the selected text, otherwise the first saved text,
-  otherwise a current bundled reading. It closes after the configured display
+- **Text Adhkar** displays the selected text, otherwise the first custom or
+  bundled reading in the selected category. It closes after the configured display
   duration, including when automatic readings are disabled or reminders are paused.
   Dismissal starts a full reading pause without advancing the automatic rotation.
 
@@ -110,13 +110,32 @@ the existing audio status messages. The shared app clock manages text-test expir
 
 ## Text Adhkar
 
-The **Text Adhkar** tab supports adding, editing and removing complete texts,
-including multiline entries. With no custom entries, the bundled JSON supplies
-Arabic morning, evening, and general remembrance with short meanings in all eight
-UI languages. Morning entries appear during local hours 04:00–11:59, evening entries
-during 16:00–23:59; this is an app scheduling convention, not a religious time ruling.
-Adding a custom text replaces the bundled rotation until custom entries are cleared.
-Each entry cites a Sahih hadith in `Data/default-adhkar.json`; the app does not count recitations.
+Open **Settings > Audio & Adhkar > Text Adhkar**. Expand any bundled section to
+read its Arabic text and meaning at any time. Morning and evening include
+24 and 22 readings, respectively, from *Hisnul Muslim*. General has 10 readings,
+including selected everyday remembrances and supplications from the book.
+All readings have concise meanings in the eight app languages.
+
+1. Turn on **Enable reading reminders** and choose a display duration and pause.
+2. Choose an **Adhkar category**, turn on **Remind me in this category**, and
+   choose a start and end time. Times use your selected city's clock.
+3. Repeat for any other categories you want to schedule. The Test button
+   previews the selected category immediately.
+
+Morning defaults to 04:00–12:00, Evening to 16:00–00:00 and General to all day.
+Equal start and end times mean
+all day. An end time earlier than the start continues into the next day.
+When schedules overlap, eligible readings share a single list, display duration
+and pause. Each reminder shows one reading. Identical texts appear once per
+rotation. Add custom texts under a category to replace that category's bundled
+reminder texts. Older custom lists move to General and retain their previous
+rotation until additional categories are enabled.
+
+Category times and custom texts are included in Audio & Adhkar and whole-app
+settings backups. Older backups retain custom Travel texts as inactive data.
+The repetition number beside a reading is guidance. Reminders advance one reading
+at a time. Sources and Arabic variants are shown with the readings. See the
+[bundled catalog provenance](../THIRD-PARTY-NOTICES.md#bundled-adhkar).
 
 Enable reading reminders and choose a display duration (5–600 seconds, initially
 5) and a pause (1–1440 minutes). After the first pause:

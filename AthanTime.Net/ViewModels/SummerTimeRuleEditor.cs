@@ -39,7 +39,7 @@ public sealed class SummerTimeRuleEditor : INotifyPropertyChanged
         set
         {
             if (value is null) return;
-            Change(_rule().Month != value.Value, () => _rule().Month = value.Value);
+            _applyChange(_rule().Month != value.Value, () => _rule().Month = value.Value);
         }
     }
 
@@ -49,7 +49,7 @@ public sealed class SummerTimeRuleEditor : INotifyPropertyChanged
         set
         {
             if (value is null) return;
-            Change(_rule().Weekday != value.Value, () => _rule().Weekday = value.Value);
+            _applyChange(_rule().Weekday != value.Value, () => _rule().Weekday = value.Value);
         }
     }
 
@@ -59,7 +59,7 @@ public sealed class SummerTimeRuleEditor : INotifyPropertyChanged
         set
         {
             if (value is null) return;
-            Change(_rule().Occurrence != value.Value, () => _rule().Occurrence = value.Value);
+            _applyChange(_rule().Occurrence != value.Value, () => _rule().Occurrence = value.Value);
         }
     }
 
@@ -69,7 +69,7 @@ public sealed class SummerTimeRuleEditor : INotifyPropertyChanged
         set
         {
             if (value is null) return;
-            Change(_rule().UseWeekday != value.Value, () => _rule().UseWeekday = value.Value);
+            _applyChange(_rule().UseWeekday != value.Value, () => _rule().UseWeekday = value.Value);
         }
     }
 
@@ -79,7 +79,7 @@ public sealed class SummerTimeRuleEditor : INotifyPropertyChanged
         set
         {
             value = Math.Clamp(value, 1, 31);
-            Change(_rule().Day != value, () => _rule().Day = value);
+            _applyChange(_rule().Day != value, () => _rule().Day = value);
         }
     }
 
@@ -89,7 +89,7 @@ public sealed class SummerTimeRuleEditor : INotifyPropertyChanged
         set
         {
             value = Math.Clamp(value, 0, 23);
-            Change(_rule().Hour != value, () => _rule().Hour = value);
+            _applyChange(_rule().Hour != value, () => _rule().Hour = value);
         }
     }
 
@@ -99,7 +99,7 @@ public sealed class SummerTimeRuleEditor : INotifyPropertyChanged
         set
         {
             value = Math.Clamp(value, 0, 59);
-            Change(_rule().Minute != value, () => _rule().Minute = value);
+            _applyChange(_rule().Minute != value, () => _rule().Minute = value);
         }
     }
 
@@ -118,7 +118,7 @@ public sealed class SummerTimeRuleEditor : INotifyPropertyChanged
     /// <summary>Raised when bindings or their translated labels change.</summary>
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private void Change(bool changed, Action assign)
+    private void _applyChange(bool changed, Action assign)
     {
         if (!changed) return;
         _change(assign);

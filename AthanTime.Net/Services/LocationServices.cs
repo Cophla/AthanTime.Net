@@ -35,7 +35,7 @@ public sealed class LocationRepository : ILocationRepository
         {
             DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false
         }.ToString();
-        using var connection = Open();
+        using var connection = _open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT value FROM metadata WHERE key = 'count'";
         Count = Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
@@ -49,7 +49,7 @@ public sealed class LocationRepository : ILocationRepository
     public LocationInfo? Suggest(IReadOnlyList<string> timeZoneIds, string countryCode)
     {
         if (timeZoneIds.Count == 0) return null;
-        using var connection = Open();
+        using var connection = _open();
         using var command = connection.CreateCommand();
         var parameters = timeZoneIds.Select((zone, index) =>
         {
@@ -58,24 +58,24 @@ public sealed class LocationRepository : ILocationRepository
             return name;
         }).ToArray();
         command.Parameters.AddWithValue("$country", countryCode);
-        command.CommandText = SelectColumns + " FROM locations l JOIN countries c ON c.code = l.countryCode WHERE l.timeZoneId IN ("
+        command.CommandText = _SELECT_COLUMNS + " FROM locations l JOIN countries c ON c.code = l.countryCode WHERE l.timeZoneId IN ("
             + string.Join(",", parameters) + ") ORDER BY CASE WHEN l.countryCode = $country COLLATE NOCASE THEN 0 ELSE 1 END, l.population DESC, l.id LIMIT 1";
         using var reader = command.ExecuteReader();
-        return reader.Read() ? Read(reader) : null;
+        return reader.Read() ? _read(reader) : null;
     }
 
     /// <inheritdoc />
     public LocationInfo Get(string id)
     {
-        using var connection = Open();
+        using var connection = _open();
         using var command = connection.CreateCommand();
-        command.CommandText = SelectColumns + """
+        command.CommandText = _SELECT_COLUMNS + """
              FROM locations l JOIN countries c ON c.code = l.countryCode
              WHERE l.id = $id COLLATE NOCASE
             """;
         command.Parameters.AddWithValue("$id", id);
         using (var reader = command.ExecuteReader())
-            if (reader.Read()) return Read(reader);
+            if (reader.Read()) return _read(reader);
         // Keep the established deterministic fallback for legacy missing identifiers.
         if (!id.Equals("geonames-276781", StringComparison.OrdinalIgnoreCase)) return Get("geonames-276781");
         throw new InvalidOperationException("The offline database is missing its default location.");
@@ -86,7 +86,7 @@ public sealed class LocationRepository : ILocationRepository
     {
         var needle = LocationSearch.Normalize(query ?? "");
         if (needle.Length < 2 || limit <= 0) return [];
-        using var connection = Open();
+        using var connection = _open();
         using var command = connection.CreateCommand();
         // GLOB escapes preserve literal user text. Trigrams accelerate >=3-character
         // substrings; shorter queries scan disk data without loading the catalog.
@@ -109,7 +109,7 @@ public sealed class LocationRepository : ILocationRepository
                     WHEN instr(alternatives, $needle) > 0 THEN 3 ELSE 4 END AS rank
                 FROM candidates
             )
-            """ + SelectColumns + """
+            """ + _SELECT_COLUMNS + """
              FROM ranked r JOIN locations l ON l.rowid = r.locationRow
              JOIN countries c ON c.code = l.countryCode
              WHERE r.rank < 4 ORDER BY r.rank, l.population DESC, l.rowid LIMIT $limit
@@ -124,12 +124,12 @@ public sealed class LocationRepository : ILocationRepository
         command.Parameters.AddWithValue("$limit", limit);
         var results = new List<LocationInfo>();
         using var reader = command.ExecuteReader();
-        while (reader.Read()) results.Add(Read(reader));
+        while (reader.Read()) results.Add(_read(reader));
         _logger.LogDebug("Offline search in {Language} returned {ResultCount} places", language, results.Count);
         return results;
     }
 
-    private SqliteConnection Open()
+    private SqliteConnection _open()
     {
         var connection = new SqliteConnection(_connectionString);
         try
@@ -143,16 +143,40 @@ public sealed class LocationRepository : ILocationRepository
         catch { connection.Dispose(); throw; }
     }
 
-    private const string SelectColumns = """
+    private const string _SELECT_COLUMNS = """
         SELECT l.id, l.city, l.countryCode, l.latitude, l.longitude, l.timeZoneId,
                l.names, c.names, l.population
         """;
 
-    private static LocationInfo Read(SqliteDataReader reader) => new(
+    private static LocationInfo _read(SqliteDataReader reader) => new(
         reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetDouble(3),
-        reader.GetDouble(4), reader.GetString(5), Names(reader.GetString(6)),
-        Names(reader.GetString(7)), reader.GetInt32(8));
+        reader.GetDouble(4), reader.GetString(5), _names(reader.GetString(6)),
+        _names(reader.GetString(7)), reader.GetInt32(8));
 
-    private static Dictionary<string, string> Names(string json) =>
+    private static Dictionary<string, string> _names(string json) =>
         new(JsonSerializer.Deserialize<Dictionary<string, string>>(json)!, StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>A validated location or the localization key for invalid input.</summary>
+public union ManualLocationResult(LocationInfo, string);
+
+/// <summary>Validates coordinates and canonicalizes IANA zones without guessing a zone from longitude.</summary>
+public sealed class ManualLocationService(TimeZoneService timeZones)
+{
+    /// <summary>Bundled IANA identifiers, identical on every platform.</summary>
+    public IReadOnlyList<string> TimeZones => timeZones.Ids;
+
+    /// <summary>Returns a validated location, or a localization key describing invalid input.</summary>
+    public ManualLocationResult Create(string name, double latitude, double longitude, string zone, string country)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 100
+            || !double.IsFinite(latitude) || latitude is < -90 or > 90
+            || !double.IsFinite(longitude) || longitude is < -180 or > 180) return "InvalidCoordinates";
+        var canonicalZone = TimeZones.FirstOrDefault(id => id.Equals(zone?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (canonicalZone is null) return "InvalidTimeZone";
+        country = (country ?? "").Trim().ToUpperInvariant();
+        if (country.Length != 0 && (country.Length != 2 || country.Any(c => c is < 'A' or > 'Z'))) return "InvalidCountry";
+        return new LocationInfo("manual-" + Guid.NewGuid().ToString("N"), name.Trim(), country,
+            latitude, longitude, canonicalZone);
+    }
 }

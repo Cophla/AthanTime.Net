@@ -54,10 +54,10 @@ public static class PortablePackage
                 entry.ExternalAttributes = (executable ? 0x81ed : 0x81a4) << 16;
             }
         }
-        if (mac || linux) MarkUnixArchive(archivePath);
+        if (mac || linux) _markUnixArchive(archivePath);
     }
 
-    private static void MarkUnixArchive(string path)
+    private static void _markUnixArchive(string path)
     {
         // .NET stamps the build host as the ZIP creator. Unix extractors need creator=Unix
         // as well as mode bits. Adjust only central-directory metadata in our own comment-free ZIP.

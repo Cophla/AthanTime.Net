@@ -8,7 +8,7 @@ insert_final_newline = true
 [*.{cs,ps1,cmd,bat}]
 end_of_line = crlf
 
-[*.cs]
+[{AthanTime.Net,tools,tests}/**.cs]
 # Private fields use _privateCase; protected fields use _PrivateCase.
 dotnet_naming_symbols.private_fields.applicable_kinds = field
 dotnet_naming_symbols.private_fields.applicable_accessibilities = private
@@ -25,3 +25,13 @@ dotnet_naming_style.protected_field_style.capitalization = pascal_case
 dotnet_naming_rule.protected_fields.severity = warning
 dotnet_naming_rule.protected_fields.symbols = protected_fields
 dotnet_naming_rule.protected_fields.style = protected_field_style
+
+dotnet_naming_symbols.nonpublic_constants.applicable_kinds = field
+dotnet_naming_symbols.nonpublic_constants.applicable_accessibilities = private, protected, protected_internal
+dotnet_naming_symbols.nonpublic_constants.required_modifiers = const
+dotnet_naming_style.nonpublic_constant_style.required_prefix = _
+dotnet_naming_style.nonpublic_constant_style.word_separator = _
+dotnet_naming_style.nonpublic_constant_style.capitalization = all_upper
+dotnet_naming_rule.nonpublic_constants.severity = warning
+dotnet_naming_rule.nonpublic_constants.symbols = nonpublic_constants
+dotnet_naming_rule.nonpublic_constants.style = nonpublic_constant_style

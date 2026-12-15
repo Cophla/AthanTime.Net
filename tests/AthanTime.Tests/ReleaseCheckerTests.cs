@@ -17,7 +17,7 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
     public async Task ComparesPublishedVersionsAndUsesOnlyTheProjectsReleaseUrl(
         string installed, string? version, string? tag)
     {
-        using var checker = CreateChecker((request, _) =>
+        using var checker = _createChecker((request, _) =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Equal("https://api.github.com/repos/Cophla/AthanTime.Net/releases?per_page=30", request.RequestUri!.AbsoluteUri);
@@ -25,7 +25,7 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
             Assert.Null(request.Headers.Authorization);
             Assert.False(request.Headers.Contains("Cookie"));
             Assert.Equal("AthanTime", request.Headers.UserAgent.ToString());
-            return Respond("""
+            return _respond("""
                 [
                     {"tag_name":"v9.0.0","draft":true,"prerelease":false},
                     {"tag_name":"v8.0.0-rc.1","draft":false,"prerelease":true},
@@ -45,7 +45,7 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
     {
         var requests = 0;
         const string response = """[{"tag_name":"v3.0.0","draft":false,"prerelease":false}]""";
-        using var checker = CreateChecker((_, _) => { requests++; return Respond(response); });
+        using var checker = _createChecker((_, _) => { requests++; return _respond(response); });
         using (var vm = harness.Create(releaseChecker: checker))
         {
             var notice = new TaskCompletionSource<PublishedUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -73,7 +73,7 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
         restarted.Tick();
         Assert.Equal(1, requests);
         harness.Clock.Now = attempted.AddDays(1);
-        var completed = WaitForResult(restarted);
+        var completed = _waitForResult(restarted);
         restarted.Tick();
         await completed.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(2, requests);
@@ -86,7 +86,7 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
     [InlineData(true)]
     public Task ManualCheckRemainsAvailableAndReportsErrorsWithoutOptingIn(bool badJson) => ui.RunAsync(async () =>
     {
-        using var checker = CreateChecker((_, _) => badJson ? Respond("{") :
+        using var checker = _createChecker((_, _) => badJson ? _respond("{") :
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)));
         using var vm = harness.Create(releaseChecker: checker);
         await vm.CheckForUpdatesAsync();
@@ -101,7 +101,7 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
     {
         var cancelled = false;
         var attempts = 0;
-        using var checker = CreateChecker(async (_, token) =>
+        using var checker = _createChecker(async (_, token) =>
         {
             attempts++;
             try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
@@ -112,7 +112,7 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
         vm.NotifyAboutUpdates = true;
         vm.Start();
         harness.Clock.Now = harness.Clock.Now.AddSeconds(16);
-        var completed = WaitForResult(vm);
+        var completed = _waitForResult(vm);
         vm.Tick();
         Assert.True(vm.IsCheckingForUpdates);
         await vm.CheckForUpdatesAsync();
@@ -123,7 +123,7 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
         Assert.False(vm.HasAvailableUpdate);
     });
 
-    private static Task WaitForResult(MainViewModel vm)
+    private static Task _waitForResult(MainViewModel vm)
     {
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         vm.PropertyChanged += (_, change) =>
@@ -134,10 +134,10 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
         return completed.Task;
     }
 
-    private static ReleaseChecker CreateChecker(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) =>
+    private static ReleaseChecker _createChecker(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) =>
         new(new HttpClient(new TestHandler(send)));
 
-    private static Task<HttpResponseMessage> Respond(string json) =>
+    private static Task<HttpResponseMessage> _respond(string json) =>
         Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
 
     private sealed class TestHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)

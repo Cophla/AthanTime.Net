@@ -1,3 +1,4 @@
+using AthanTime.Net.Models;
 using AthanTime.Net.Services;
 using Microsoft.Extensions.Logging;
 
@@ -7,20 +8,100 @@ namespace AthanTime.Net.ViewModels;
 public sealed partial class MainViewModel
 {
     private readonly TextAdhkarScheduler _textAdhkarScheduler;
-    private string _adhkarTextDraft = "";
+    private string _adhkarTextDraft = string.Empty;
     private string? _selectedAdhkarText;
+    private SelectOption<AdhkarCategory>? _selectedAdhkarCategory;
+    private int _adhkarMinute = -1;
+    private int _activeAdhkarCategories = -1;
+    private IReadOnlyList<string> _scheduledAdhkarTexts = [];
+    private bool _isMorningAdhkarExpanded;
+    private bool _isEveningAdhkarExpanded;
+    private bool _isGeneralAdhkarExpanded;
 
     /// <summary>A non-null text opens the small reading window; null closes it.</summary>
     public event EventHandler<string?>? TextAdhkarChanged;
 
-    public IReadOnlyList<string> AdhkarTexts => _settings.TextAdhkar.Texts;
-    public string AdhkarTextDraft { get => _adhkarTextDraft; set => Set(ref _adhkarTextDraft, value); }
+    public IReadOnlyList<SelectOption<AdhkarCategory>> AdhkarCategories { get; } =
+    [
+        new(AdhkarCategory.General, string.Empty),
+        new(AdhkarCategory.Morning, string.Empty),
+        new(AdhkarCategory.Evening, string.Empty)
+    ];
+    public SelectOption<AdhkarCategory> SelectedAdhkarCategory
+    {
+        get => _selectedAdhkarCategory ?? AdhkarCategories[0];
+        set
+        {
+            if (value is null || value == SelectedAdhkarCategory || !AdhkarCategories.Contains(value)) return;
+            _selectedAdhkarCategory = value;
+            SelectedAdhkarText = null;
+            AdhkarTextDraft = string.Empty;
+            _onPropertyChanged();
+            _onPropertyChanged(nameof(AdhkarTexts));
+            _onPropertyChanged(nameof(AdhkarCategoryEnabled));
+            _onPropertyChanged(nameof(AdhkarStartTime));
+            _onPropertyChanged(nameof(AdhkarEndTime));
+        }
+    }
+
+    private AdhkarCategorySettings SelectedAdhkarSchedule => _settings.TextAdhkar.Categories[SelectedAdhkarCategory.Value];
+    public IReadOnlyList<string> AdhkarTexts => SelectedAdhkarSchedule.Texts;
+    public bool AdhkarCategoryEnabled
+    {
+        get => SelectedAdhkarSchedule.Enabled;
+        set
+        {
+            if (value == AdhkarCategoryEnabled) return;
+            SelectedAdhkarSchedule.Enabled = value;
+            _saveTextAdhkar();
+            _onPropertyChanged();
+        }
+    }
+    public TimeSpan? AdhkarStartTime
+    {
+        get => SelectedAdhkarSchedule.Start.ToTimeSpan();
+        set => _saveAdhkarTime(value, isStart: true);
+    }
+    public TimeSpan? AdhkarEndTime
+    {
+        get => SelectedAdhkarSchedule.End.ToTimeSpan();
+        set => _saveAdhkarTime(value, isStart: false);
+    }
+
+    public bool IsMorningAdhkarExpanded
+    {
+        get => _isMorningAdhkarExpanded;
+        set => _setAdhkarExpanded(ref _isMorningAdhkarExpanded, value, nameof(MorningAdhkarReading));
+    }
+    public bool IsEveningAdhkarExpanded
+    {
+        get => _isEveningAdhkarExpanded;
+        set => _setAdhkarExpanded(ref _isEveningAdhkarExpanded, value, nameof(EveningAdhkarReading));
+    }
+    public bool IsGeneralAdhkarExpanded
+    {
+        get => _isGeneralAdhkarExpanded;
+        set => _setAdhkarExpanded(ref _isGeneralAdhkarExpanded, value, nameof(GeneralAdhkarReading));
+    }
+    public string MorningAdhkarReading => IsMorningAdhkarExpanded ? _bundledReading(AdhkarCategory.Morning) : string.Empty;
+    public string EveningAdhkarReading => IsEveningAdhkarExpanded ? _bundledReading(AdhkarCategory.Evening) : string.Empty;
+    public string GeneralAdhkarReading => IsGeneralAdhkarExpanded ? _bundledReading(AdhkarCategory.General) : string.Empty;
+
+    private void _setAdhkarExpanded(ref bool expanded, bool value, string readingProperty,
+        [System.Runtime.CompilerServices.CallerMemberName] string? property = null)
+    {
+        if (_set(ref expanded, value, property)) _onPropertyChanged(readingProperty);
+    }
+
+    private string _bundledReading(AdhkarCategory category) =>
+        string.Join("\n\n", _defaultAdhkar.GetTexts(_settings.Language, category, includeReadingDetails: true));
+    public string AdhkarTextDraft { get => _adhkarTextDraft; set => _set(ref _adhkarTextDraft, value); }
     public string? SelectedAdhkarText
     {
         get => _selectedAdhkarText;
         set
         {
-            if (!Set(ref _selectedAdhkarText, value)) return;
+            if (!_set(ref _selectedAdhkarText, value)) return;
             if (value is not null) AdhkarTextDraft = value;
         }
     }
@@ -31,7 +112,7 @@ public sealed partial class MainViewModel
         {
             if (value == TextAdhkarEnabled) return;
             _settings.TextAdhkar.Enabled = value;
-            SaveTextAdhkar();
+            _saveTextAdhkar();
             _logger.LogInformation("Automatic text Adhkar {State}", value ? "enabled" : "disabled");
         }
     }
@@ -43,7 +124,7 @@ public sealed partial class MainViewModel
             value = Math.Clamp(value, 5, 600);
             if (value == TextAdhkarDisplaySeconds) return;
             _settings.TextAdhkar.DisplaySeconds = value;
-            SaveTextAdhkar();
+            _saveTextAdhkar();
         }
     }
     public int TextAdhkarPauseMinutes
@@ -54,7 +135,7 @@ public sealed partial class MainViewModel
             value = Math.Clamp(value, 1, 1440);
             if (value == TextAdhkarPauseMinutes) return;
             _settings.TextAdhkar.PauseMinutes = value;
-            SaveTextAdhkar();
+            _saveTextAdhkar();
         }
     }
 
@@ -62,39 +143,43 @@ public sealed partial class MainViewModel
     public void AddAdhkarText()
     {
         var text = AdhkarTextDraft.Trim();
-        if (text.Length == 0 || _settings.TextAdhkar.Texts.Contains(text, StringComparer.OrdinalIgnoreCase)) return;
-        _settings.TextAdhkar.Texts = [.. _settings.TextAdhkar.Texts, text];
-        AdhkarTextDraft = "";
-        SaveTextAdhkar();
+        if (text.Length == 0 || AdhkarTexts.Contains(text, StringComparer.OrdinalIgnoreCase)) return;
+        SelectedAdhkarSchedule.Texts = [.. AdhkarTexts, text];
+        AdhkarTextDraft = string.Empty;
+        _saveTextAdhkar();
     }
 
     /// <summary>Replaces the selected text while preserving list order.</summary>
     public void UpdateAdhkarText()
     {
         var text = AdhkarTextDraft.Trim();
-        var index = _settings.TextAdhkar.Texts.FindIndex(item => item.Equals(SelectedAdhkarText, StringComparison.OrdinalIgnoreCase));
+        var index = SelectedAdhkarSchedule.Texts.FindIndex(item => item.Equals(SelectedAdhkarText, StringComparison.OrdinalIgnoreCase));
         if (index < 0 || text.Length == 0) return;
-        if (_settings.TextAdhkar.Texts.Where((_, i) => i != index).Contains(text, StringComparer.OrdinalIgnoreCase)) return;
-        _settings.TextAdhkar.Texts[index] = text;
+        if (AdhkarTexts.Where((_, i) => i != index).Contains(text, StringComparer.OrdinalIgnoreCase)) return;
+        List<string> updated = [.. AdhkarTexts];
+        updated[index] = text;
+        SelectedAdhkarSchedule.Texts = updated;
         _selectedAdhkarText = text;
-        SaveTextAdhkar();
+        _saveTextAdhkar();
     }
 
     /// <summary>Removes just the selected text from the JSON list.</summary>
     public void RemoveAdhkarText()
     {
-        _settings.TextAdhkar.Texts.RemoveAll(text => text.Equals(SelectedAdhkarText, StringComparison.OrdinalIgnoreCase));
+        if (SelectedAdhkarText is null) return;
+        SelectedAdhkarSchedule.Texts = AdhkarTexts.Where(text =>
+            !text.Equals(SelectedAdhkarText, StringComparison.OrdinalIgnoreCase)).ToList();
         SelectedAdhkarText = null;
-        AdhkarTextDraft = "";
-        SaveTextAdhkar();
+        AdhkarTextDraft = string.Empty;
+        _saveTextAdhkar();
     }
 
-    /// <summary>Tests a selected, first saved or current default reading for the configured duration.</summary>
+    /// <summary>Tests the selected category independently of its schedule.</summary>
     public void TestTextAdhkar()
     {
         var now = _timeProvider.GetUtcNow();
         var text = SelectedAdhkarText ?? AdhkarTexts.FirstOrDefault()
-            ?? _defaultAdhkar.GetTexts(_settings.Language, LocationNow().Hour).FirstOrDefault();
+            ?? _defaultAdhkar.GetTexts(_settings.Language, SelectedAdhkarCategory.Value).FirstOrDefault();
         if (string.IsNullOrWhiteSpace(text)) return;
         _textAdhkarScheduler.Preview(text, _settings.TextAdhkar, now);
         TextAdhkarChanged?.Invoke(this, text);
@@ -108,17 +193,64 @@ public sealed partial class MainViewModel
         TextAdhkarChanged?.Invoke(this, null);
     }
 
-    private void SaveTextAdhkar()
+    private void _saveTextAdhkar()
     {
+        _invalidateAdhkarRotation();
         _textAdhkarScheduler.Reset();
         TextAdhkarChanged?.Invoke(this, null);
-        _settings.TextAdhkar.Texts = _settings.TextAdhkar.Texts.ToList();
         _settingsService.Save(_settings);
-        OnPropertyChanged(nameof(AdhkarTexts));
-        OnPropertyChanged(nameof(SelectedAdhkarText));
-        OnPropertyChanged(nameof(TextAdhkarEnabled));
-        OnPropertyChanged(nameof(TextAdhkarDisplaySeconds));
-        OnPropertyChanged(nameof(TextAdhkarPauseMinutes));
-        _logger.LogDebug("Saved text Adhkar preferences: {Count} texts", AdhkarTexts.Count);
+        _onPropertyChanged(nameof(AdhkarTexts));
+        _onPropertyChanged(nameof(SelectedAdhkarText));
+        _onPropertyChanged(nameof(TextAdhkarEnabled));
+        _onPropertyChanged(nameof(TextAdhkarDisplaySeconds));
+        _onPropertyChanged(nameof(TextAdhkarPauseMinutes));
+        _logger.LogDebug("Saved text Adhkar preferences");
+    }
+
+    private void _saveAdhkarTime(TimeSpan? value, bool isStart)
+    {
+        if (value is not { } time || time < TimeSpan.Zero || time >= TimeSpan.FromDays(1)) return;
+        var chosen = new TimeOnly(time.Hours, time.Minutes);
+        var schedule = SelectedAdhkarSchedule;
+        if (chosen == (isStart ? schedule.Start : schedule.End)) return;
+        if (isStart) schedule.Start = chosen;
+        else schedule.End = chosen;
+        _saveTextAdhkar();
+        _onPropertyChanged(isStart ? nameof(AdhkarStartTime) : nameof(AdhkarEndTime));
+    }
+
+    private void _invalidateAdhkarRotation()
+    {
+        _adhkarMinute = -1;
+        _activeAdhkarCategories = -1;
+    }
+
+    private IReadOnlyList<string> _getScheduledAdhkarTexts(DateTime localNow)
+    {
+        var minute = localNow.Hour * 60 + localNow.Minute;
+        if (minute == _adhkarMinute) return _scheduledAdhkarTexts;
+        _adhkarMinute = minute;
+
+        var time = new TimeOnly(localNow.Hour, localNow.Minute);
+        var active = 0;
+        var schedules = _settings.TextAdhkar.Categories;
+        foreach (var option in AdhkarCategories)
+            if (schedules[option.Value].IsActive(time)) active |= 1 << (int)option.Value;
+        if (active == _activeAdhkarCategories) return _scheduledAdhkarTexts;
+
+        // Rebuild only when an enabled window opens/closes or preferences change.
+        _activeAdhkarCategories = active;
+        if (active == 0) return _scheduledAdhkarTexts = [];
+        var texts = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var option in AdhkarCategories)
+        {
+            var category = option.Value;
+            if ((active & (1 << (int)category)) == 0) continue;
+            var custom = schedules[category].Texts;
+            foreach (var text in custom.Count > 0 ? custom : _defaultAdhkar.GetTexts(_settings.Language, category))
+                if (seen.Add(text)) texts.Add(text);
+        }
+        return _scheduledAdhkarTexts = texts;
     }
 }

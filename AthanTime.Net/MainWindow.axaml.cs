@@ -35,8 +35,8 @@ public partial class MainWindow : Window
     private bool _windowFitPending;
     private bool _fittingWindow;
     private bool _interactiveMoveResize;
-    private const uint _wmEnterSizeMove = 0x0231;
-    private const uint _wmExitSizeMove = 0x0232;
+    private const uint _WM_ENTER_SIZE_MOVE = 0x0231;
+    private const uint _WM_EXIT_SIZE_MOVE = 0x0232;
 
     /// <summary>Creates the parameterless instance required by the Avalonia XAML loader.</summary>
     public MainWindow()
@@ -44,10 +44,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         Icon = App.CreateDesktopIcon();
         _preferredMinimumSize = new Size(MinWidth, MinHeight);
-        PositionChanged += (_, _) => QueuePositionCapture();
-        Deactivated += (_, _) => SaveWindowPosition();
-        ScalingChanged += (_, _) => QueueWindowFit();
-        Screens.Changed += OnScreensChanged;
+        PositionChanged += (_, _) => _queuePositionCapture();
+        Deactivated += (_, _) => _saveWindowPosition();
+        ScalingChanged += (_, _) => _queueWindowFit();
+        Screens.Changed += _onScreensChanged;
         Closed += (_, _) => _updateNotice?.Close();
         if (OperatingSystem.IsWindows()) Win32Properties.AddWndProcHookCallback(this, ObserveWindowsMoveResize);
     }
@@ -65,7 +65,7 @@ public partial class MainWindow : Window
     {
         _windowPositions = positions;
         _savedPosition = positions.Load();
-        if (_savedPosition is { } saved && VisiblePosition(new PixelPoint(saved.X, saved.Y)) is { } visible)
+        if (_savedPosition is { } saved && _visiblePosition(new PixelPoint(saved.X, saved.Y)) is { } visible)
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
             Position = visible;
@@ -100,26 +100,26 @@ public partial class MainWindow : Window
         if (CanHideToTray && ViewModel.CloseToTray)
         {
             WindowState = WindowState.Minimized;
-            Opened += HideAfterStartup;
+            Opened += _hideAfterStartup;
             return;
         }
 
         // X11/XWayland can ignore iconify before the window is shown. Keep its taskbar entry.
         ShowActivated = false;
-        Opened += MinimizeAfterStartup;
+        Opened += _minimizeAfterStartup;
     }
 
-    private void MinimizeAfterStartup(object? sender, EventArgs args)
+    private void _minimizeAfterStartup(object? sender, EventArgs args)
     {
-        Opened -= MinimizeAfterStartup;
+        Opened -= _minimizeAfterStartup;
         WindowState = WindowState.Minimized;
         ShowActivated = true;
     }
 
-    private void HideAfterStartup(object? sender, EventArgs args)
+    private void _hideAfterStartup(object? sender, EventArgs args)
     {
         // Opened also fires after a tray Show; consume startup hiding before the first Hide.
-        Opened -= HideAfterStartup;
+        Opened -= _hideAfterStartup;
         Hide();
     }
 
@@ -128,8 +128,8 @@ public partial class MainWindow : Window
     {
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        FitWindowOnScreen();
-        QueueWindowFit();
+        _fitWindowOnScreen();
+        _queueWindowFit();
         Activate();
     }
 
@@ -139,15 +139,15 @@ public partial class MainWindow : Window
         _positionOpened = true;
         // The base updates native frame size before fitting; Opened may also apply one-time startup hiding.
         base.OnOpened(args);
-        FitWindowOnScreen();
-        QueueWindowFit();
-        CaptureNormalPosition();
+        _fitWindowOnScreen();
+        _queueWindowFit();
+        _captureNormalPosition();
     }
 
     /// <inheritdoc />
     public override void Hide()
     {
-        SaveWindowPosition();
+        _saveWindowPosition();
         _interactiveMoveResize = false;
         base.Hide();
     }
@@ -155,10 +155,10 @@ public partial class MainWindow : Window
     /// <inheritdoc />
     protected override void OnClosed(EventArgs args)
     {
-        SaveWindowPosition();
+        _saveWindowPosition();
         _positionOpened = false;
         _interactiveMoveResize = false;
-        Screens.Changed -= OnScreensChanged;
+        Screens.Changed -= _onScreensChanged;
         if (OperatingSystem.IsWindows()) Win32Properties.RemoveWndProcHookCallback(this, ObserveWindowsMoveResize);
         base.OnClosed(args);
     }
@@ -166,35 +166,35 @@ public partial class MainWindow : Window
     private IntPtr ObserveWindowsMoveResize(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         // Observe only: Windows must retain its native title-bar/resize loop and DPI handling.
-        if (message == _wmEnterSizeMove) _interactiveMoveResize = true;
-        else if (message == _wmExitSizeMove)
+        if (message == _WM_ENTER_SIZE_MOVE) _interactiveMoveResize = true;
+        else if (message == _WM_EXIT_SIZE_MOVE)
         {
             _interactiveMoveResize = false;
-            QueueWindowFit();
+            _queueWindowFit();
         }
         return IntPtr.Zero;
     }
 
-    private void OnScreensChanged(object? sender, EventArgs args)
+    private void _onScreensChanged(object? sender, EventArgs args)
     {
-        QueueWindowFit();
+        _queueWindowFit();
     }
 
     /// <inheritdoc />
     protected override void OnResized(WindowResizedEventArgs args)
     {
         base.OnResized(args);
-        QueueWindowFit();
+        _queueWindowFit();
     }
 
     /// <inheritdoc />
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == WindowStateProperty) QueueWindowFit();
+        if (change.Property == WindowStateProperty) _queueWindowFit();
     }
 
-    private void QueueWindowFit()
+    private void _queueWindowFit()
     {
         if (!_positionOpened || !IsVisible || _windowFitPending) return;
         _windowFitPending = true;
@@ -202,12 +202,12 @@ public partial class MainWindow : Window
         Dispatcher.UIThread.Post(() =>
         {
             _windowFitPending = false;
-            FitWindowOnScreen();
-            CaptureNormalPosition();
+            _fitWindowOnScreen();
+            _captureNormalPosition();
         }, DispatcherPriority.Background);
     }
 
-    private void FitWindowOnScreen()
+    private void _fitWindowOnScreen()
     {
         if (!_positionOpened || !IsVisible || _fittingWindow || _interactiveMoveResize || WindowState != WindowState.Normal) return;
         var client = ClientSize;
@@ -245,14 +245,14 @@ public partial class MainWindow : Window
         finally { _fittingWindow = false; }
     }
 
-    private PixelPoint? VisiblePosition(PixelPoint requested)
+    private PixelPoint? _visiblePosition(PixelPoint requested)
     {
         var frame = FrameSize is { Width: > 0, Height: > 0 } size ? size : new Size(Width, Height);
         return WindowPositionService.Constrain(requested, PixelSize.FromSize(frame, DesktopScaling),
             Screens.All.OrderByDescending(screen => screen.IsPrimary).Select(screen => screen.WorkingArea).ToArray());
     }
 
-    private void QueuePositionCapture()
+    private void _queuePositionCapture()
     {
         if (_positionCapturePending) return;
         _positionCapturePending = true;
@@ -261,11 +261,11 @@ public partial class MainWindow : Window
         {
             _positionCapturePending = false;
             if (!_positionOpened || !IsVisible) return;
-            CaptureNormalPosition();
+            _captureNormalPosition();
         }, DispatcherPriority.Background);
     }
 
-    private void CaptureNormalPosition()
+    private void _captureNormalPosition()
     {
         // Ignore startup layout and native minimized/maximized coordinates, including Windows' hidden sentinel.
         if (_windowPositions is null || !_positionOpened || !IsVisible || _interactiveMoveResize || WindowState != WindowState.Normal
@@ -273,10 +273,10 @@ public partial class MainWindow : Window
         _normalPosition = new WindowPosition(Position.X, Position.Y);
     }
 
-    private void SaveWindowPosition()
+    private void _saveWindowPosition()
     {
         if (_profileReset) return;
-        CaptureNormalPosition();
+        _captureNormalPosition();
         if (_normalPosition is { } normal && normal != _savedPosition && _windowPositions!.Save(normal))
             _savedPosition = normal;
     }
@@ -289,10 +289,10 @@ public partial class MainWindow : Window
         _settingsTransferBusy = true;
         try
         {
-            if (!await ConfirmSettingsActionAsync("ResetProfile", "ResetProfileConfirm", "ResetProfile")) return;
-            if (!TryResetProfile())
+            if (!await _confirmSettingsActionAsync("ResetProfile", "ResetProfileConfirm", "ResetProfile")) return;
+            if (!_tryResetProfile())
             {
-                await ShowInformationAsync(ViewModel["ResetProfile"], ViewModel["ResetProfileFailed"]);
+                await _showInformationAsync(ViewModel["ResetProfile"], ViewModel["ResetProfileFailed"]);
                 return;
             }
 
@@ -304,7 +304,7 @@ public partial class MainWindow : Window
         finally { _settingsTransferBusy = false; }
     }
 
-    private bool TryResetProfile()
+    private bool _tryResetProfile()
     {
         var restoreLogging = false;
         try
@@ -348,12 +348,11 @@ public partial class MainWindow : Window
             var content = new StackPanel { Spacing = 22 };
             content.Children.Add(message);
             content.Children.Add(buttons);
-            var dialog = new AppWindow(ViewModel)
+            var dialog = new AppDialogWindow(ViewModel, content)
             {
                 Title = ViewModel["ExitConfirmTitle"], Width = 440, Height = 280, MinWidth = 360,
-                CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                CanResize = false,
             };
-            dialog.SetBody(content);
             cancel.Click += (_, _) => dialog.Close(false);
             confirm.Click += (_, _) => dialog.Close(true);
             if (!await dialog.ShowDialog<bool>(this)) return;
@@ -400,12 +399,12 @@ public partial class MainWindow : Window
     private async void OnChoosePrayerAudio(object? sender, RoutedEventArgs args)
     {
         if (sender is not Button { DataContext: PrayerNotificationRow row }) return;
-        var paths = await PickAudioAsync(false);
+        var paths = await _pickAudioAsync(false);
         if (paths.Count > 0) ViewModel.SetPrayerAudio(row, paths[0]);
     }
-    private async void OnAddAdhkarFiles(object? sender, RoutedEventArgs args) => ViewModel.AddAdhkarFiles(await PickAudioAsync(true));
+    private async void OnAddAdhkarFiles(object? sender, RoutedEventArgs args) => ViewModel.AddAdhkarFiles(await _pickAudioAsync(true));
 
-    private async Task<IReadOnlyList<string>> PickAudioAsync(bool multiple)
+    private async Task<IReadOnlyList<string>> _pickAudioAsync(bool multiple)
     {
         try
         {
@@ -422,7 +421,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             _logger.LogError(exception, "The native audio picker failed");
-            await ShowInformationAsync(ViewModel["Audio"], ViewModel["AudioFileError"]);
+            await _showInformationAsync(ViewModel["Audio"], ViewModel["AudioFileError"]);
             return [];
         }
     }
@@ -434,7 +433,7 @@ public partial class MainWindow : Window
         if (ViewModel.IsPickingManualTimeZone)
         {
             ViewModel.PickManualTimeZone(result);
-            FocusLocationControl(PickTimeZoneByCityButton);
+            _focusLocationControl(PickTimeZoneByCityButton);
         }
         else ViewModel.SelectLocation(result);
     }
@@ -442,13 +441,13 @@ public partial class MainWindow : Window
     private void OnPickTimeZoneByCity(object? sender, RoutedEventArgs args)
     {
         ViewModel.BeginPickingManualTimeZone();
-        FocusLocationControl(LocationSearchInput);
+        _focusLocationControl(LocationSearchInput);
     }
 
     private void OnCancelPickTimeZone(object? sender, RoutedEventArgs args)
     {
         ViewModel.CancelPickingManualTimeZone();
-        FocusLocationControl(PickTimeZoneByCityButton);
+        _focusLocationControl(PickTimeZoneByCityButton);
     }
 
     private void OnManualLocationCollapsing(object? sender, RoutedEventArgs args)
@@ -458,7 +457,7 @@ public partial class MainWindow : Window
 
     private void OnUseComputerTimeZone(object? sender, RoutedEventArgs args) => ViewModel.UseComputerTimeZone();
 
-    private static void FocusLocationControl(Control control)
+    private static void _focusLocationControl(Control control)
     {
         control.Focus();
         control.BringIntoView();
@@ -478,33 +477,33 @@ public partial class MainWindow : Window
 
     /// <summary>Shows concise localized usage guidance.</summary>
     private async void OnHelp(object? sender, RoutedEventArgs eventArgs) =>
-        await ShowInformationAsync(ViewModel.HelpLabel, ViewModel.HelpText);
+        await _showInformationAsync(ViewModel.HelpLabel, ViewModel.HelpText);
 
     /// <summary>Shows application and version information.</summary>
     private async void OnAbout(object? sender, RoutedEventArgs eventArgs) =>
-        await new AboutWindow(ViewModel, OpenProjectPageAsync).ShowDialog(this);
+        await new AboutWindow(ViewModel, _openProjectPageAsync).ShowDialog(this);
 
-    private async void OnSuggestion(object? sender, RoutedEventArgs args) => await OpenEmailAsync(SupportMessage.Suggestion);
-    private async void OnOpenProjectPage(object? sender, RoutedEventArgs args) => await OpenProjectPageAsync(App.ProjectUrl);
-    private async void OnOpenReleasesPage(object? sender, RoutedEventArgs args) => await OpenProjectPageAsync(App.ReleasesUrl);
+    private async void OnSuggestion(object? sender, RoutedEventArgs args) => await _openEmailAsync(SupportMessage.Suggestion);
+    private async void OnOpenProjectPage(object? sender, RoutedEventArgs args) => await _openProjectPageAsync(App.ProjectUrl);
+    private async void OnOpenReleasesPage(object? sender, RoutedEventArgs args) => await _openProjectPageAsync(App.ReleasesUrl);
 
     private async void OnCheckForUpdates(object? sender, RoutedEventArgs args) => await ViewModel.CheckForUpdatesAsync();
 
     private async void OnViewUpdate(object? sender, RoutedEventArgs args)
     {
-        if (ViewModel.AvailableUpdateUrl is { } url) await OpenProjectPageAsync(url);
+        if (ViewModel.AvailableUpdateUrl is { } url) await _openProjectPageAsync(url);
     }
 
     internal void ShowUpdateNotice(PublishedUpdate release)
     {
         _updateNotice?.Close();
-        var notice = new ReleaseNoticeWindow(ViewModel, release, OpenProjectPageAsync);
+        var notice = new ReleaseNoticeWindow(ViewModel, release, _openProjectPageAsync);
         _updateNotice = notice;
         notice.Closed += (_, _) => _updateNotice = null;
         notice.Show();
     }
 
-    private async Task OpenProjectPageAsync(string url)
+    private async Task _openProjectPageAsync(string url)
     {
         try
         {
@@ -513,11 +512,11 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             _logger.LogWarning(exception, "Could not open project link {Url}", url);
-            await ShowInformationAsync(ViewModel["ProjectPage"], ViewModel["BrowserOpenError"] + "\n\n" + url);
+            await _showInformationAsync(ViewModel["ProjectPage"], ViewModel["BrowserOpenError"] + "\n\n" + url);
         }
     }
 
-    private async void OnComplaint(object? sender, RoutedEventArgs args) => await OpenEmailAsync(SupportMessage.Complaint);
+    private async void OnComplaint(object? sender, RoutedEventArgs args) => await _openEmailAsync(SupportMessage.Complaint);
 
     private string SelectedBackupScope =>
         (this.FindControl<ComboBox>("SettingsBackupScope")?.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
@@ -538,12 +537,12 @@ public partial class MainWindow : Window
             var path = file.TryGetLocalPath() ?? throw new IOException("A local settings file is required.");
             var exported = section == "MovementBreaks" ? ViewModel.ExportMovementBreaks(path)
                 : ViewModel.ExportSettingsBackup(section, path);
-            await ShowInformationAsync(ViewModel["ExportSettings"], ViewModel[exported ? "SettingsExported" : "SettingsExportFailed"]);
+            await _showInformationAsync(ViewModel["ExportSettings"], ViewModel[exported ? "SettingsExported" : "SettingsExportFailed"]);
         }
         catch (Exception exception)
         {
             _logger.LogError(exception, "Settings export picker failed");
-            await ShowInformationAsync(ViewModel["ExportSettings"], ViewModel["SettingsExportFailed"]);
+            await _showInformationAsync(ViewModel["ExportSettings"], ViewModel["SettingsExportFailed"]);
         }
         finally { _settingsTransferBusy = false; }
     }
@@ -569,40 +568,35 @@ public partial class MainWindow : Window
             {
                 var movement = ViewModel.ReadMovementBreaksImport(path);
                 if (movement is null)
-                    await ShowInformationAsync(ViewModel["ImportSettings"], ViewModel["SettingsImportFailed"]);
-                else if (await ConfirmSettingsActionAsync("MovementBreaks", "MovementImportConfirm"))
+                    await _showInformationAsync(ViewModel["ImportSettings"], ViewModel["SettingsImportFailed"]);
+                else if (await _confirmSettingsActionAsync("MovementBreaks", "MovementImportConfirm"))
                 {
                     var restored = ViewModel.ApplyImportedMovementBreaks(movement);
-                    await ShowInformationAsync(ViewModel["ImportSettings"], ViewModel[restored ? "MovementImported" : "SettingsSaveFailed"]);
+                    await _showInformationAsync(ViewModel["ImportSettings"], ViewModel[restored ? "MovementImported" : "SettingsSaveFailed"]);
                 }
                 return;
             }
             var imported = ViewModel.ReadSettingsBackup(section, path);
             if (imported is null)
             {
-                await ShowInformationAsync(ViewModel["ImportSettings"], ViewModel["SettingsImportFailed"]);
+                await _showInformationAsync(ViewModel["ImportSettings"], ViewModel["SettingsImportFailed"]);
                 return;
             }
             var title = imported.Section switch { "All" => "SettingsAllBackup", "PrayerReminders" => "Notifications", _ => imported.Section };
-            if (!await ConfirmSettingsActionAsync(title, imported.Section == "All" ? "SettingsImportConfirm" : "SettingsSectionImportConfirm")) return;
+            if (!await _confirmSettingsActionAsync(title, imported.Section == "All" ? "SettingsImportConfirm" : "SettingsSectionImportConfirm")) return;
             var applied = ViewModel.ApplySettingsBackup(imported);
-            await ShowInformationAsync(ViewModel["ImportSettings"], applied ? ViewModel.SettingsStatus : ViewModel["SettingsSaveFailed"]);
+            await _showInformationAsync(ViewModel["ImportSettings"], applied ? ViewModel.SettingsStatus : ViewModel["SettingsSaveFailed"]);
         }
         catch (Exception exception)
         {
             _logger.LogError(exception, "Settings import failed");
-            await ShowInformationAsync(ViewModel["ImportSettings"], ViewModel["SettingsImportFailed"]);
+            await _showInformationAsync(ViewModel["ImportSettings"], ViewModel["SettingsImportFailed"]);
         }
         finally { _settingsTransferBusy = false; }
     }
 
-    private Task<bool> ConfirmSettingsActionAsync(string titleKey, string messageKey, string confirmKey = "ImportSettings")
+    private Task<bool> _confirmSettingsActionAsync(string titleKey, string messageKey, string confirmKey = "ImportSettings")
     {
-        var dialog = new AppWindow(ViewModel)
-        {
-            Title = ViewModel[titleKey], Width = 520, Height = 400,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        };
         var cancel = new Button { Content = ViewModel["Cancel"], MinWidth = 110 };
         var apply = new Button { Content = ViewModel[confirmKey], MinWidth = 110 };
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -611,7 +605,10 @@ public partial class MainWindow : Window
         var panel = new StackPanel { Spacing = 22 };
         panel.Children.Add(new TextBlock { Text = ViewModel[messageKey], TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(buttons);
-        dialog.SetBody(panel);
+        var dialog = new AppDialogWindow(ViewModel, panel)
+        {
+            Title = ViewModel[titleKey], Width = 520, Height = 400,
+        };
         cancel.Click += (_, _) => dialog.Close(false);
         apply.Click += (_, _) => dialog.Close(true);
         return dialog.ShowDialog<bool>(this);
@@ -623,7 +620,7 @@ public partial class MainWindow : Window
         if (_emailBusy || _fileLogs is null) return;
         if (!_fileLogs.Enabled)
         {
-            await ShowInformationAsync(ViewModel["EmailLogs"], ViewModel["NoLogs"]);
+            await _showInformationAsync(ViewModel["EmailLogs"], ViewModel["NoLogs"]);
             return;
         }
         _emailBusy = true;
@@ -643,23 +640,23 @@ public partial class MainWindow : Window
             }
             if (!exported)
             {
-                await ShowInformationAsync(ViewModel["EmailLogs"], ViewModel["NoLogs"]);
+                await _showInformationAsync(ViewModel["EmailLogs"], ViewModel["NoLogs"]);
                 return;
             }
             _logger.LogInformation("User exported diagnostic logs");
-            await ShowInformationAsync(ViewModel["EmailLogs"], string.Format(
+            await _showInformationAsync(ViewModel["EmailLogs"], string.Format(
                 System.Globalization.CultureInfo.CurrentCulture, ViewModel["AttachLogs"], file.Name));
-            await OpenEmailAsync(SupportMessage.DebugLogs, file.Name);
+            await _openEmailAsync(SupportMessage.DebugLogs, file.Name);
         }
         catch (Exception exception)
         {
             _logger.LogError(exception, "Diagnostic log export failed");
-            await ShowInformationAsync(ViewModel["EmailLogs"], ViewModel["ExportLogsError"]);
+            await _showInformationAsync(ViewModel["EmailLogs"], ViewModel["ExportLogsError"]);
         }
         finally { _emailBusy = false; }
     }
 
-    private async Task OpenEmailAsync(SupportMessage message, string? attachmentName = null)
+    private async Task _openEmailAsync(SupportMessage message, string? attachmentName = null)
     {
         if (_support is null) return;
         try
@@ -671,11 +668,11 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             _logger.LogWarning(exception, "Could not open the user's email application");
-            await ShowInformationAsync(ViewModel["Feedback"], ViewModel["EmailError"]);
+            await _showInformationAsync(ViewModel["Feedback"], ViewModel["EmailError"]);
         }
     }
 
-    private async Task ShowInformationAsync(string title, string message)
+    private async Task _showInformationAsync(string title, string message)
     {
         var close = new Button
         {
@@ -686,7 +683,7 @@ public partial class MainWindow : Window
         panel.Children.Add(new TextBlock { Text = title, FontSize = 22, FontWeight = FontWeight.Bold });
         panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(close);
-        var dialog = new AppWindow(ViewModel)
+        var dialog = new AppDialogWindow(ViewModel, panel)
         {
             Title = title,
             Icon = Icon,
@@ -694,9 +691,7 @@ public partial class MainWindow : Window
             Height = 500,
             MinWidth = 360,
             MinHeight = 250,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
-        dialog.SetBody(panel);
         close.Click += (_, _) => dialog.Close();
         _logger.LogDebug("Showing {DialogTitle} dialog", title);
         await dialog.ShowDialog(this);
@@ -705,7 +700,7 @@ public partial class MainWindow : Window
     /// <summary>Preserves close-to-tray while allowing native Windows update/session shutdown.</summary>
     private void OnClosing(object? sender, WindowClosingEventArgs eventArgs)
     {
-        SaveWindowPosition();
+        _saveWindowPosition();
         // Restart Manager must finish the desktop lifetime, including tray-only operation.
         if (OperatingSystem.IsWindows() && !eventArgs.IsProgrammatic &&
             eventArgs.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)

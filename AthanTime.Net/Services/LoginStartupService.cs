@@ -15,8 +15,8 @@ public interface ILoginStartupService
 /// <summary>Uses current-user Run, XDG autostart or LaunchAgent entries pointing to the installed executable.</summary>
 public sealed class LoginStartupService : ILoginStartupService
 {
-    private const string WindowsRunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string WindowsValue = "AthanTime";
+    private const string _WINDOWS_RUN_KEY = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string _WINDOWS_VALUE = "AthanTime";
     private readonly string _executable = Environment.ProcessPath ?? "";
     private readonly string _home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -25,10 +25,10 @@ public sealed class LoginStartupService : ILoginStartupService
     {
         if (OperatingSystem.IsWindows())
         {
-            using var key = Registry.CurrentUser.OpenSubKey(WindowsRunKey);
-            return key?.GetValue(WindowsValue) is string;
+            using var key = Registry.CurrentUser.OpenSubKey(_WINDOWS_RUN_KEY);
+            return key?.GetValue(_WINDOWS_VALUE) is string;
         }
-        return File.Exists(EntryPath());
+        return File.Exists(_entryPath());
     }
 
     /// <inheritdoc />
@@ -36,17 +36,17 @@ public sealed class LoginStartupService : ILoginStartupService
     {
         if (OperatingSystem.IsWindows())
         {
-            using var key = Registry.CurrentUser.CreateSubKey(WindowsRunKey);
-            if (enabled) key.SetValue(WindowsValue, BuildWindowsRunValue(Executable()));
-            else key.DeleteValue(WindowsValue, throwOnMissingValue: false);
+            using var key = Registry.CurrentUser.CreateSubKey(_WINDOWS_RUN_KEY);
+            if (enabled) key.SetValue(_WINDOWS_VALUE, BuildWindowsRunValue(_getExecutablePath()));
+            else key.DeleteValue(_WINDOWS_VALUE, throwOnMissingValue: false);
             return;
         }
 
-        var path = EntryPath();
+        var path = _entryPath();
         if (!enabled) { if (File.Exists(path)) File.Delete(path); return; }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, OperatingSystem.IsMacOS()
-            ? BuildMacLaunchAgent(Executable()) : BuildLinuxDesktopEntry(Executable()));
+            ? BuildMacLaunchAgent(_getExecutablePath()) : BuildLinuxDesktopEntry(_getExecutablePath()));
     }
 
     /// <summary>Formats the Linux autostart entry, quoting the executable without invoking a shell.</summary>
@@ -71,7 +71,7 @@ public sealed class LoginStartupService : ILoginStartupService
         + "</string><string>--start-minimized</string></array>"
         + "<key>RunAtLoad</key><true/><key>KeepAlive</key><false/></dict></plist>\n";
 
-    private string Executable()
+    private string _getExecutablePath()
     {
         if (string.IsNullOrWhiteSpace(_executable) || !Path.IsPathFullyQualified(_executable)
             || _executable.IndexOfAny(['\r', '\n']) >= 0
@@ -81,7 +81,7 @@ public sealed class LoginStartupService : ILoginStartupService
         return _executable;
     }
 
-    private string EntryPath()
+    private string _entryPath()
     {
         if (string.IsNullOrWhiteSpace(_home)) throw new InvalidOperationException("User profile is unavailable.");
         if (OperatingSystem.IsMacOS())

@@ -65,24 +65,24 @@ public partial class App : Application
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _activationLifetime ??= this.TryGetFeature<IActivatableLifetime>();
-            if (_activationLifetime is not null) _activationLifetime.Activated += OnApplicationActivated;
+            if (_activationLifetime is not null) _activationLifetime.Activated += _onApplicationActivated;
             _window = _createWindow();
-            _window.ViewModel.PrayerDue += (_, alert) => ShowPrayerAlert(alert);
-            _window.ViewModel.TextAdhkarChanged += (_, text) => ShowTextAdhkar(text);
-            _window.ViewModel.MovementBreakChanged += (_, text) => ShowMovementBreak(text);
+            _window.ViewModel.PrayerDue += (_, alert) => _showPrayerAlert(alert);
+            _window.ViewModel.TextAdhkarChanged += (_, text) => _showTextAdhkar(text);
+            _window.ViewModel.MovementBreakChanged += (_, text) => _showMovementBreak(text);
             _window.ViewModel.NewReleaseAvailable += (_, release) => _window.ShowUpdateNotice(release);
             _window.ViewModel.NotificationsPausedChanged += (_, _) => { _notification?.Close(); _textAdhkarWindow?.Close(); };
             desktop.MainWindow = _window;
-            CreateTrayIcon();
+            _createTrayIcon();
             _window.PrepareStartupVisibility(_window.ViewModel.StartMinimized || Environment.GetCommandLineArgs().Contains(
                 "--start-minimized", StringComparer.OrdinalIgnoreCase), Environment.GetCommandLineArgs().Contains(
                 "--show-window", StringComparer.OrdinalIgnoreCase));
-            _window.Opened += OnMainWindowOpened;
+            _window.Opened += _onMainWindowOpened;
             _window.ViewModel.Start();
             desktop.Exit += (_, _) =>
             {
                 _exiting = true;
-                if (_activationLifetime is not null) _activationLifetime.Activated -= OnApplicationActivated;
+                if (_activationLifetime is not null) _activationLifetime.Activated -= _onApplicationActivated;
                 _singleInstance?.StopActivationListener();
                 _trayIcon?.Dispose();
                 _window.ViewModel.Dispose();
@@ -98,18 +98,18 @@ public partial class App : Application
     }
 
     /// <summary>Creates the native tray icon with pause and independent reminder controls.</summary>
-    private void CreateTrayIcon()
+    private void _createTrayIcon()
     {
         if (_window is null)
             return;
 
         var show = new NativeMenuItem(_window.ViewModel.TrayShowLabel);
-        show.Click += (_, _) => ShowWindow();
+        show.Click += (_, _) => _showWindow();
         var exit = new NativeMenuItem(_window.ViewModel.TrayExitLabel);
         exit.Click += async (_, _) =>
         {
             _logger.LogInformation("Exit requested from tray menu");
-            ShowWindow();
+            _showWindow();
             await _window.RequestExitAsync();
         };
 
@@ -177,7 +177,7 @@ public partial class App : Application
             Menu = menu,
             IsVisible = true
         };
-        _trayIcon.Clicked += (_, _) => ShowWindow();
+        _trayIcon.Clicked += (_, _) => _showWindow();
         _window.ViewModel.TrayTextChanged += (_, value) =>
         {
             _trayIcon.ToolTipText = value;
@@ -197,9 +197,9 @@ public partial class App : Application
     }
 
     /// <summary>Connects activation and installer shutdown after the initial window opening/startup hiding.</summary>
-    private void OnMainWindowOpened(object? sender, EventArgs args)
+    private void _onMainWindowOpened(object? sender, EventArgs args)
     {
-        _window!.Opened -= OnMainWindowOpened;
+        _window!.Opened -= _onMainWindowOpened;
         _mainWindowOpened = true;
         _singleInstance?.RegisterShutdownHandler(() => Dispatcher.UIThread.Post(() =>
         {
@@ -209,16 +209,16 @@ public partial class App : Application
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.Shutdown();
         }));
         // Register after the first Opened/start-minimized handlers; an early duplicate is coalesced until now.
-        _singleInstance?.RegisterActivationHandler(QueueWindowActivation,
+        _singleInstance?.RegisterActivationHandler(_queueWindowActivation,
             exception => _logger.LogWarning(exception, "The single-instance activation channel is unavailable"));
         if (_reopenPending)
         {
             _reopenPending = false;
-            QueueWindowActivation();
+            _queueWindowActivation();
         }
     }
 
-    private void OnApplicationActivated(object? sender, ActivatedEventArgs args) => HandleApplicationActivation(args.Kind);
+    private void _onApplicationActivated(object? sender, ActivatedEventArgs args) => HandleApplicationActivation(args.Kind);
 
     /// <summary>Handles shell reopen requests, including those received before the first window opening; other activation kinds are ignored.</summary>
     public void HandleApplicationActivation(ActivationKind kind)
@@ -230,23 +230,23 @@ public partial class App : Application
         }
         if (_exiting || kind != ActivationKind.Reopen) return;
         if (!_mainWindowOpened) { _reopenPending = true; return; }
-        QueueWindowActivation();
+        _queueWindowActivation();
     }
 
-    private void QueueWindowActivation() => Dispatcher.UIThread.Post(() =>
+    private void _queueWindowActivation() => Dispatcher.UIThread.Post(() =>
         {
             if (_exiting) return;
             _logger.LogInformation("Restoring the main window for an application activation request");
             try
             {
                 _activationLifetime?.TryLeaveBackground();
-                ShowWindow();
+                _showWindow();
             }
             catch (Exception exception) { _logger.LogError(exception, "The main window could not be restored"); }
         });
 
     /// <summary>Restores and activates the main application window.</summary>
-    private void ShowWindow()
+    private void _showWindow()
     {
         if (_window is null || _exiting)
             return;
@@ -255,7 +255,7 @@ public partial class App : Application
     }
 
     /// <summary>Shows a localized prayer or sunrise reminder with the shared window appearance.</summary>
-    private void ShowPrayerAlert(PrayerAlert alert)
+    private void _showPrayerAlert(PrayerAlert alert)
     {
         if (_window is null) return;
         _window.ViewModel.DismissTextAdhkar();
@@ -277,7 +277,7 @@ public partial class App : Application
         _logger.LogDebug("Displayed {Moment} prayer or sunrise notification", alert.Moment);
     }
 
-    private void ShowTextAdhkar(string? text)
+    private void _showTextAdhkar(string? text)
     {
         // Clear the reference first so a timer-driven close does not restart the pause twice.
         var previous = _textAdhkarWindow;
@@ -297,7 +297,7 @@ public partial class App : Application
         _logger.LogDebug("Displayed a text Adhkar reminder");
     }
 
-    private void ShowMovementBreak(string? text)
+    private void _showMovementBreak(string? text)
     {
         var previous = _movementWindow;
         _movementWindow = null;

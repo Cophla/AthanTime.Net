@@ -3,13 +3,13 @@
 All runtime and development dependencies are free to use; the project needs no paid service, API key, or proprietary runtime component.
 
 - Avalonia UI packages: MIT license — <https://github.com/AvaloniaUI/Avalonia>
-- SkiaSharp: MIT license with bundled native third-party notices — <https://github.com/mono/SkiaSharp>. Avalonia resolves SkiaSharp 3.119.4 for the app. The development-only IconBuilder uses SkiaSharp 4.158.0 and adds no SVG renderer dependency to the app.
+- SkiaSharp: MIT license with bundled native third-party notices — <https://github.com/mono/SkiaSharp>. Avalonia resolves SkiaSharp 3.119.4 for the app. The development-only IconBuilder uses SkiaSharp 4.159.0 and adds no SVG renderer dependency to the app.
 - Inter through `Avalonia.Fonts.Inter`: SIL Open Font License 1.1.
 - Adhan 0.9.0 prayer-time library: MIT license. The [pinned source and rounding patch](ThirdParty/Adhan/README.md) build with the app. The license ships as `licenses/ADHAN-LICENSE.txt`.
 - Noda Time 3.3.7: Apache-2.0 license — <https://github.com/nodatime/nodatime>. The license ships in `licenses/NODATIME-LICENSE.txt`. Its embedded IANA TZDB supplies offline civil-time and recurring seasonal rules on every OS; IANA time-zone data is public domain (<https://www.iana.org/time-zones>).
 - SoundFlow 1.4.2: MIT license — <https://github.com/LSXPrime/SoundFlow>. Its NuGet package supplies native miniaudio (MIT/Unlicense); its LICENSE.md and SOUNDFLOW-THIRD-PARTY-NOTICES.txt are copied to `licenses/` in build and publish output. No optional FFmpeg or MIDI extensions are used.
 - Microsoft.Extensions hosting, configuration, logging, and dependency injection: MIT license — <https://github.com/dotnet/runtime>
-- Microsoft.Data.Sqlite 11.0.0: MIT license — <https://github.com/dotnet/efcore>. SQLitePCLRaw 3.0.5: Apache-2.0 — <https://github.com/ericsink/SQLitePCL.raw>. Its default bundle uses the public NuGet package SQLite 3.53.4 for native `e_sqlite3` on Windows, Linux and macOS; no system SQLite, paid build service or account is needed. SQLite is public domain — <https://sqlite.org/copyright.html>. The provider, wrapper and native-library notices ship in `licenses/SQLITE-NOTICES.txt`.
+- Microsoft.Data.Sqlite 11.0.1: MIT license — <https://github.com/dotnet/efcore>. SQLitePCLRaw 3.0.5: Apache-2.0 — <https://github.com/ericsink/SQLitePCL.raw>. Its default bundle uses the public NuGet package SQLite 3.53.4 for native `e_sqlite3` on Windows, Linux and macOS; no system SQLite, paid build service or account is needed. SQLite is public domain — <https://sqlite.org/copyright.html>. The provider, wrapper and native-library notices ship in `licenses/SQLITE-NOTICES.txt`.
 - Serilog and its file/configuration/hosting integrations: Apache-2.0 license — <https://github.com/serilog/serilog>
 - xUnit.net v3 and Microsoft Testing Platform integration: Apache-2.0/MIT licensed — <https://github.com/xunit/xunit>
 - Xunit.DependencyInjection: MIT license — <https://github.com/pengweiqhca/Xunit.DependencyInjection>
@@ -32,4 +32,48 @@ applied to the former Alhamdulillah clip only. That removed clip was converted f
 previously bundled Commons MP3 transcode using the MIT-licensed OggVorbisEncoder
 tool, which is not shipped with the app.
 
-CC0 deed: <https://creativecommons.org/publicdomain/zero/1.0/>. Arabic Adhkar phrases are sourced in `Data/default-adhkar.json`; localized meanings are short project-authored paraphrases, not published scripture translations.
+CC0 deed: <https://creativecommons.org/publicdomain/zero/1.0/>.
+
+## Bundled Adhkar
+
+Morning and evening Arabic texts, their repetition counts, and selected
+General recitations come from the
+[HisnElMuslim JSON transcription](https://github.com/asellam/HisnElMuslim)
+of Sa‘id ibn Ali ibn Wahf al-Qahtani's *Hisnul Muslim*. The
+[source file](https://raw.githubusercontent.com/asellam/HisnElMuslim/master/hisn.json)
+downloaded 2026-12-14 had SHA-256
+`b30a448ef40184b0422c40bd3c372bf2b25bfb5b0539fd3699e6b4fba9459d80`.
+The app includes the morning and evening chapters and six recitations selected
+from the chapters on seeking forgiveness and the merits of remembrance.
+Shared morning and evening texts are stored once, with punctuation standardized
+where the recitation is identical. The General selections extract the words to
+recite from their surrounding narration. Each entry in
+`AthanTime.Net/Data/default-adhkar.json` lists a source reference. Meanings are
+concise project-authored paraphrases in all eight app languages. Compare the
+[start of the morning and evening chapter](https://sunnah.com/hisn/75),
+[seeking forgiveness](https://sunnah.com/hisn:250), and
+[merits of remembrance](https://sunnah.com/hisn:256).
+
+### HisnElMuslim transcription license
+
+MIT License
+
+Copyright (c) 2021 Abdellah SELLAM
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

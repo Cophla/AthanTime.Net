@@ -6,6 +6,52 @@ namespace AthanTime.Tests;
 public sealed class InstallerPlanTests
 {
     [Theory]
+    [InlineData(BuildHost.Windows, "win-x64", "powershell.exe", "windows", "build-installer.ps1")]
+    [InlineData(BuildHost.Linux, "linux-arm64", "bash", "linux", "build-deb.sh")]
+    [InlineData(BuildHost.MacOS, "osx-arm64", "bash", "macos", "build-app.sh")]
+    public async Task InjectedNativeRunnerReceivesTheSelectedPlatformRecipe(
+        BuildHost host, string runtime, string program, string platform, string recipe)
+    {
+        var root = Directory.CreateTempSubdirectory("athan-test-build-");
+        try
+        {
+            var plan = InstallerPlan.Create("native", runtime, "1.2.3-beta.1", host);
+            var output = Path.Combine(root.FullName, plan.FileName);
+            var script = Path.Combine(root.FullName, "packaging", platform, recipe);
+            var compiler = Path.Combine(root.FullName, "makensis.exe");
+            var compilerLookups = 0;
+            var invocations = new List<(string Command, string[] Arguments, string Folder)>();
+            var build = new InstallerBuild((command, arguments, folder) =>
+            {
+                invocations.Add((command, arguments.ToArray(), folder));
+                File.WriteAllText(output, "test package");
+                return 0;
+            }, path =>
+            {
+                compilerLookups++;
+                Assert.Equal(Path.Combine(root.FullName, "artifacts", "tools"), path);
+                return Task.FromResult(compiler);
+            }, TextWriter.Null);
+
+            Assert.Equal(0, await build.ExecuteAsync(plan, root.FullName, output));
+
+            var invocation = Assert.Single(invocations);
+            Assert.Equal(program, invocation.Command);
+            Assert.Equal(root.FullName, invocation.Folder);
+            string[] expected = host switch
+            {
+                BuildHost.Windows => ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Version", plan.Version, "-NsisCompiler", compiler],
+                BuildHost.Linux => [script, plan.Version, "arm64"],
+                _ => [script, plan.Version, "osx-arm64"]
+            };
+            Assert.Equal(expected, invocation.Arguments);
+            Assert.Equal(host == BuildHost.Windows ? 1 : 0, compilerLookups);
+            Assert.Equal("test package", File.ReadAllText(output));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Theory]
     [InlineData(BuildHost.Windows, "win-x64", "AthanTime-1.2.3-Windows-x64-Setup.exe")]
     [InlineData(BuildHost.Linux, "linux-x64", "AthanTime-1.2.3-Linux-x64.deb")]
     [InlineData(BuildHost.Linux, "linux-arm64", "AthanTime-1.2.3-Linux-arm64.deb")]

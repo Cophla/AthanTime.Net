@@ -16,7 +16,7 @@ public interface IPrayerConventionRepository
 /// <inheritdoc />
 public sealed class PrayerConventionRepository : IPrayerConventionRepository
 {
-    private const string ResourceName = "AthanTime.Net.Data.prayer-conventions.json";
+    private const string _RESOURCE_NAME = "AthanTime.Net.Data.prayer-conventions.json";
     private readonly PrayerConventionData _data;
     private readonly ILogger<PrayerConventionRepository> _logger;
 
@@ -24,7 +24,7 @@ public sealed class PrayerConventionRepository : IPrayerConventionRepository
     public PrayerConventionRepository(ILogger<PrayerConventionRepository> logger)
     {
         _logger = logger;
-        _data = Load();
+        _data = _load();
     }
 
     /// <inheritdoc />
@@ -41,10 +41,10 @@ public sealed class PrayerConventionRepository : IPrayerConventionRepository
             rule.AsrJuristic, rule.HighLatitudeRule, rule.Reference);
     }
 
-    private PrayerConventionData Load()
+    private PrayerConventionData _load()
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidOperationException($"Embedded resource '{ResourceName}' was not found.");
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(_RESOURCE_NAME)
+            ?? throw new InvalidOperationException($"Embedded resource '{_RESOURCE_NAME}' was not found.");
         var options = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true,

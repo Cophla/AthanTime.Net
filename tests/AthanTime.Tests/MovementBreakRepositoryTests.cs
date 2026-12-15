@@ -14,6 +14,37 @@ public sealed class MovementBreakRepositoryTests : IDisposable
     private MovementBreakRepository Store => new(DatabasePath, SeedPath);
 
     [Fact]
+    public void FreshStartupUsesBundledIdeasAndFirstSaveCreatesTheDatabase()
+    {
+        var preferences = Store.LoadForStartup();
+        Assert.False(preferences.Enabled);
+        Assert.Equal(8, preferences.Practices.Count);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_directory));
+
+        preferences.Enabled = true;
+        preferences.Practices.Clear();
+        Store.Save(preferences);
+
+        Assert.True(File.Exists(DatabasePath));
+        var restarted = Store.LoadForStartup();
+        Assert.True(restarted.Enabled);
+        Assert.Empty(restarted.Practices);
+    }
+
+    [Fact]
+    public void StartupReportsDirectoryAtDatabasePathWithoutChangingItsContents()
+    {
+        Directory.CreateDirectory(DatabasePath);
+        var marker = Path.Combine(DatabasePath, "keep.txt");
+        File.WriteAllText(marker, "keep");
+
+        Assert.Throws<IOException>(() => Store.LoadForStartup());
+
+        Assert.Equal("keep", File.ReadAllText(Assert.Single(Directory.EnumerateFiles(DatabasePath))));
+        Assert.Single(Directory.EnumerateFileSystemEntries(_directory));
+    }
+
+    [Fact]
     public void NewDatabaseSeedsEightOriginalSuggestionsInEverySupportedLanguage()
     {
         var preferences = Store.Load();
@@ -53,7 +84,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
     [Fact]
     public async Task LegacyDatabaseAddsTranslationOrderWithoutLosingCustomData()
     {
-        Execute("""
+        _execute("""
             CREATE TABLE movement_settings (
                 id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL,
                 interval_minutes INTEGER NOT NULL, display_seconds INTEGER NOT NULL);
@@ -81,7 +112,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
             Assert.Equal(new[] { "fr", "ar" }, practice.Texts.Keys);
             Assert.Equal("Texte original", practice.GetText("de"));
         }
-        Assert.Equal(1L, Scalar("SELECT count(*) FROM pragma_table_info('movement_texts') WHERE name='position'"));
+        Assert.Equal(1L, _scalar("SELECT count(*) FROM pragma_table_info('movement_texts') WHERE name='position'"));
 
         Store.Save(snapshots[0]);
         Assert.Equal("Texte original", Store.Load().Practices.Single().GetText("de"));
@@ -152,7 +183,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
     public void FutureSchemaIsNeitherReadNorDowngraded()
     {
         Store.Load();
-        Execute("PRAGMA user_version=99");
+        _execute("PRAGMA user_version=99");
         var before = File.ReadAllBytes(DatabasePath);
         Assert.Throws<InvalidDataException>(() => Store.Load());
         Assert.Throws<InvalidDataException>(() => Store.Save(new MovementBreakPreferences()));
@@ -163,7 +194,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
     public void FailedWriteRollsBackBothPreferencesAndTexts()
     {
         var original = Store.Load();
-        Execute("CREATE TRIGGER reject_edits BEFORE INSERT ON movement_practices BEGIN SELECT RAISE(ABORT,'fixture failure'); END");
+        _execute("CREATE TRIGGER reject_edits BEFORE INSERT ON movement_practices BEGIN SELECT RAISE(ABORT,'fixture failure'); END");
         Assert.Throws<SqliteException>(() => Store.Save(new MovementBreakPreferences
         {
             Enabled = true, IntervalMinutes = 60,
@@ -200,7 +231,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
     [Fact]
     public void UnknownUnversionedDatabaseIsPreserved()
     {
-        Execute("CREATE TABLE unrelated(value TEXT); INSERT INTO unrelated VALUES('keep')");
+        _execute("CREATE TABLE unrelated(value TEXT); INSERT INTO unrelated VALUES('keep')");
         var before = File.ReadAllBytes(DatabasePath);
         Assert.Throws<InvalidDataException>(() => Store.Load());
         Assert.Throws<InvalidDataException>(() => Store.Save(new MovementBreakPreferences()));
@@ -211,7 +242,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
     public void CorruptSavedTextIsBoundedAndReportedInsteadOfSilentlyReplacingIt()
     {
         Store.Load();
-        Execute("UPDATE movement_texts SET text='" + new string('x', 1001) + "' WHERE practice_id='walk' AND language='en'");
+        _execute("UPDATE movement_texts SET text='" + new string('x', 1001) + "' WHERE practice_id='walk' AND language='en'");
         var before = File.ReadAllBytes(DatabasePath);
         Assert.Throws<InvalidDataException>(() => Store.Load());
         Assert.Equal(before, File.ReadAllBytes(DatabasePath));
@@ -221,7 +252,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
     public void MalformedSavedTimingIsReportedAsInvalidDataWithoutWriting()
     {
         Store.Load();
-        Execute("UPDATE movement_settings SET interval_minutes=9223372036854775807 WHERE id=1");
+        _execute("UPDATE movement_settings SET interval_minutes=9223372036854775807 WHERE id=1");
         var before = File.ReadAllBytes(DatabasePath);
         Assert.Throws<InvalidDataException>(() => Store.Load());
         Assert.Equal(before, File.ReadAllBytes(DatabasePath));
@@ -233,7 +264,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
     public void MalformedSavedOrderIsReportedWithoutReplacingUserData(string sql)
     {
         Store.Load();
-        Execute(sql);
+        _execute(sql);
         var before = File.ReadAllBytes(DatabasePath);
         Assert.Throws<InvalidDataException>(() => Store.Load());
         Assert.Equal(before, File.ReadAllBytes(DatabasePath));
@@ -364,7 +395,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
         if (directoryLink) Directory.Delete(link); else File.Delete(link);
     }
 
-    private void Execute(string sql)
+    private void _execute(string sql)
     {
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString());
         connection.Open();
@@ -373,7 +404,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
         command.ExecuteNonQuery();
     }
 
-    private long Scalar(string sql)
+    private long _scalar(string sql)
     {
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString());
         connection.Open();

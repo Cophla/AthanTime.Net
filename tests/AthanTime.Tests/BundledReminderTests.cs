@@ -1,3 +1,4 @@
+using AthanTime.Net.Models;
 using AthanTime.Net.Services;
 using AthanTime.Net.ViewModels;
 using Serilog.Core;
@@ -23,7 +24,7 @@ public sealed class BundledReminderTests(DefaultAdhkarRepository defaults, UiTes
         var alerts = new List<PrayerAlert>();
         vm.PrayerDue += (_, alert) => alerts.Add(alert);
         vm.Tick();
-        AdvanceSeconds(vm, 3);
+        _advanceSeconds(vm, 3);
         Assert.Empty(alerts);
         vm.ConfirmLocation();
         var saves = harness.Settings.Saves;
@@ -31,7 +32,7 @@ public sealed class BundledReminderTests(DefaultAdhkarRepository defaults, UiTes
         Assert.Equal(saves, harness.Settings.Saves);
         vm.Tick();
         Assert.Empty(alerts);
-        AdvanceSeconds(vm, 59);
+        _advanceSeconds(vm, 59);
         Assert.Single(alerts);
         Assert.Equal(PrayerAlertMoment.After, alerts[0].Moment);
         Assert.False(harness.Settings.Value.LocationNeedsConfirmation);
@@ -67,16 +68,56 @@ public sealed class BundledReminderTests(DefaultAdhkarRepository defaults, UiTes
     [InlineData("de")]
     [InlineData("id")]
     [InlineData("ur")]
-    public void EveryLanguageHasMorningEveningAndGeneralTexts(string language)
+    public void HisnulMuslimReadingsRetainOrderCountsAndLocalizedMeanings(string language)
     {
-        var morning = defaults.GetTexts(language.ToUpperInvariant(), 8);
-        var evening = defaults.GetTexts(language, 18);
-        var general = defaults.GetTexts(language, 13);
-        Assert.Equal(5, morning.Count);
-        Assert.Equal(5, evening.Count);
-        Assert.Equal(4, general.Count);
-        Assert.All(morning.Concat(evening), text => Assert.Contains('\n', text));
-        Assert.NotEqual(morning[0], evening[0]);
+        var morning = defaults.GetTexts(language.ToUpperInvariant(), AdhkarCategory.Morning).ToArray();
+        var evening = defaults.GetTexts(language, AdhkarCategory.Evening).ToArray();
+        var general = defaults.GetTexts(language, AdhkarCategory.General).ToArray();
+        Assert.Equal(24, morning.Length);
+        Assert.Equal(22, evening.Length);
+        Assert.Equal(10, general.Length);
+        using var stream = typeof(DefaultAdhkarRepository).Assembly.GetManifestResourceStream("AthanTime.Net.Data.default-adhkar.json")!;
+        using var catalog = System.Text.Json.JsonDocument.Parse(stream);
+        var entries = catalog.RootElement.GetProperty("entries").EnumerateArray().ToArray();
+        foreach (var entry in entries)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(entry.GetProperty("source").GetString()));
+            var meanings = entry.GetProperty("meanings");
+            Assert.Equal(new[] { "ar", "de", "en", "es", "fr", "id", "tr", "ur" },
+                meanings.EnumerateObject().Select(meaning => meaning.Name).Order(StringComparer.Ordinal));
+            Assert.All(meanings.EnumerateObject(), meaning => Assert.False(string.IsNullOrWhiteSpace(meaning.Value.GetString())));
+        }
+        Assert.Equal(15, morning.Intersect(evening, StringComparer.Ordinal).Count());
+        Assert.Contains("وَإِلَيْكَ النُّشُورُ", morning[4]);
+        Assert.Contains("وَإِلَيْكَ المَصِيرُ", evening[4]);
+        Assert.EndsWith("×3", morning[2]);
+        Assert.EndsWith("×100", evening[17]);
+        Assert.Contains("أَعُوذُ بِكَلِمَاتِ اللَّهِ", evening[^2]);
+        Assert.Contains("أَسْتَغْفِرُ اللَّهَ العَظِيمَ", general[4]);
+        Assert.Contains("لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", general[7]);
+        Assert.Contains("وَعَافِنِي وَارْزُقْنِي", general[8]);
+        Assert.Equal(10, general.Distinct(StringComparer.Ordinal).Count());
+        Assert.Empty(general.Intersect(morning.Concat(evening), StringComparer.Ordinal));
+        Assert.Empty(defaults.GetTexts(language, AdhkarCategory.Travel));
+        checkOrder("morning", morning);
+        checkOrder("evening", evening);
+        checkOrder("any", general);
+
+        void checkOrder(string period, string[] readings)
+        {
+            var expected = entries.Where(entry =>
+            {
+                var value = entry.GetProperty("period").GetString();
+                return value == period || (period != "any" && value == "daily");
+            }).Select(entry =>
+            {
+                var meaning = entry.GetProperty("meanings").GetProperty(language).GetString();
+                var text = entry.GetProperty("arabic").GetString() + "\n" + meaning;
+                return entry.TryGetProperty("repeats", out var repeats) && repeats.GetInt32() > 1
+                    ? text + FormattableString.Invariant($"\n×{repeats.GetInt32()}") : text;
+            });
+            Assert.Equal(expected, readings);
+        }
     }
 
     [Fact]
@@ -92,12 +133,12 @@ public sealed class BundledReminderTests(DefaultAdhkarRepository defaults, UiTes
         Assert.True(vm.NotificationsPaused);
         // Ordinary timer ticks preserve intervals; a sleep-sized gap intentionally restarts them.
         vm.Tick();
-        AdvanceSeconds(vm, 60);
+        _advanceSeconds(vm, 60);
         Assert.DoesNotContain(shown, text => text is not null);
-        AdvanceSeconds(vm, 60);
+        _advanceSeconds(vm, 60);
         Assert.False(vm.NotificationsPaused);
         Assert.Null(harness.Settings.Value.NotificationsPausedUntilUtc);
-        AdvanceSeconds(vm, 60);
+        _advanceSeconds(vm, 60);
         Assert.Contains(shown, text => text is not null);
     });
 
@@ -116,7 +157,7 @@ public sealed class BundledReminderTests(DefaultAdhkarRepository defaults, UiTes
         Assert.Equal(LogEventLevel.Information, levelSwitch.MinimumLevel);
     });
 
-    private void AdvanceSeconds(MainViewModel vm, int seconds)
+    private void _advanceSeconds(MainViewModel vm, int seconds)
     {
         for (var second = 0; second < seconds; second++)
         {

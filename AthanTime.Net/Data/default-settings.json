@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "locationId": "geonames-276781",
   "language": "en",
   "locationNeedsConfirmation": false,
@@ -37,5 +37,5 @@
   "savedLocations": [],
   "audioVolume": 80,
   "adhkar": { "enabled": false, "randomOrder": false, "intervalMinutes": 30, "audioFiles": ["bundled:takbeer"] },
-  "textAdhkar": { "enabled": false, "displaySeconds": 5, "pauseMinutes": 30, "texts": [] }
+  "textAdhkar": { "enabled": false, "displaySeconds": 5, "pauseMinutes": 30 }
 }

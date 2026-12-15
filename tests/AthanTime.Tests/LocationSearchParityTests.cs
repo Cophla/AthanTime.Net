@@ -50,9 +50,9 @@ public sealed class LocationSearchParityTests(ILocationRepository locations)
     [InlineData("London", "unknown")]
     public void Search_PreservesPreviousResults(string query, string language)
     {
-        var needle = Normalize(query);
+        var needle = _normalize(query);
         var expected = needle.Length < 2 ? [] : _reference.Value
-            .Select(x => (Location: x, Rank: Rank(x, needle, language)))
+            .Select(x => (Location: x, Rank: _rank(x, needle, language)))
             .Where(x => x.Rank < 4).OrderBy(x => x.Rank).ThenByDescending(x => x.Location.Population)
             .Take(30).Select(x => x.Location.Id).ToArray();
         Assert.Equal(expected, locations.Search(query, language).Select(x => x.Id).ToArray());
@@ -126,19 +126,19 @@ public sealed class LocationSearchParityTests(ILocationRepository locations)
         Assert.All(results, result => Assert.Contains(result, x => x.City == "Beirut"));
     }
 
-    private static int Rank(LocationInfo location, string needle, string language)
+    private static int _rank(LocationInfo location, string needle, string language)
     {
-        var city = Normalize(location.Name(language));
-        var country = Normalize(location.CountryName(language));
+        var city = _normalize(location.Name(language));
+        var country = _normalize(location.CountryName(language));
         if (city.Equals(needle, StringComparison.OrdinalIgnoreCase) || country.Equals(needle, StringComparison.OrdinalIgnoreCase)
             || location.CountryCode.Equals(needle, StringComparison.OrdinalIgnoreCase)) return 0;
         if (city.StartsWith(needle, StringComparison.OrdinalIgnoreCase) || country.StartsWith(needle, StringComparison.OrdinalIgnoreCase)) return 1;
         if (city.Contains(needle, StringComparison.OrdinalIgnoreCase) || country.Contains(needle, StringComparison.OrdinalIgnoreCase)) return 2;
         return (location.Names?.Values ?? []).Concat(location.CountryNames?.Values ?? [])
-            .Any(x => Normalize(x).Contains(needle, StringComparison.OrdinalIgnoreCase)) ? 3 : 4;
+            .Any(x => _normalize(x).Contains(needle, StringComparison.OrdinalIgnoreCase)) ? 3 : 4;
     }
 
-    private static string Normalize(string value)
+    private static string _normalize(string value)
     {
         var builder = new StringBuilder();
         foreach (var ch in value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD))

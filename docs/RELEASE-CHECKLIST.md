@@ -1,12 +1,19 @@
 # Release checklist
 
-Published baseline: **v1.0.2-beta.16**. Its existing release and downloaded assets
-are preserved. See the [published release](https://github.com/Cophla/AthanTime.Net/releases/tag/v1.0.2-beta.16)
+Published baseline: **v1.0.2-beta.17**. Its existing release and downloaded assets
+are preserved. See the [published release](https://github.com/Cophla/AthanTime.Net/releases/tag/v1.0.2-beta.17)
 for its current description and downloads.
 Before any commit or GitHub mutation, obtain confirmation of the reviewed proposal
 under [AGENTS.md](../AGENTS.md#working-rules). Never reuse earlier publication
 authorization for a later description edit or replacement binary.
 The native desktop, signing and recording-rights limits below remain applicable.
+
+For [beta.18](releases/v1.0.2-beta.18.md), verify all three bundled Adhkar
+collections in eight languages, overlap scheduling, and inactive Travel
+data in legacy backups. Check the first-run startup path and confirm
+newer settings schemas preserve both current profile and backup files.
+Verify that the self-contained runtime in all five portable ZIPs and Windows
+Setup is .NET 11.0.1, the December security update.
 
 The [beta.16 release](releases/v1.0.2-beta.16.md) adds movement breaks, central
 backups, reading highlights and a factory reset. Preserve the published assets.

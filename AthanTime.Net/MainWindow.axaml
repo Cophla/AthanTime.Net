@@ -558,14 +558,44 @@
                 <TabItem Header="{Binding [TextAdhkar]}">
                   <StackPanel Spacing="10" Margin="0,12">
                     <TextBlock Text="{Binding [BundledAdhkarCaption]}" Classes="caption" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding DefaultAdhkarPreview}" TextWrapping="Wrap" MaxHeight="230" />
-                    <TextBlock Text="{Binding [TextAdhkarHelp]}" Classes="caption" />
-                    <Button Name="TestTextAdhkarButton" Content="{Binding [Test]}" Click="OnTestTextAdhkar" HorizontalAlignment="Left" />
+                    <Expander Name="MorningAdhkarSection" Header="{Binding [MorningAdhkar]}" IsExpanded="{Binding IsMorningAdhkarExpanded}">
+                      <TextBlock Text="{Binding MorningAdhkarReading}" TextWrapping="Wrap" />
+                    </Expander>
+                    <Expander Name="EveningAdhkarSection" Header="{Binding [EveningAdhkar]}" IsExpanded="{Binding IsEveningAdhkarExpanded}">
+                      <TextBlock Text="{Binding EveningAdhkarReading}" TextWrapping="Wrap" />
+                    </Expander>
+                    <Expander Name="GeneralAdhkarSection" Header="{Binding [GeneralAdhkar]}" IsExpanded="{Binding IsGeneralAdhkarExpanded}">
+                      <TextBlock Text="{Binding GeneralAdhkarReading}" TextWrapping="Wrap" />
+                    </Expander>
                     <CheckBox Content="{Binding [EnableTextAdhkar]}" IsChecked="{Binding TextAdhkarEnabled}" />
+                    <TextBlock Text="{Binding [TextAdhkarHelp]}" Classes="caption" />
                     <TextBlock Text="{Binding [DisplaySeconds]}" />
                     <NumericUpDown Minimum="5" Maximum="600" Value="{Binding TextAdhkarDisplaySeconds}" Width="120" HorizontalAlignment="Left" />
                     <TextBlock Text="{Binding [PauseMinutes]}" />
                     <NumericUpDown Minimum="1" Maximum="1440" Value="{Binding TextAdhkarPauseMinutes}" Width="120" HorizontalAlignment="Left" />
+                    <TextBlock Text="{Binding [AdhkarCategory]}" />
+                    <ComboBox Name="AdhkarCategorySelector" ItemsSource="{Binding AdhkarCategories}"
+                              SelectedItem="{Binding SelectedAdhkarCategory}" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name="{Binding [AdhkarCategory]}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <CheckBox Content="{Binding [AdhkarCategoryEnabled]}" IsChecked="{Binding AdhkarCategoryEnabled}" />
+                    <WrapPanel IsEnabled="{Binding AdhkarCategoryEnabled}">
+                      <StackPanel Spacing="4" Margin="0,0,12,4">
+                        <TextBlock Text="{Binding [AdhkarScheduleStart]}" />
+                        <TimePicker Name="AdhkarStartPicker" SelectedTime="{Binding AdhkarStartTime}" ClockIdentifier="24HourClock"
+                                    FlowDirection="LeftToRight" AutomationProperties.Name="{Binding [AdhkarScheduleStart]}" />
+                      </StackPanel>
+                      <StackPanel Spacing="4" Margin="0,0,12,4">
+                        <TextBlock Text="{Binding [AdhkarScheduleEnd]}" />
+                        <TimePicker Name="AdhkarEndPicker" SelectedTime="{Binding AdhkarEndTime}" ClockIdentifier="24HourClock"
+                                    FlowDirection="LeftToRight" AutomationProperties.Name="{Binding [AdhkarScheduleEnd]}" />
+                      </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding [AdhkarScheduleHelp]}" Classes="caption" />
+                    <Button Name="TestTextAdhkarButton" Content="{Binding [Test]}" Click="OnTestTextAdhkar" HorizontalAlignment="Left" />
                     <ListBox Name="TextAdhkarSelector" ItemsSource="{Binding AdhkarTexts}" SelectedItem="{Binding SelectedAdhkarText}" MinHeight="100" MaxHeight="180">
                       <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ListBox.ItemTemplate>
                     </ListBox>

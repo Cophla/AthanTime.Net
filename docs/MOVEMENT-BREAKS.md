@@ -41,8 +41,9 @@ characters in each language's instruction. An empty list stays empty after resta
 Instructions, translations and movement settings are stored offline in
 `movement-reminders.db` inside the current OS user's AthanTime app-data directory,
 resolved through .NET special-folder APIs. This writable file is separate from the
-bundled read-only city database. `Data/movement-breaks.json` seeds original default
-ideas only when a movement database is first created; it does not overwrite edits.
+bundled read-only city database. On a fresh profile the app reads the bundled
+ideas at startup and creates the movement database when you first save changes.
+Saved movement settings and ideas load at subsequent startups.
 An early development database without stored translation order is upgraded
 automatically and transactionally, preserving its settings and custom ideas.
 

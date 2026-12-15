@@ -11,6 +11,33 @@ namespace AthanTime.Tests;
 public sealed class AudioAndSupportTests(SupportService support, ILocalizationService localization,
     ILogger<AudioPlayer> logger)
 {
+    [Fact]
+    public async Task PlayWhenIdleSkipsBusyAudioAndPlaysOnceIdle()
+    {
+        var recording = new RecordingAudio();
+        IAudioPlayer player = recording;
+        await player.PlayAsync("priority.ogg", 80);
+        await player.PlayWhenIdleAsync("background.ogg", 60);
+        Assert.Equal(["priority.ogg"], recording.Played);
+
+        await player.StopAsync();
+        await player.PlayWhenIdleAsync("background.ogg", 60);
+        Assert.Equal(["priority.ogg", "background.ogg"], recording.Played);
+    }
+
+    [Fact]
+    public async Task PlayWhenIdleForwardsTheRequestAndPropagatesPlaybackFailure()
+    {
+        var failure = new IOException("Playback failed.");
+        var probe = new PlaybackProbe(Task.FromException(failure));
+        IAudioPlayer player = probe;
+
+        var caught = await Assert.ThrowsAsync<IOException>(() => player.PlayWhenIdleAsync("reminder.ogg", 37));
+
+        Assert.Equal(("reminder.ogg", 37, false), Assert.Single(probe.Requests));
+        Assert.Same(failure, caught);
+    }
+
     /// <summary>Prevent replacing the approved default recordings with an older clip or a build placeholder.</summary>
     [Theory]
     [InlineData("bundled:adhan", "34119FC6EA6ADA68E9ED20336C656533C27D097E1C4DF338E186C02F6EB952C7")]
@@ -160,7 +187,7 @@ public sealed class AudioAndSupportTests(SupportService support, ILocalizationSe
             Assert.StartsWith("mailto:athantimedotnet@gmail.com?", uri.OriginalString, StringComparison.Ordinal);
             var decoded = Uri.UnescapeDataString(uri.OriginalString);
             Assert.Contains($"Athan Time {AthanTime.Net.App.ReleaseVersion}", decoded);
-            Assert.Contains(localization.Get(language.Code, "EmailBody"), decoded);
+            Assert.Contains(localization[language.Code, "EmailBody"], decoded);
             Assert.Contains("logs & test.zip", decoded);
             Assert.Contains("%26", uri.OriginalString);
             Assert.DoesNotContain("&attachment=", uri.OriginalString, StringComparison.OrdinalIgnoreCase);
@@ -216,5 +243,20 @@ public sealed class AudioAndSupportTests(SupportService support, ILocalizationSe
             { ["Application:SupportEmail"] = recipient }).Build();
         var configured = new SupportService(localization, configuration);
         Assert.Throws<FormatException>(() => configured.CreateDraft(SupportMessage.Complaint, "en"));
+    }
+
+    private sealed class PlaybackProbe(Task playback) : IAudioPlayer
+    {
+        public List<(string Path, int Volume, bool Interrupt)> Requests { get; } = [];
+        public bool IsBusy => false;
+        public event EventHandler<string>? StatusChanged { add { } remove { } }
+
+        public Task PlayAsync(string path, int volume, bool interrupt)
+        {
+            Requests.Add((path, volume, interrupt));
+            return playback;
+        }
+
+        public Task StopAsync() => Task.CompletedTask;
     }
 }

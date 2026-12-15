@@ -50,12 +50,12 @@ public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneS
 
         var timeZone = _timeZones.Find(location.TimeZoneId);
         var coordinates = new Coordinates(location.Latitude, location.Longitude);
-        var parameters = CreateParameters(method);
+        var parameters = _createParameters(method);
         parameters.Madhab = asr == AsrJuristic.Hanafi ? Madhab.HANAFI : Madhab.SHAFI;
-        parameters.HighLatitudeRule = MapHighLatitudeRule(highLatitudeRule);
-        ApplyAdjustments(parameters, adjustments);
+        parameters.HighLatitudeRule = _mapHighLatitudeRule(highLatitudeRule);
+        _applyAdjustments(parameters, adjustments);
 
-        var calculated = CalculateAdhan(date, coordinates, parameters);
+        var calculated = _calculateAdhan(date, coordinates, parameters);
         PrayerTime Event(AppPrayer prayer, DateTime utc) => new(prayer,
             _timeZones.ToLocal(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), timeZone, summerTime),
             new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)));
@@ -71,7 +71,7 @@ public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneS
         };
 
         var nextDate = date.AddDays(1);
-        var nextCalculated = CalculateAdhan(nextDate, coordinates, parameters);
+        var nextCalculated = _calculateAdhan(nextDate, coordinates, parameters);
         var midnightEnd = new DateTimeOffset(DateTime.SpecifyKind(nextCalculated.Sunrise, DateTimeKind.Utc));
         var midnightUtc = maghrib.UtcTime!.Value.AddTicks((midnightEnd - maghrib.UtcTime.Value).Ticks / 2);
         var midnight = _timeZones.ToLocal(midnightUtc, timeZone, summerTime);
@@ -88,14 +88,14 @@ public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneS
     }
 
     /// <summary>Creates one Adhan calculation for the supplied local Gregorian date.</summary>
-    private static Batoulapps.Adhan.PrayerTimes CalculateAdhan(
+    private static Batoulapps.Adhan.PrayerTimes _calculateAdhan(
         DateOnly date,
         Coordinates coordinates,
         CalculationParameters parameters) =>
         new(coordinates, new DateComponents(date.Year, date.Month, date.Day), parameters);
 
     /// <summary>Maps application calculation presets to Adhan parameters.</summary>
-    private CalculationParameters CreateParameters(AppCalculationMethod method)
+    private CalculationParameters _createParameters(AppCalculationMethod method)
     {
         CalculationParameters parameters;
         if (method.Id.Equals("MWL", StringComparison.OrdinalIgnoreCase))
@@ -119,13 +119,13 @@ public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneS
         else if (method.Id.Equals("Moonsighting", StringComparison.OrdinalIgnoreCase))
             parameters = AdhanCalculationMethod.MOON_SIGHTING_COMMITTEE.GetParameters();
         else
-            parameters = CreateCustomParameters(method);
+            parameters = _createCustomParameters(method);
 
         return parameters;
     }
 
     /// <summary>Creates Adhan parameters for presets without a built-in Adhan equivalent.</summary>
-    private CalculationParameters CreateCustomParameters(AppCalculationMethod method)
+    private CalculationParameters _createCustomParameters(AppCalculationMethod method)
     {
         var parameters = AdhanCalculationMethod.OTHER.GetParameters();
         parameters.FajrAngle = method.FajrAngle;
@@ -135,7 +135,7 @@ public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneS
     }
 
     /// <summary>Applies user minute corrections to Adhan's adjustment object.</summary>
-    private static void ApplyAdjustments(
+    private static void _applyAdjustments(
         CalculationParameters parameters,
         IReadOnlyDictionary<AppPrayer, int>? adjustments)
     {
@@ -151,7 +151,7 @@ public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneS
     }
 
     /// <summary>Maps application high-latitude values to Adhan values.</summary>
-    private AdhanHighLatitudeRule MapHighLatitudeRule(AppHighLatitudeRule rule)
+    private AdhanHighLatitudeRule _mapHighLatitudeRule(AppHighLatitudeRule rule)
     {
         if (rule == AppHighLatitudeRule.MiddleOfNight)
             return AdhanHighLatitudeRule.MIDDLE_OF_THE_NIGHT;

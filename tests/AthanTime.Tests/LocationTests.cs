@@ -1,3 +1,4 @@
+using AthanTime.Net.Models;
 using AthanTime.Net.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
@@ -53,5 +54,42 @@ public sealed class LocationRepositoryTests(ILocationRepository locations)
         var upper = _locations.Get("GEONAMES-276781");
 
         Assert.Equal(lower.Id, upper.Id, ignoreCase: true);
+    }
+}
+
+/// <summary>Validates offline coordinate entry independently of UI formatting.</summary>
+public sealed class ManualLocationTests(ManualLocationService locations)
+{
+    [Theory]
+    [InlineData(33.5631, 35.3689, "asia/beirut", "lb", "Asia/Beirut")]
+    [InlineData(-33.8688, 151.2093, "AUSTRALIA/SYDNEY", "AU", "Australia/Sydney")]
+    [InlineData(0, 0, "Etc/UTC", "", "Etc/UTC")]
+    [InlineData(90, -180, "Etc/UTC", "", "Etc/UTC")]
+    public void ValidCoordinates_PreservePrecisionAndCanonicalZone(double lat, double lon, string zone, string country, string expected)
+    {
+        var place = Assert.IsType<LocationInfo>(locations.Create("Custom", lat, lon, zone, country).Value);
+        Assert.Equal(lat, place.Latitude);
+        Assert.Equal(lon, place.Longitude);
+        Assert.Equal(expected, place.TimeZoneId);
+    }
+
+    [Theory]
+    [InlineData("", 0, 0, "Etc/UTC", "", "InvalidCoordinates")]
+    [InlineData("City", 91, 0, "Etc/UTC", "", "InvalidCoordinates")]
+    [InlineData("City", 0, -181, "Etc/UTC", "", "InvalidCoordinates")]
+    [InlineData("City", double.NaN, 0, "Etc/UTC", "", "InvalidCoordinates")]
+    [InlineData("City", 0, double.PositiveInfinity, "Etc/UTC", "", "InvalidCoordinates")]
+    [InlineData("City", 0, 0, "GMT+3", "", "InvalidTimeZone")]
+    [InlineData("City", 0, 0, "Etc/UTC", "Lebanon", "InvalidCountry")]
+    public void InvalidInput_ReturnsItsLocalizationKey(string name, double lat, double lon, string zone, string country, string key) =>
+        Assert.Equal(key, Assert.IsType<string>(locations.Create(name, lat, lon, zone, country).Value));
+
+    [Fact]
+    public void BeirutZone_UsesDateSpecificDaylightSaving()
+    {
+        var place = Assert.IsType<LocationInfo>(locations.Create("Sidon", 33.5631, 35.3689, "ASIA/BEIRUT", "LB").Value);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(place.TimeZoneId);
+        Assert.Equal(TimeSpan.FromHours(2), zone.GetUtcOffset(new DateTime(2026, 1, 15)));
+        Assert.Equal(TimeSpan.FromHours(3), zone.GetUtcOffset(new DateTime(2026, 9, 20)));
     }
 }

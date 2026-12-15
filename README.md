@@ -5,13 +5,13 @@ macOS and Linux.
 
 [Project website](https://github.com/Cophla/AthanTime.Net) · [Releases and downloads](https://github.com/Cophla/AthanTime.Net/releases)
 
-**Development version: 1.0.2-beta.17** · [Published beta.16](https://github.com/Cophla/AthanTime.Net/releases/tag/v1.0.2-beta.16)
+**Development version: 1.0.2-beta.18** · [Published beta.17](https://github.com/Cophla/AthanTime.Net/releases/tag/v1.0.2-beta.17)
 
 ## Technology
 
-- **C# and .NET 11** — application development.
+- **C# 15 and .NET 11** — application development.
 - **Avalonia** — desktop interface for Windows, macOS and Linux.
-- **SQLite** — offline city search and local movement-break data.
+- **SQLite** — searches the offline city database and saves movement-break preferences when you change them.
 - Built with free, open-source technologies.
 
 ## Requirements
@@ -38,7 +38,7 @@ Choose the download that matches your computer:
 - **Automatic log cleanup** checks every seven days and removes app logs older than seven days by default. Change both limits in Settings > General.
 - **Flexible reminders:** enable or disable notifications before, at and after each prayer, with adjustable before/after times.
 - **Prayer times and sunrise:** shows the five prayers, with Shoroq/sunrise as a separate time marker.
-- **Audio and Adhkar:** bundled recordings, custom Ogg Vorbis audio and text Adhkar, with Test buttons to try reminders immediately.
+- **Audio and Adhkar:** play bundled recordings or your own Ogg Vorbis audio. Read morning, evening, and general Adhkar from *Hisnul Muslim* offline, with Arabic recitations and meanings in all eight app languages. Set daily reminder times for each category.
 - **Word-by-word highlighting** helps you follow text Adhkar and movement reminders at an adjustable pace.
 - **Eight languages:** English, Arabic, French, Spanish, Turkish, German, Indonesian and Urdu.
 - **Comfortable interface:** light and dark themes, plus right-to-left support for Arabic and Urdu.

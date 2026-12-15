@@ -14,7 +14,7 @@ public sealed class TimeZoneService(IDateTimeZoneProvider provider, ILogger<Time
     private readonly Dictionary<string, string> _ids = provider.Ids.ToDictionary(id => id, StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<(string Id, int Year), Offset> _seasonalBaselines = new();
 
-    private Offset SeasonalBaseline(DateTimeZone zone, int year)
+    private Offset _seasonalBaseline(DateTimeZone zone, int year)
     {
         var key = (zone.Id, year);
         if (_seasonalBaselines.TryGetValue(key, out var cached)) return cached;
@@ -57,8 +57,8 @@ public sealed class TimeZoneService(IDateTimeZoneProvider provider, ILogger<Time
         var instant = Instant.FromDateTimeOffset(utc);
         var interval = zone.GetZoneInterval(instant);
         var offset = settings is null || settings.Automatic ? interval.WallOffset
-            : interval.StandardOffset + SeasonalBaseline(zone, instant.InZone(zone).Year)
-                + Offset.FromSeconds(ManualMinutes(instant, zone, settings) * 60);
+            : interval.StandardOffset + _seasonalBaseline(zone, instant.InZone(zone).Year)
+                + Offset.FromSeconds(_manualMinutes(instant, zone, settings) * 60);
         return instant.WithOffset(offset).LocalDateTime.ToDateTimeUnspecified();
     }
 
@@ -68,12 +68,12 @@ public sealed class TimeZoneService(IDateTimeZoneProvider provider, ILogger<Time
         var value = LocalDateTime.FromDateTime(DateTime.SpecifyKind(local, DateTimeKind.Unspecified));
         var automatic = zone.AtLeniently(value);
         if (settings is null || settings.Automatic) return automatic.ToDateTimeOffset().ToUniversalTime();
-        var baseline = automatic.GetZoneInterval().StandardOffset + SeasonalBaseline(zone, value.Year);
+        var baseline = automatic.GetZoneInterval().StandardOffset + _seasonalBaseline(zone, value.Year);
         var standardInstant = value.WithOffset(baseline).ToInstant();
         var shiftedInstant = value.WithOffset(baseline + Offset.FromSeconds(settings.AdjustmentMinutes * 60)).ToInstant();
         // Match AtLeniently: choose the earlier valid instant for overlaps, move forward for gaps.
-        var standardValid = ManualMinutes(standardInstant, zone, settings) == 0;
-        var shiftedValid = ManualMinutes(shiftedInstant, zone, settings) == settings.AdjustmentMinutes;
+        var standardValid = _manualMinutes(standardInstant, zone, settings) == 0;
+        var shiftedValid = _manualMinutes(shiftedInstant, zone, settings) == settings.AdjustmentMinutes;
         var resolved = standardValid && shiftedValid ? Instant.Min(standardInstant, shiftedInstant)
             : shiftedValid ? shiftedInstant : standardValid ? standardInstant : Instant.Max(standardInstant, shiftedInstant);
         return resolved.ToDateTimeOffset();
@@ -82,19 +82,19 @@ public sealed class TimeZoneService(IDateTimeZoneProvider provider, ILogger<Time
     /// <summary>Returns the normalized seasonal contribution at noon on the selected civil date.</summary>
     public int SavingsAtNoon(DateOnly date, DateTimeZone zone) => (int)(zone.AtLeniently(
         new LocalDateTime(date.Year, date.Month, date.Day, 12, 0)).GetZoneInterval().Savings
-        - SeasonalBaseline(zone, date.Year)).ToTimeSpan().TotalMinutes;
+        - _seasonalBaseline(zone, date.Year)).ToTimeSpan().TotalMinutes;
 
     /// <summary>Returns the seasonal contribution at the actual current instant.</summary>
     public int SavingsAt(DateTimeOffset utc, DateTimeZone zone)
     {
         var instant = Instant.FromDateTimeOffset(utc);
-        return (int)(zone.GetZoneInterval(instant).Savings - SeasonalBaseline(zone, instant.InZone(zone).Year))
+        return (int)(zone.GetZoneInterval(instant).Savings - _seasonalBaseline(zone, instant.InZone(zone).Year))
             .ToTimeSpan().TotalMinutes;
     }
 
     /// <summary>Reports the chosen automatic, custom-recurring or forced seasonal contribution at an instant.</summary>
     public int EffectiveSavingsAt(DateTimeOffset utc, DateTimeZone zone, SummerTimeSettings settings) =>
-        settings.Automatic ? SavingsAt(utc, zone) : ManualMinutes(Instant.FromDateTimeOffset(utc), zone, settings);
+        settings.Automatic ? SavingsAt(utc, zone) : _manualMinutes(Instant.FromDateTimeOffset(utc), zone, settings);
 
     /// <summary>Reports the selected mode at noon; custom schedules use their own civil clock.</summary>
     public int EffectiveSavingsAtNoon(DateOnly date, DateTimeZone zone, SummerTimeSettings settings) =>
@@ -114,36 +114,36 @@ public sealed class TimeZoneService(IDateTimeZoneProvider provider, ILogger<Time
     }
 
     // Validate while constructing the period so callers do not calculate the same transitions twice.
-    private (Instant Start, Instant End)? CustomPeriod(int year, DateTimeZone zone, SummerTimeSettings settings)
+    private (Instant Start, Instant End)? _customPeriod(int year, DateTimeZone zone, SummerTimeSettings settings)
     {
         var start = RuleDate(year, settings.Start);
         var end = RuleDate(year, settings.End);
         if (start == end) return null;
         if (end < start) end = RuleDate(year + 1, settings.End); // Southern seasons span New Year.
-        var startInstant = CustomInstant(start, zone, 0);
-        var endInstant = CustomInstant(end, zone, settings.AdjustmentMinutes);
+        var startInstant = _customInstant(start, zone, 0);
+        var endInstant = _customInstant(end, zone, settings.AdjustmentMinutes);
         return endInstant > startInstant ? (startInstant, endInstant) : null;
     }
 
-    private Instant CustomInstant(DateTime clock, DateTimeZone zone, int minutesBefore)
+    private Instant _customInstant(DateTime clock, DateTimeZone zone, int minutesBefore)
     {
         var local = LocalDateTime.FromDateTime(clock);
-        var offset = zone.AtLeniently(local).GetZoneInterval().StandardOffset + SeasonalBaseline(zone, clock.Year)
+        var offset = zone.AtLeniently(local).GetZoneInterval().StandardOffset + _seasonalBaseline(zone, clock.Year)
             + Offset.FromSeconds(minutesBefore * 60);
         return local.WithOffset(offset).ToInstant();
     }
 
     /// <summary>Rejects an empty/reversed season after applying the before-change clock offsets.</summary>
     public bool IsCustomScheduleValid(int year, DateTimeZone zone, SummerTimeSettings settings) =>
-        CustomPeriod(year, zone, settings) is not null;
+        _customPeriod(year, zone, settings) is not null;
 
-    private int ManualMinutes(Instant instant, DateTimeZone zone, SummerTimeSettings settings)
+    private int _manualMinutes(Instant instant, DateTimeZone zone, SummerTimeSettings settings)
     {
         if (!settings.UseCustomSchedule) return settings.Enabled ? settings.AdjustmentMinutes : 0;
         var year = instant.InZone(zone).Year;
         for (var seasonYear = year - 1; seasonYear <= year; seasonYear++)
         {
-            if (CustomPeriod(seasonYear, zone, settings) is { } period
+            if (_customPeriod(seasonYear, zone, settings) is { } period
                 && instant >= period.Start && instant < period.End) return settings.AdjustmentMinutes;
         }
         return 0;
@@ -165,7 +165,7 @@ public sealed class TimeZoneService(IDateTimeZoneProvider provider, ILogger<Time
         var start = Instant.FromUtc(year - 1, 12, 30, 0, 0);
         var end = Instant.FromUtc(year + 1, 1, 3, 0, 0);
         var result = new List<SummerTimeTransition>();
-        var baseline = SeasonalBaseline(zone, year);
+        var baseline = _seasonalBaseline(zone, year);
         foreach (var interval in zone.GetZoneIntervals(start, end))
         {
             if (!interval.HasStart || interval.Start < start) continue;
