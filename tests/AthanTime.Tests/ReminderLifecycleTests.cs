@@ -10,37 +10,33 @@ namespace AthanTime.Tests;
 public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harness)
 {
     [Fact]
-    public Task DevelopmentWindowLeavesScheduledPrayerToReleaseAndCanPreview() => ui.RunAsync(async () =>
+    public Task AdvanceReminderFiresOnceWhenDeadlineAndDisplayTickCoincide() => ui.RunAsync(async () =>
     {
         _configurePrayer(Prayer.Dhuhr);
         var notification = harness.Settings.Value.PrayerNotifications[Prayer.Dhuhr];
         notification.NotifyBefore = true;
         notification.MinutesBefore = 15;
         harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 11, 44, 59, TimeSpan.Zero);
-        // Construct both before delivery, as each desktop starts with its own in-memory history.
-        using var release = harness.Create();
-        using var development = harness.Create();
-        var releaseAlerts = new List<PrayerAlert>();
-        var developmentAlerts = new List<PrayerAlert>();
-        release.PrayerDue += (_, alert) => releaseAlerts.Add(alert);
-        development.PrayerDue += (_, alert) => developmentAlerts.Add(alert);
-        release.Start();
-        development.Start(schedulePrayerReminders: false);
+        using var vm = harness.Create();
+        var alerts = new List<PrayerAlert>();
+        vm.PrayerDue += (_, alert) => alerts.Add(alert);
+        vm.Start();
+        var timer = Assert.IsType<ManualDeadlineTimer>(harness.Clock.ReminderTimer);
+        Assert.Empty(alerts);
 
         harness.Clock.Now = harness.Clock.Now.AddSeconds(1);
-        development.Tick();
-        release.Tick();
-        release.Tick();
+        timer.Fire();
+        vm.Tick();
+        Dispatcher.UIThread.RunJobs();
+        vm.Tick();
 
-        Assert.Empty(developmentAlerts);
-        Assert.Equal(PrayerAlertMoment.Before, Assert.Single(releaseAlerts).Moment);
+        Assert.Equal(PrayerAlertMoment.Before, Assert.Single(alerts).Moment);
         Assert.Single(harness.Settings.Value.RecentPrayerAlerts);
         Assert.Empty(harness.Audio.Played);
-        Assert.Equal(release.NextPrayerTime, development.NextPrayerTime);
 
-        await development.TestPrayerReminderAsync();
+        await vm.TestPrayerReminderAsync();
 
-        Assert.Equal(PrayerAlertMoment.AtTime, Assert.Single(developmentAlerts).Moment);
+        Assert.Equal(new[] { PrayerAlertMoment.Before, PrayerAlertMoment.AtTime }, alerts.Select(alert => alert.Moment));
         Assert.Single(harness.Settings.Value.RecentPrayerAlerts);
     });
 

@@ -21,8 +21,8 @@ Verify calculated seconds in 12-hour and 24-hour displays and a real scheduled
 reminder at an event with nonzero seconds. Compare estimated daylight around the
 winter solstice in Sidon and Beirut and verify prayer offsets leave it unchanged.
 Check the action buttons on audible and silent popups.
-Verify that a concurrent Debug window keeps its countdown and manual prayer
-preview while only Release sends the scheduled advance reminder.
+Verify scheduled advance reminders and Athan audio in Debug and Release.
+Use one running instance to check that a scheduled advance alert appears once.
 Check whole-word highlighting in both reading popups, the default one-second
 pace, whitespace, RTL text and timer shutdown when the popup closes. Every
 payload must carry the pinned Adhan assembly and its MIT license.
@@ -191,8 +191,8 @@ dock behavior from the headless/script fixtures.
   `Portable-Runtime-Not-Included.zip` for each of the five RIDs.
 - [ ] Also build Windows x64 `Setup-Runtime-Not-Included.exe`. Check the installed
   guide and verify that no .NET runtime files are bundled. In Windows Sandbox,
-  check the missing-runtime prompt, cancel, install .NET from Microsoft, then
-  Retry. Verify silent failure without .NET and maintenance uninstall with
+  verify that the missing-runtime guide opens automatically. Test Cancel, then
+  run Setup again, install .NET from Microsoft and choose Retry. Verify silent failure without .NET and maintenance uninstall with
   settings kept. When switching Windows Setup editions, uninstall first and
   retain settings.
 - [ ] Verify the runtime configuration and CoreLib/coreclr/hostfxr in the

@@ -360,7 +360,8 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
             var directory = Path.GetDirectoryName(fullPath)!;
             if (!Path.GetExtension(fullPath).Equals(".json", StringComparison.OrdinalIgnoreCase)
                 || (_pathsEqual(directory, Path.GetDirectoryName(Path.GetFullPath(databasePath))!)
-                    && Path.GetFileName(fullPath).Equals("settings.json", StringComparison.OrdinalIgnoreCase)))
+                    && (Path.GetFileName(fullPath).Equals("settings.json", StringComparison.OrdinalIgnoreCase)
+                        || Path.GetFileName(fullPath).Equals("window-position.json", StringComparison.OrdinalIgnoreCase))))
                 throw new IOException("Select a JSON backup path outside the active profile files.");
             if (Directory.Exists(directory) && (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
                 throw new IOException("Linked movement reminder export folders are not supported.");

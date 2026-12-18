@@ -290,6 +290,35 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
     }
 
     [Fact]
+    public void BackupScopesCoverEveryPortableSetting()
+    {
+        var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
+        var settings = store.Load();
+        var expected = typeof(AppSettings).GetProperties().Select(property => property.Name).ToHashSet();
+        expected.ExceptWith([
+            nameof(AppSettings.StartOnLogin), nameof(AppSettings.LoggingEnabled), nameof(AppSettings.DebugLoggingEnabled),
+            nameof(AppSettings.NotifyAboutUpdates), nameof(AppSettings.UpdateCheckDefaultsVersion),
+            nameof(AppSettings.LastUpdateCheckUtc), nameof(AppSettings.LastNotifiedUpdateVersion),
+            nameof(AppSettings.LogCleanupIntervalDays), nameof(AppSettings.LogRetentionDays),
+            nameof(AppSettings.RecentPrayerAlerts), nameof(AppSettings.NotificationsPausedUntilUtc)
+        ]);
+        var whole = _exportKeys("All", new MovementBreakPreferences());
+        Assert.Equal(expected.Order(), whole.Order());
+        expected.ExceptWith([nameof(AppSettings.SchemaVersion), nameof(AppSettings.MinuteAdjustments)]);
+        var sections = new[] { "General", "Location", "PrayerClock", "AudioAdhkar" };
+        Assert.Equal(expected.Order(), sections.SelectMany(section => _exportKeys(section, null)).Distinct().Order());
+
+        string[] _exportKeys(string section, MovementBreakPreferences? movement)
+        {
+            var path = Path.Combine(_directory, $"{section}.json");
+            Assert.True(store.ExportBackup(settings, movement, section, path));
+            Assert.NotNull(store.ReadBackup(settings, section, path));
+            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+            return document.RootElement.GetProperty("Values").EnumerateObject().Select(property => property.Name).ToArray();
+        }
+    }
+
+    [Fact]
     public void RemovedBundledTahmidIsFilteredWhileCustomRecordingsAreRetained()
     {
         var path = Path.Combine(_directory, "settings.json");

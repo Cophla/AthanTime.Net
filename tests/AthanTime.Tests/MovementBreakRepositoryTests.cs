@@ -356,7 +356,9 @@ public sealed class MovementBreakRepositoryTests : IDisposable
         var protectedPaths = new[]
         {
             DatabasePath, DatabasePath + "-journal", DatabasePath + "-wal", DatabasePath + "-shm",
-            DatabasePath + ".owned.tmp", SeedPath
+            DatabasePath + ".owned.tmp", SeedPath,
+            Path.Combine(Path.GetDirectoryName(DatabasePath)!, "settings.json"),
+            Path.Combine(Path.GetDirectoryName(DatabasePath)!, "window-position.json")
         };
         foreach (var path in protectedPaths)
             Assert.Throws<IOException>(() => Store.Export(new MovementBreakPreferences(), path));

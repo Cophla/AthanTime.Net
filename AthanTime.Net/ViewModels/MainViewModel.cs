@@ -152,7 +152,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private DailyPrayerTimes? _daily;
     private DailyPrayerTimes? _currentDaily;
     private readonly HashSet<string> _raisedAlertKeys = new(StringComparer.OrdinalIgnoreCase);
-    private bool _schedulePrayerReminders = true;
     private DateTimeOffset? _lastTickUtc;
     private DateTimeOffset? _reminderNotBeforeUtc;
     private readonly DefaultAdhkarRepository _defaultAdhkar;
@@ -257,11 +256,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Looks up new UI captions with the normal English fallback.</summary>
     public string this[string key] => _t(key);
 
-    /// <summary>Starts timers after the desktop is ready, optionally leaving automatic prayer alerts to Release.</summary>
-    public void Start(bool schedulePrayerReminders = true)
+    /// <summary>Starts the display and reminder timers after the desktop is ready.</summary>
+    public void Start()
     {
         if (_disposed || _timer.IsEnabled) return;
-        _schedulePrayerReminders = schedulePrayerReminders;
         _backgroundUpdateStartUtc = _timeProvider.GetUtcNow().AddSeconds(15);
         _reminderTimer = _timeProvider.CreateTimer(_queueReminderCheck, null,
             Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -1074,7 +1072,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void _checkPrayerAlert(DateOnly today, DateTimeOffset nowUtc)
     {
-        if (!_schedulePrayerReminders || _settings.LocationNeedsConfirmation || !_settings.NotificationsEnabled || _currentDaily is null
+        if (_settings.LocationNeedsConfirmation || !_settings.NotificationsEnabled || _currentDaily is null
             || _currentDaily.Date != today) return;
         // Adjacent days are required for before/after reminders that cross local midnight.
         for (var offset = -1; offset <= 1; offset++)

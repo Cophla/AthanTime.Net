@@ -67,25 +67,11 @@ jobs:
           choco install nsis --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "${env:ProgramFiles(x86)}\NSIS" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - name: Build the matching native package (not an installation test)
-        env:
-          PACKAGE_RID: ${{ matrix.rid }}
-          PACKAGE_VERSION: ${{ steps.project.outputs.version }}
-        run: |
-          dotnet run --project tools/InstallerBuilder -c Release --no-build -- --rid $env:PACKAGE_RID --version $env:PACKAGE_VERSION
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build both matching portable ZIPs
+      - name: Build the matching native package and both portable editions
         env:
           PACKAGE_RID: ${{ matrix.rid }}
         run: |
-          foreach ($format in @('portable', 'portable-no-runtime')) {
-            dotnet run --project tools/InstallerBuilder -c Release --no-build -- --format $format --rid $env:PACKAGE_RID
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-      - name: Build Windows Setup without the .NET runtime
-        if: runner.os == 'Windows'
-        run: |
-          dotnet run --project tools/InstallerBuilder -c Release --no-build -- --format native-no-runtime --rid win-x64
+          dotnet run tools/Deploy.cs -- build-target $env:PACKAGE_RID
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep the unsigned packages for manual desktop validation
         uses: actions/upload-artifact@v7

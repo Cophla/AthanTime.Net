@@ -32,8 +32,8 @@ Available in English, Arabic, French, Spanish, Turkish, German, Indonesian, and 
 | Linux desktop | Choose the x64 or ARM64 ZIP, extract it, and run the included **Launch-Athan-Time.sh** launcher. |
 
 Regular downloads include .NET. Downloads labeled **Runtime-Not-Included**
-require a separate .NET installation. Windows Setup offers Microsoft's
-download page if .NET is missing. For a ZIP, follow the included
+require a separate .NET installation. Windows Setup opens Microsoft's
+download guide if .NET is missing. For a ZIP, follow the included
 **INSTALL-DOTNET-RUNTIME.txt** before opening the app.
 
 Keep the app running and your computer awake to receive reminders. On first launch,

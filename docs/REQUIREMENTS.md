@@ -34,8 +34,8 @@ Every release also provides one portable ZIP per supported OS and architecture
 with `Runtime-Not-Included` in its name. Include runtime installation instructions
 inside each ZIP. Preserve native libraries and offline assets in both editions.
 Every release also provides Windows x64 Setup without the bundled runtime.
-If the required x64 .NET runtime is missing, interactive Setup offers Microsoft's
-download page and checks again on Retry. Silent setup returns a failure without
+If the required x64 .NET runtime is missing, interactive Setup opens Microsoft's
+download guide automatically and checks again on Retry. Silent setup returns a failure without
 opening a browser. Keep maintenance uninstall available without the runtime.
 
 Release descriptions use plain language for everyday users. Describe useful changes,
@@ -203,9 +203,9 @@ preserve existing published versions and binaries unless their exact change is c
   This is a build-time exception, not a runtime environment/logging preference;
   Development environment variables cannot disable Release enforcement.
   Concurrent Debug runs share the existing per-user settings and logs.
-  Debug keeps the prayer schedule, countdown, and manual Test actions available.
-  Automatic prayer and sunrise alerts and scheduled Athan audio belong to Release
-  so concurrent development windows cannot duplicate them.
+  Debug and Release run the same reminder scheduler and audio playback. Each
+  already-running instance can deliver its own reminders, so use one running
+  instance when investigating a repeated alert.
   A duplicate Release launch requests the existing main window to show, restore
   from minimized/tray operation and activate, then exits before initializing
   its own settings, logs, audio, reminders or windows. Use a local same-user
@@ -513,7 +513,8 @@ See [movement-break help and design references](MOVEMENT-BREAKS.md).
   All settings option includes both the portable JSON preferences and movement
   SQLite preferences/ideas. Legacy JSON imports retain the existing movement
   data. Apply only the selected scope. Device login registration, logging
-  choices and reminder history stay local. Backups do not contain audio or logs.
+  choices, update preferences, window position and reminder history stay local.
+  Backups store recording paths and omit the recordings and logs themselves.
 - New text Adhkar settings show readings for five seconds. Preserve saved display
   durations in both features. Settings > General controls the shared reading
   word highlight pace for new popups on a scale from 2 to 20. The default of 8

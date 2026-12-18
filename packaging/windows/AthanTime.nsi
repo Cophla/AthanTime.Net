@@ -397,16 +397,18 @@ FunctionEnd
 !insertmacro DefineRuntimeCheck "un."
 
 Function RequireRuntime
-retry:
   Call CheckRuntime
   StrCmp $RuntimeAvailable "1" done
   DetailPrint "Microsoft .NET Runtime ${DOTNET_MIN_VERSION} or a newer ${DOTNET_SERIES} x64 patch is required."
   IfSilent blocked
-  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Athan Time needs the Microsoft .NET Runtime ${DOTNET_SERIES} (Windows x64). Open Microsoft's download page now?" IDNO blocked
   ClearErrors
   ExecShell "open" "${DOTNET_URL}"
   IfErrors browserFailed
+waitForRuntime:
   MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "Install the Windows x64 package under .NET Runtime ${DOTNET_SERIES}. Once it is installed, choose Retry." IDRETRY retry IDCANCEL blocked
+retry:
+  Call CheckRuntime
+  StrCmp $RuntimeAvailable "1" done waitForRuntime
 browserFailed:
   MessageBox MB_OK|MB_ICONINFORMATION "Open this page in your browser to install .NET, then run Setup again:$\r$\n${DOTNET_URL}"
 blocked:

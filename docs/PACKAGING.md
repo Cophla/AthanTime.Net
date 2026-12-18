@@ -1,5 +1,36 @@
 # Packaging
 
+## Automated deployment
+
+The [AI deployment guide](AI-DEPLOYMENT.md) covers approval, building,
+publication and retrying an interrupted upload.
+
+Run the C# script from the repository root with the .NET 11 SDK.
+
+- `dotnet run tools/Deploy.cs -- plan` lists the current version's packages.
+- `dotnet run tools/Deploy.cs -- release path/to/RELEASE-NOTES.md` builds,
+  tests and stages a complete release locally. It does not contact GitHub.
+- `dotnet run tools/Deploy.cs -- build` runs Debug and Release tests, builds
+  every portable ZIP and builds the native installers supported by the host.
+  Use Windows for the two required Setup editions. Use Linux for DEBs and
+  macOS for DMGs. Copy native packages and their accompanying `.build` files
+  from those hosts to `artifacts/packages`. The desktop validation workflow
+  can build the same files.
+- `dotnet run tools/Deploy.cs -- prepare path/to/RELEASE-NOTES.md` stages
+  a complete local candidate for review. It uses the same checks as publish
+  and requires a clean checkout with matching build receipts.
+- After the release commit and push have been approved, run
+  `dotnet run tools/Deploy.cs -- publish path/to/RELEASE-NOTES.md` from a
+  clean checkout with an authenticated GitHub CLI. The version comes from
+  `Directory.Build.props`. The script requires GitHub main to match the
+  local source and checks the build receipts against that source. It stages
+  the downloads, source ZIP and checksums under `artifacts/release-candidates`, then
+  compares GitHub's asset SHA-256 values before publishing. Rerun with the
+  same build outputs to resume a partial draft upload.
+
+Keep each release build on the same source revision across hosts and check
+the native smoke tests in the [release checklist](RELEASE-CHECKLIST.md).
+
 Packages are created under `artifacts/` and the app works offline. Regular
 downloads include .NET. ZIPs labeled `Runtime-Not-Included` require a separate
 runtime installation. OS desktop/audio libraries must still be present. Build
@@ -7,9 +38,8 @@ native installers on their target OS so file permissions and metadata are correc
 Every script publishes the same Release application; there is no separate Debug
 edition for users. Users switch detailed diagnostic logging on or off in Settings
 without reinstalling or restarting.
-Source/IDE Debug runs allow concurrent development instances. The prayer
-schedule and manual previews work in Debug. Run a Release build to test
-scheduled prayer reminders and Athan audio. Release builds retain the per-user
+Source/IDE Debug runs allow concurrent development instances and support the
+same scheduled alerts, Athan audio and previews as Release. Release retains the per-user
 single-instance guard regardless of logging or runtime environment variables.
 See [desktop lifecycle rules](../AGENTS.md#app-safeguards).
 The opt-in Start on login setting uses the installed executable path. Windows uses
@@ -924,7 +954,7 @@ target. Its filename ends in `-Portable-Runtime-Not-Included.zip`. At its root,
 `INSTALL-DOTNET-RUNTIME.txt` gives the matching OS, CPU and .NET installation
 instructions. Users install .NET separately before launching that edition.
 Every release also includes `-Setup-Runtime-Not-Included.exe` for Windows x64.
-It offers Microsoft's download page when the required x64 .NET runtime is absent.
+Interactive Setup opens Microsoft's download guide when the required x64 .NET runtime is absent.
 Users install the runtime and choose Retry. The regular Windows Setup, macOS DMG,
 and Linux DEB include the runtime.
 

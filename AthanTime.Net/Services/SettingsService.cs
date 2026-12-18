@@ -331,10 +331,12 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
     private static void _writeAtomic(string path, string json)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporaryPath = path + ".tmp";
+        var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllText(temporaryPath, json);
+            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream))
+                writer.Write(json);
             File.Move(temporaryPath, path, overwrite: true);
         }
         finally

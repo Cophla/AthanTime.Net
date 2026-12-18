@@ -101,8 +101,8 @@ serialized names, framework bindings, interface contracts, and existing callers.
   opt-in login startup. Keep login minimization to the first opening and fit
   normal windows to their hosting screen after interactive moves or resizes
   settle. Scope user-data operations to the current OS user and preserve the
-  existing profile path and migration behavior. Deliver automatic prayer and
-  sunrise alerts only from Release and keep Debug manual previews available. See
+  existing profile path and migration behavior. Use the same automatic prayer
+  and sunrise reminders, audio, and manual previews in Debug and Release. See
   [desktop requirements](docs/REQUIREMENTS.md#required-behavior)
   and [installation and updates](docs/PACKAGING.md#installation-and-updates).
 - **Logging and support.** Use Serilog through `Microsoft.Extensions.Logging`.
@@ -124,8 +124,10 @@ serialized names, framework bindings, interface contracts, and existing callers.
   instructions for that OS and CPU. Verify that the ZIP omits the .NET runtime
   and retains the native libraries and offline data.
 - Also ship Windows x64 `Setup-Runtime-Not-Included.exe` for every release.
-  Check for the required x64 .NET runtime before installation and offer
-  Microsoft's download page if it is missing.
+  Check for the required x64 .NET runtime before installation. Interactive Setup
+  opens Microsoft's download guide when it is missing.
+- Use `dotnet run tools/Deploy.cs -- build` for repeated release builds and
+  follow the [AI deployment guide](docs/AI-DEPLOYMENT.md) for approved GitHub publication.
 - Use the shared builder and native recipes. Preserve Unix launcher permissions
   and include [the package guide](packaging/README.txt) at the root of each
   portable ZIP. Keep Windows maintenance
