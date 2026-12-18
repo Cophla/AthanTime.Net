@@ -78,7 +78,8 @@ public partial class App : Application
                 "--start-minimized", StringComparer.OrdinalIgnoreCase), Environment.GetCommandLineArgs().Contains(
                 "--show-window", StringComparer.OrdinalIgnoreCase));
             _window.Opened += _onMainWindowOpened;
-            _window.ViewModel.Start();
+            // Debug can coexist with Release, but only the guarded desktop sends scheduled prayer alerts.
+            _window.ViewModel.Start(schedulePrayerReminders: _singleInstance?.HoldsLease ?? true);
             desktop.Exit += (_, _) =>
             {
                 _exiting = true;

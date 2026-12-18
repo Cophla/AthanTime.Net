@@ -30,6 +30,14 @@ and macOS Intel/Apple Silicon targets. .NET 11 raises the supported macOS baseli
 to 15; Ubuntu 22.04/24.04/26.04 and Debian 13 remain declared Linux desktop baselines.
 Native desktop verification remains distinct from builds and package inspection.
 
+Every release also provides one portable ZIP per supported OS and architecture
+with `Runtime-Not-Included` in its name. Include runtime installation instructions
+inside each ZIP. Preserve native libraries and offline assets in both editions.
+Every release also provides Windows x64 Setup without the bundled runtime.
+If the required x64 .NET runtime is missing, interactive Setup offers Microsoft's
+download page and checks again on Retry. Silent setup returns a failure without
+opening a browser. Keep maintenance uninstall available without the runtime.
+
 Release descriptions use plain language for everyday users. Describe useful changes,
 how to start the app on Windows/macOS/Linux and essential beta/security caveats;
 keep internal build reports, local paths and personal feedback out of the description.
@@ -73,8 +81,10 @@ preserve existing published versions and binaries unless their exact change is c
   metadata in user-facing version strings. Keep install/profile/login/single-instance
   identities stable so release channels reuse the existing update/settings flow.
 - Calculation: Adhan astronomy, Sunni presets, Standard/Hanafi Asr, high-latitude rules.
-  After corrections, advance any remaining seconds to the next whole UTC minute.
-  Keep exact minutes. Display, countdowns and reminders use that same minute.
+  Preserve calculated seconds after corrections. The schedule, countdown and
+  reminders use the same UTC event instants. Show estimated daylight for the
+  selected date as the duration from calculated sunrise to sunset before
+  prayer-time corrections. Hide it if either solar event is unavailable.
   Country conventions select only visible method/Asr/high-latitude options; manual
   choice stays available. No hidden corrections or timetable substitution.
 - Corrections: explicit ±60 minutes for each of the six rows, stored per stable
@@ -142,7 +152,12 @@ preserve existing published versions and binaries unless their exact change is c
   an earlier end continues past midnight. Historical Travel settings carry forward
   as inactive data in profiles and backups. Merge eligible
   categories in one ordered rotation, deduplicating identical readings and using a
-  custom list in place of the bundled texts for its category. Show only one reading
+  custom list in place of the bundled texts for its category. Personalized Adhkar
+  starts disabled and empty. Users add their own texts and set a daily window
+  without changing a bundled group. Empty personal lists contribute no readings.
+  An expandable Personalized Adhkar panel displays saved readings and links to
+  the shared editor with the personalized category selected.
+  Show only one reading
   for 5–600 seconds, then close and wait 1–1440 minutes. Schema 6 moves older custom
   texts to General and preserves their prior automatic rotation. Reuse the app
   clock and keep category preferences in existing backups. Source/scheduling
@@ -187,8 +202,10 @@ preserve existing published versions and binaries unless their exact change is c
   guard, allowing concurrent Debug instances and coexistence with Release.
   This is a build-time exception, not a runtime environment/logging preference;
   Development environment variables cannot disable Release enforcement.
-  Concurrent Debug runs share the existing per-user settings/logs and run their
-  own reminder/audio schedules; they do not coordinate writes or dispatch.
+  Concurrent Debug runs share the existing per-user settings and logs.
+  Debug keeps the prayer schedule, countdown, and manual Test actions available.
+  Automatic prayer and sunrise alerts and scheduled Athan audio belong to Release
+  so concurrent development windows cannot duplicate them.
   A duplicate Release launch requests the existing main window to show, restore
   from minimized/tray operation and activate, then exits before initializing
   its own settings, logs, audio, reminders or windows. Use a local same-user
@@ -238,8 +255,8 @@ preserve existing published versions and binaries unless their exact change is c
   Self-contained deployment is the distribution default so first app launch does
   not depend on separately installing .NET. Keep the shared C# codebase and current
   SoundFlow/NVorbis audio approach with the required native payload for each RID.
-  Framework-dependent packages and a custom universal installer are deferred;
-  future alternatives must cover missing-runtime handling on every target OS.
+  Offer the smaller framework-dependent ZIP for each target alongside the regular
+  downloads. Its included guide explains how to install the correct runtime.
   [Deployment policy](PACKAGING.md#deployment-policy) records the adopted direction.
   Direct recipes also use the shared version/current-host CPU when omitted;
   explicit overrides remain available. Native macOS metadata requires three
@@ -250,8 +267,9 @@ preserve existing published versions and binaries unless their exact change is c
   out Windows/Linux/macOS and CPU, distinguish Setup from Portable, and use
   GitHub-compatible ASCII characters. macOS names distinguish Intel from Apple
   Silicon. These names never change install, profile or single-instance identities.
-  Publish guards reject framework-dependent packages, missing bundled runtime
-  libraries and deployment modes that have not received native validation.
+  Publish guards require bundled runtime libraries for self-contained packages
+  and reject them in portable packages labeled Runtime-Not-Included. Both modes
+  require the same offline data and native libraries.
   Reject invalid versions and mismatched native hosts before publishing.
   Windows packaging detects installed NSIS or downloads a pinned, SHA-256-verified
   portable build tool into ignored artifacts; cached tools work offline and never
@@ -338,7 +356,11 @@ preserve existing published versions and binaries unless their exact change is c
 
 ## Version checks
 
-- Settings > General offers a manual check and an automatic notification opt-in.
+- Settings > General offers a manual check and a switch for automatic checks.
+  Automatic checks are on by default for new and reset profiles. On first launch
+  of a newer version, enable them again. Existing profiles without a recorded
+  version also use this default on their first launch with this behavior.
+  Preserve a saved opt-out across restarts, downgrades, and settings imports.
   Both use the public GitHub release list over HTTPS without authentication,
   cookies or application settings in the request. GitHub receives the usual
   network connection information. Core features continue to work offline.
@@ -352,9 +374,10 @@ preserve existing published versions and binaries unless their exact change is c
   discovered version. A manual result remains available in General until the
   next check. Open the official release page only when the user clicks.
 - Limit network requests and response size. Show an offline or server error
-  in General without interrupting the clock or reminders. Automatic consent,
-  attempt time and notice history stay local to the profile and are cleared by
-  factory reset. Updates are downloaded and installed by the user.
+  in General without interrupting the clock or reminders. The automatic-check
+  preference, version that last applied the default, attempt time, and notice
+  history stay local and are cleared by factory reset. Updates are downloaded
+  and installed by the user.
 
 ## Linux desktop registration
 
@@ -428,7 +451,7 @@ Snooze waits five minutes. Test works without enabling automatic reminders and
 must not advance their idea rotation; snoozing a test never enables automation.
 Restarting the app starts a fresh full pause rather than resuming an old deadline.
 
-Use the existing one-second app clock. Prayer popups/audio and text Adhkar take
+Use the shared reminder timer. Prayer popups/audio and text Adhkar take
 priority; skip occupied intervals instead of queuing catch-up notifications.
 Sleep, backward or greater-than-five-second clock gaps, global pause/resume,
 settings import and disposal reset the interval and close the movement popup.
@@ -521,6 +544,12 @@ See [movement-break help and design references](MOVEMENT-BREAKS.md).
   before sharing. Copy external recordings separately.
 
 ## Reminder lifecycle
+
+Use one background timer for the earliest pending reminder, popup expiry,
+pause expiry or active text schedule boundary. On wake, recheck UTC on the
+Avalonia dispatcher before changing settings, starting audio or showing a
+popup. The one-second display clock detects clock changes and provides a
+fallback for delayed callbacks. A blocked dispatcher can delay delivery.
 
 Persist the latest 128 case-insensitive, invariant Gregorian UTC alert identities
 before dispatch; do not clear history at midnight. Within retained history, restart

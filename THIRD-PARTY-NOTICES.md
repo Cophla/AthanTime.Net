@@ -5,7 +5,7 @@ All runtime and development dependencies are free to use; the project needs no p
 - Avalonia UI packages: MIT license — <https://github.com/AvaloniaUI/Avalonia>
 - SkiaSharp: MIT license with bundled native third-party notices — <https://github.com/mono/SkiaSharp>. Avalonia resolves SkiaSharp 3.119.4 for the app. The development-only IconBuilder uses SkiaSharp 4.159.0 and adds no SVG renderer dependency to the app.
 - Inter through `Avalonia.Fonts.Inter`: SIL Open Font License 1.1.
-- Adhan 0.9.0 prayer-time library: MIT license. The [pinned source and rounding patch](ThirdParty/Adhan/README.md) build with the app. The license ships as `licenses/ADHAN-LICENSE.txt`.
+- Adhan 0.9.0 prayer-time library: MIT license. The [pinned source with local timing changes](ThirdParty/Adhan/README.md) builds with the app. The license ships as `licenses/ADHAN-LICENSE.txt`.
 - Noda Time 3.3.7: Apache-2.0 license — <https://github.com/nodatime/nodatime>. The license ships in `licenses/NODATIME-LICENSE.txt`. Its embedded IANA TZDB supplies offline civil-time and recurring seasonal rules on every OS; IANA time-zone data is public domain (<https://www.iana.org/time-zones>).
 - SoundFlow 1.4.2: MIT license — <https://github.com/LSXPrime/SoundFlow>. Its NuGet package supplies native miniaudio (MIT/Unlicense); its LICENSE.md and SOUNDFLOW-THIRD-PARTY-NOTICES.txt are copied to `licenses/` in build and publish output. No optional FFmpeg or MIDI extensions are used.
 - Microsoft.Extensions hosting, configuration, logging, and dependency injection: MIT license — <https://github.com/dotnet/runtime>

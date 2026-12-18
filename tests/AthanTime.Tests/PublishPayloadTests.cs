@@ -6,7 +6,7 @@ namespace AthanTime.Tests;
 /// <summary>Runs the actual publish guard against isolated payloads without launching the application.</summary>
 public sealed class PublishPayloadTests
 {
-    /// <summary>Every supported package needs its runtime and offline native libraries.</summary>
+    /// <summary>Self-contained packages need their runtime and offline native libraries.</summary>
     [Theory]
     [InlineData("win-x64", "", ".dll")]
     [InlineData("linux-x64", "lib", ".so")]
@@ -52,13 +52,30 @@ public sealed class PublishPayloadTests
                 Assert.Contains(missing, failed.Output);
                 await File.WriteAllTextAsync(path, "Restored sentinel.", TestContext.Current.CancellationToken);
             }
+
+            if (runtime == "win-x64")
+            {
+                var bundled = await _runGuard(directory, runtime, omitRuntime: true);
+                Assert.NotEqual(0, bundled.ExitCode);
+                Assert.Contains("Unexpected bundled runtime file:", bundled.Output);
+                foreach (var file in new[] { "System.Private.CoreLib.dll", "coreclr.dll", "hostfxr.dll" })
+                    File.Delete(Path.Combine(directory, file));
+                var frameworkDependent = await _runGuard(directory, runtime, omitRuntime: true);
+                Assert.True(frameworkDependent.ExitCode == 0, frameworkDependent.Output);
+                File.Delete(Path.Combine(directory, "e_sqlite3.dll"));
+                var missingNativeLibrary = await _runGuard(directory, runtime, omitRuntime: true);
+                Assert.NotEqual(0, missingNativeLibrary.ExitCode);
+                Assert.Contains("Missing offline deployment file:", missingNativeLibrary.Output);
+                Assert.Contains("e_sqlite3.dll", missingNativeLibrary.Output);
+            }
         }
         finally { Directory.Delete(directory, recursive: true); }
     }
 
     /// <summary>Unsupported deployment modes fail explicitly before an incomplete package can ship.</summary>
     [Theory]
-    [InlineData("SelfContained", "false", "must be self-contained")]
+    [InlineData("SelfContained", "false", "portable-no-runtime recipe")]
+    [InlineData("AthanRuntimeNotIncluded", "true", "must be framework-dependent")]
     [InlineData("PublishSingleFile", "true", "require separate native validation")]
     [InlineData("PublishTrimmed", "true", "require separate native validation")]
     [InlineData("PublishAot", "true", "require separate native validation")]
@@ -76,12 +93,13 @@ public sealed class PublishPayloadTests
     }
 
     private static async Task<(int ExitCode, string Output)> _runGuard(string directory, string runtime,
-        string? property = null, string? value = null)
+        string? property = null, string? value = null, bool omitRuntime = false)
     {
         var target = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "RecipeFiles", "App.csproj"))
             .Root!.Elements("Target").Single(element => (string?)element.Attribute("Name") == "VerifyOfflinePublish");
         var properties = new XElement("PropertyGroup",
-            new XElement("RuntimeIdentifier", runtime), new XElement("SelfContained", "true"),
+            new XElement("RuntimeIdentifier", runtime), new XElement("SelfContained", omitRuntime ? "false" : "true"),
+            new XElement("AthanRuntimeNotIncluded", omitRuntime ? "true" : "false"),
             new XElement("PublishDir", directory + Path.DirectorySeparatorChar));
         if (property is not null)
         {

@@ -34,7 +34,7 @@ public interface ISettingsService
 
 /// <inheritdoc />
 public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocationService manualLocations,
-    string settingsPath, Action<AppSettings>? initializeFirstRun = null) : ISettingsService
+    string settingsPath, Action<AppSettings>? initializeFirstRun = null, string? installedVersion = null) : ISettingsService
 {
     private const string _DEFAULT_RESOURCE_NAME = "AthanTime.Net.Data.default-settings.json";
     private const int _CURRENT_SCHEMA_VERSION = 6;
@@ -65,6 +65,7 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
     private readonly string _path = Path.GetFullPath(settingsPath);
     private readonly ILogger<SettingsService> _logger = logger;
     private readonly ManualLocationService _manualLocations = manualLocations;
+    private readonly string _installedVersion = installedVersion ?? App.ReleaseVersion;
     private string _profileStatusKey = "";
     private string _transferStatusKey = "";
 
@@ -82,7 +83,7 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
         if (primary is AppSettings settings)
         {
             _logger.LogDebug("Loaded user settings");
-            return settings;
+            return _applyUpdateCheckDefaults(settings);
         }
 
         var firstRun = primary is ProfileReadFailure.Missing;
@@ -94,7 +95,7 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
             {
                 _logger.LogWarning("Recovered user settings from the last-known-good backup");
                 _setStatus("SettingsRecovered", profile: true);
-                return recovered;
+                return _applyUpdateCheckDefaults(recovered);
             }
             firstRun &= backup is ProfileReadFailure.Missing;
         }
@@ -106,7 +107,17 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
         var defaults = _normalize(_loadDefaults());
         // Never re-detect preferences after corruption, recovery or a schema mismatch.
         if (firstRun) initializeFirstRun?.Invoke(defaults);
-        return defaults;
+        return _applyUpdateCheckDefaults(defaults);
+    }
+
+    private AppSettings _applyUpdateCheckDefaults(AppSettings settings)
+    {
+        if (!ReleaseChecker.IsNewerThan(_installedVersion, settings.UpdateCheckDefaultsVersion)) return settings;
+        if (!settings.NotifyAboutUpdates)
+            _logger.LogInformation("Enabled automatic update checks after an app upgrade");
+        settings.NotifyAboutUpdates = true;
+        settings.UpdateCheckDefaultsVersion = _installedVersion;
+        return settings;
     }
 
     /// <inheritdoc />
@@ -166,7 +177,8 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
                 if (movement is null) throw new InvalidDataException("Movement preferences are unavailable.");
                 movement = MovementBreakRepository.Normalize(movement);
                 foreach (var key in new[] { nameof(AppSettings.StartOnLogin), nameof(AppSettings.LoggingEnabled), nameof(AppSettings.DebugLoggingEnabled),
-                    nameof(AppSettings.NotifyAboutUpdates), nameof(AppSettings.LastUpdateCheckUtc), nameof(AppSettings.LastNotifiedUpdateVersion),
+                    nameof(AppSettings.NotifyAboutUpdates), nameof(AppSettings.UpdateCheckDefaultsVersion),
+                    nameof(AppSettings.LastUpdateCheckUtc), nameof(AppSettings.LastNotifiedUpdateVersion),
                     nameof(AppSettings.LogCleanupIntervalDays), nameof(AppSettings.LogRetentionDays),
                     nameof(AppSettings.RecentPrayerAlerts), nameof(AppSettings.NotificationsPausedUntilUtc) }) values.Remove(key);
             }

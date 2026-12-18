@@ -844,6 +844,8 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         using var vm = harness.Create();
         vm.FajrAdjustment = 4;
         vm.LoggingEnabled = false;
+        vm.NotifyAboutUpdates = false;
+        harness.Settings.Value.UpdateCheckDefaultsVersion = "1.0.2-beta.18";
         vm.LogCleanupIntervalDays = 3;
         vm.LogRetentionDays = 14;
         var original = harness.Settings.Value;
@@ -851,6 +853,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         {
             Language = "ar", LocationId = original.LocationId, SavedLocations = original.SavedLocations,
             StartOnLogin = true, LoggingEnabled = true, DebugLoggingEnabled = true, NotifyAboutUpdates = true,
+            UpdateCheckDefaultsVersion = "9.0.0",
             LastUpdateCheckUtc = DateTimeOffset.UnixEpoch, LastNotifiedUpdateVersion = "9.0.0",
             UseAutomaticConvention = false,
             MinuteAdjustments = new() { [Prayer.Fajr] = 9 },
@@ -863,6 +866,7 @@ public sealed class MainViewModelTests(UiTestHost ui, ViewModelHarness harness, 
         Assert.Equal(FlowDirection.RightToLeft, vm.FlowDirection);
         Assert.False(imported.StartOnLogin);
         Assert.False(imported.NotifyAboutUpdates);
+        Assert.Equal("1.0.2-beta.18", imported.UpdateCheckDefaultsVersion);
         Assert.Null(imported.LastUpdateCheckUtc);
         Assert.Null(imported.LastNotifiedUpdateVersion);
         Assert.False(imported.LoggingEnabled);

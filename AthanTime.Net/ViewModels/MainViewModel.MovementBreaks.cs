@@ -196,6 +196,7 @@ public sealed partial class MainViewModel
             ?.GetText(_settings.Language) ?? _movementTexts.FirstOrDefault();
         if (string.IsNullOrWhiteSpace(text)) return;
         _movementScheduler.Preview(text, _movementPreferences.DisplaySeconds, _timeProvider.GetUtcNow());
+        _nextReminderUtc = null;
         MovementBreakChanged?.Invoke(this, text);
     }
 
@@ -203,6 +204,7 @@ public sealed partial class MainViewModel
     public void DismissMovementBreak()
     {
         _movementScheduler.Dismiss(_timeProvider.GetUtcNow(), MovementIntervalMinutes);
+        _considerDeadline(_movementScheduler.NextDeadline);
         MovementBreakChanged?.Invoke(this, null);
     }
 
@@ -210,6 +212,7 @@ public sealed partial class MainViewModel
     public void SnoozeMovementBreak()
     {
         _movementScheduler.Dismiss(_timeProvider.GetUtcNow(), 5);
+        _nextReminderUtc = null;
         MovementBreakChanged?.Invoke(this, null);
     }
 
@@ -232,6 +235,7 @@ public sealed partial class MainViewModel
 
     private void _resetMovementBreaks()
     {
+        _nextReminderUtc = null;
         _movementScheduler.Reset();
         MovementBreakChanged?.Invoke(this, null);
     }

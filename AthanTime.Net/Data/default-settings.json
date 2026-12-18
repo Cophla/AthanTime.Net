@@ -17,7 +17,7 @@
   "prayerAudioEnabled": true,
   "notificationPauseMinutes": 60,
   "debugLoggingEnabled": false,
-  "notifyAboutUpdates": false,
+  "notifyAboutUpdates": true,
   "loggingEnabled": true,
   "logCleanupIntervalDays": 7,
   "logRetentionDays": 7,

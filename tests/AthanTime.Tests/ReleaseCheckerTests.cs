@@ -5,7 +5,7 @@ using AthanTime.Net.ViewModels;
 
 namespace AthanTime.Tests;
 
-/// <summary>Exercises public release selection and the desktop opt-in with controlled HTTP responses.</summary>
+/// <summary>Exercises public release selection and desktop update settings with controlled HTTP responses.</summary>
 [Collection("UI")]
 public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
 {
@@ -41,7 +41,7 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
     }
 
     [Fact]
-    public Task AutomaticCheckIsOptInLimitedAcrossRestartAndNotifiesOnce() => ui.RunAsync(async () =>
+    public Task AutomaticCheckRunsByDefaultAndNotifiesOnceAcrossRestarts() => ui.RunAsync(async () =>
     {
         var requests = 0;
         const string response = """[{"tag_name":"v3.0.0","draft":false,"prerelease":false}]""";
@@ -51,12 +51,12 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
             var notice = new TaskCompletionSource<PublishedUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
             vm.NewReleaseAvailable += (_, release) => notice.TrySetResult(release);
             vm.Start();
-            harness.Clock.Now = harness.Clock.Now.AddSeconds(16);
+            harness.Clock.Now = harness.Clock.Now.AddSeconds(14);
             vm.Tick();
-            Assert.False(vm.NotifyAboutUpdates);
+            Assert.True(vm.NotifyAboutUpdates);
             Assert.Equal(0, requests);
 
-            vm.NotifyAboutUpdates = true;
+            harness.Clock.Now = harness.Clock.Now.AddSeconds(2);
             vm.Tick();
             Assert.Equal("3.0.0", (await notice.Task.WaitAsync(TimeSpan.FromSeconds(5))).Version);
             Assert.Equal(harness.Clock.Now, harness.Settings.Value.LastUpdateCheckUtc);
@@ -84,12 +84,22 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task ManualCheckRemainsAvailableAndReportsErrorsWithoutOptingIn(bool badJson) => ui.RunAsync(async () =>
+    public Task ManualCheckReportsErrorsWhenAutomaticChecksAreOff(bool badJson) => ui.RunAsync(async () =>
     {
-        using var checker = _createChecker((_, _) => badJson ? _respond("{") :
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)));
+        var requests = 0;
+        using var checker = _createChecker((_, _) =>
+        {
+            requests++;
+            return badJson ? _respond("{") : Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        });
+        harness.Settings.Value.NotifyAboutUpdates = false;
         using var vm = harness.Create(releaseChecker: checker);
+        vm.Start();
+        harness.Clock.Now = harness.Clock.Now.AddSeconds(16);
+        vm.Tick();
+        Assert.Equal(0, requests);
         await vm.CheckForUpdatesAsync();
+        Assert.Equal(1, requests);
         Assert.False(vm.NotifyAboutUpdates);
         Assert.False(vm.IsCheckingForUpdates);
         Assert.False(vm.HasAvailableUpdate);
@@ -109,7 +119,6 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
         using var vm = harness.Create(releaseChecker: checker);
-        vm.NotifyAboutUpdates = true;
         vm.Start();
         harness.Clock.Now = harness.Clock.Now.AddSeconds(16);
         var completed = _waitForResult(vm);

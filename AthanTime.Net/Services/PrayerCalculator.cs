@@ -27,8 +27,7 @@ public interface IPrayerCalculator
 }
 
 /// <summary>
-/// Calculates prayer times with Adhan, rounds up to whole UTC minutes, and converts the results
-/// to the selected location's civil time.
+/// Calculates prayer times with Adhan and preserves the calculated seconds in local time and UTC.
 /// </summary>
 public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneService timeZones) : IPrayerCalculator
 {
@@ -84,7 +83,7 @@ public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneS
             date,
             location.TimeZoneId);
 
-        return new DailyPrayerTimes(date, times, midnight, qibla.Direction);
+        return new DailyPrayerTimes(date, times, midnight, qibla.Direction, calculated.DaylightDuration);
     }
 
     /// <summary>Creates one Adhan calculation for the supplied local Gregorian date.</summary>

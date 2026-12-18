@@ -14,17 +14,36 @@ public sealed class PrayerCalculatorTests(IPrayerCalculator prayerCalculator)
     private readonly IPrayerCalculator _prayerCalculator = prayerCalculator;
 
     [Theory]
-    [InlineData(0, 0, 0)]
-    [InlineData(0, 1, 1)]
-    [InlineData(1, 0, 1)]
-    [InlineData(30, 0, 1)]
-    [InlineData(59, 0, 1)]
-    public void AdhanRoundingAdvancesOnlyWhenThereIsAFraction(int seconds, long ticks, int minutes)
+    [InlineData("Sidon", 33.5631, 35.3689)]
+    [InlineData("Beirut", 33.8938, 35.5018)]
+    public void LebanonWinterSolsticePreservesSunriseAndSunsetSeconds(string city, double latitude, double longitude)
     {
-        var minute = new DateTime(2026, 11, 25, 23, 59, 0, DateTimeKind.Utc);
-        var scheduled = CalendarUtil.RoundedMinute(minute.AddSeconds(seconds).AddTicks(ticks));
-        Assert.Equal(minute.AddMinutes(minutes), scheduled);
-        Assert.Equal(DateTimeKind.Utc, scheduled.Kind);
+        var location = new LocationInfo(city, city, "LB", latitude, longitude, "Asia/Beirut");
+        var date = new DateOnly(2026, 12, 21);
+        var method = CalculationMethod.Find("Egypt");
+        DailyPrayerTimes Calculate(DateOnly day, IReadOnlyDictionary<Prayer, int>? corrections = null) =>
+            _prayerCalculator.Calculate(day, location, method, AsrJuristic.Standard, HighLatitudeRule.AngleBased, corrections);
+
+        var midnightUtc = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var sun = new SolarTime(midnightUtc, new Coordinates(latitude, longitude));
+        var sunrise = TimeComponents.FromDouble(sun.Sunrise).DateComponents(midnightUtc)!.Value;
+        var sunset = TimeComponents.FromDouble(sun.Sunset).DateComponents(midnightUtc)!.Value;
+        var result = Calculate(date);
+        Assert.Equal(new DateTimeOffset(sunrise), result.Times.Single(item => item.Prayer == Prayer.Sunrise).UtcTime);
+        var maghrib = result.Times.Single(item => item.Prayer == Prayer.Maghrib);
+        Assert.Equal(new DateTimeOffset(sunset), maghrib.UtcTime);
+        Assert.NotEqual(0, maghrib.LocalTime.Second);
+
+        var daylight = Assert.IsType<TimeSpan>(result.DaylightDuration);
+        Assert.Equal(sunset - sunrise, daylight);
+        Assert.InRange(daylight, TimeSpan.FromHours(9.5), TimeSpan.FromHours(10.25));
+        Assert.True(daylight < Calculate(date.AddDays(-2)).DaylightDuration);
+        Assert.True(daylight < Calculate(date.AddDays(2)).DaylightDuration);
+        Assert.True(daylight < Calculate(new DateOnly(2026, 6, 21)).DaylightDuration);
+
+        var corrected = Calculate(date, new Dictionary<Prayer, int> { [Prayer.Maghrib] = 5, [Prayer.Sunrise] = -3 });
+        Assert.Equal(maghrib.UtcTime!.Value.AddMinutes(5), corrected.Times.Single(item => item.Prayer == Prayer.Maghrib).UtcTime);
+        Assert.Equal(daylight, corrected.DaylightDuration);
     }
 
     /// <summary>Checks chronology, qibla normalization, and solar-noon sanity in multiple hemispheres.</summary>
@@ -111,10 +130,10 @@ public sealed class PrayerCalculatorTests(IPrayerCalculator prayerCalculator)
 
     /// <summary>
     /// Documents the per-prayer differences from the supplied IslamicFinder Sidon screenshot
-    /// and proves that explicit user corrections reproduce it without changing Egyptian astronomy.
+    /// and checks that explicit corrections bring it within one minute without changing the calculated seconds.
     /// </summary>
     [Fact]
-    public void Calculate_SidonIslamicFinderReference_IsMatchedByExplicitCorrections()
+    public void Calculate_SidonIslamicFinderReference_IsWithinOneMinuteAfterCorrections()
     {
         var date = new DateOnly(2026, 9, 20);
         var location = new LocationInfo(
@@ -154,13 +173,17 @@ public sealed class PrayerCalculatorTests(IPrayerCalculator prayerCalculator)
         {
             var configuredCorrection = islamicFinderManualCorrections.GetValueOrDefault(prayerTime.Prayer);
             var islamicFinderRaw = islamicFinder[prayerTime.Prayer].AddMinutes(-configuredCorrection);
-            Assert.Equal(
-                TimeSpan.FromMinutes(calculationDifferences.GetValueOrDefault(prayerTime.Prayer)),
-                islamicFinderRaw.ToTimeSpan() - TimeOnly.FromDateTime(prayerTime.LocalTime).ToTimeSpan());
+            var difference = islamicFinderRaw.ToTimeSpan() - TimeOnly.FromDateTime(prayerTime.LocalTime).ToTimeSpan();
+            var correction = TimeSpan.FromMinutes(calculationDifferences.GetValueOrDefault(prayerTime.Prayer));
+            Assert.InRange(difference - correction, TimeSpan.Zero, TimeSpan.FromSeconds(59));
         }
 
-        foreach (var prayerTime in adjusted.Times)
-            Assert.Equal(islamicFinder[prayerTime.Prayer], TimeOnly.FromDateTime(prayerTime.LocalTime));
+        foreach (var (prayerTime, uncorrected) in adjusted.Times.Zip(raw.Times))
+        {
+            var difference = islamicFinder[prayerTime.Prayer].ToTimeSpan() - TimeOnly.FromDateTime(prayerTime.LocalTime).ToTimeSpan();
+            Assert.InRange(difference, TimeSpan.Zero, TimeSpan.FromSeconds(59));
+            Assert.Equal(uncorrected.UtcTime!.Value.AddMinutes(correctionsForThisApp[prayerTime.Prayer]), prayerTime.UtcTime);
+        }
     }
 
     /// <summary>Checks mixed-case identifiers.</summary>

@@ -6,16 +6,17 @@ namespace AthanTime.Tests;
 public sealed class InstallerPlanTests
 {
     [Theory]
-    [InlineData(BuildHost.Windows, "win-x64", "powershell.exe", "windows", "build-installer.ps1")]
-    [InlineData(BuildHost.Linux, "linux-arm64", "bash", "linux", "build-deb.sh")]
-    [InlineData(BuildHost.MacOS, "osx-arm64", "bash", "macos", "build-app.sh")]
+    [InlineData(BuildHost.Windows, "win-x64", "powershell.exe", "windows", "build-installer.ps1", "native")]
+    [InlineData(BuildHost.Windows, "win-x64", "powershell.exe", "windows", "build-installer.ps1", "native-no-runtime")]
+    [InlineData(BuildHost.Linux, "linux-arm64", "bash", "linux", "build-deb.sh", "native")]
+    [InlineData(BuildHost.MacOS, "osx-arm64", "bash", "macos", "build-app.sh", "native")]
     public async Task InjectedNativeRunnerReceivesTheSelectedPlatformRecipe(
-        BuildHost host, string runtime, string program, string platform, string recipe)
+        BuildHost host, string runtime, string program, string platform, string recipe, string format)
     {
         var root = Directory.CreateTempSubdirectory("athan-test-build-");
         try
         {
-            var plan = InstallerPlan.Create("native", runtime, "1.2.3-beta.1", host);
+            var plan = InstallerPlan.Create(format, runtime, "1.2.3-beta.1", host);
             var output = Path.Combine(root.FullName, plan.FileName);
             var script = Path.Combine(root.FullName, "packaging", platform, recipe);
             var compiler = Path.Combine(root.FullName, "makensis.exe");
@@ -44,6 +45,7 @@ public sealed class InstallerPlanTests
                 BuildHost.Linux => [script, plan.Version, "arm64"],
                 _ => [script, plan.Version, "osx-arm64"]
             };
+            if (format == "native-no-runtime") expected = [.. expected, "-RuntimeNotIncluded"];
             Assert.Equal(expected, invocation.Arguments);
             Assert.Equal(host == BuildHost.Windows ? 1 : 0, compilerLookups);
             Assert.Equal("test package", File.ReadAllText(output));
@@ -68,6 +70,16 @@ public sealed class InstallerPlanTests
     {
         var plan = InstallerPlan.Create("PoRtAbLe", "osx-x64", "1.2.3", BuildHost.Windows);
         Assert.Equal("AthanTime-1.2.3-macOS-Intel-x64-Portable.zip", plan.FileName);
+    }
+
+    [Fact]
+    public void RuntimeFreeSetupRequiresWindowsX64()
+    {
+        var plan = InstallerPlan.Create("native-no-runtime", "win-x64", "1.2.3", BuildHost.Windows);
+        Assert.Equal("AthanTime-1.2.3-Windows-x64-Setup-Runtime-Not-Included.exe", plan.FileName);
+        Assert.False(plan.IncludesRuntime);
+        Assert.Throws<ArgumentException>(() => InstallerPlan.Create("native-no-runtime", "win-x64", "1.2.3", BuildHost.Linux));
+        Assert.Throws<ArgumentException>(() => InstallerPlan.Create("native-no-runtime", "linux-x64", "1.2.3", BuildHost.Windows));
     }
 
     /// <summary>Portable names identify every target consistently, regardless of the build host.</summary>

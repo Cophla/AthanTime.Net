@@ -58,7 +58,7 @@ jobs:
           foreach ($configuration in @('Debug', 'Release')) {
             dotnet build AthanTime.Net.slnx -c $configuration
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            dotnet test AthanTime.Net.slnx -c $configuration --no-build
+            dotnet test --solution AthanTime.Net.slnx -c $configuration --no-build
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
       - name: Install the free NSIS compiler
@@ -74,11 +74,18 @@ jobs:
         run: |
           dotnet run --project tools/InstallerBuilder -c Release --no-build -- --rid $env:PACKAGE_RID --version $env:PACKAGE_VERSION
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build the matching self-contained portable ZIP
+      - name: Build both matching portable ZIPs
         env:
           PACKAGE_RID: ${{ matrix.rid }}
         run: |
-          dotnet run --project tools/InstallerBuilder -c Release --no-build -- --format portable --rid $env:PACKAGE_RID
+          foreach ($format in @('portable', 'portable-no-runtime')) {
+            dotnet run --project tools/InstallerBuilder -c Release --no-build -- --format $format --rid $env:PACKAGE_RID
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build Windows Setup without the .NET runtime
+        if: runner.os == 'Windows'
+        run: |
+          dotnet run --project tools/InstallerBuilder -c Release --no-build -- --format native-no-runtime --rid win-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep the unsigned packages for manual desktop validation
         uses: actions/upload-artifact@v7

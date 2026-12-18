@@ -5,6 +5,7 @@ namespace AthanTime.Net.Services;
 /// <summary>A small interval clock: one recording per interval, never a catch-up queue after sleep.</summary>
 public sealed class AdhkarScheduler(Random random)
 {
+    internal DateTimeOffset? NextDeadline => _next;
     private readonly Random _random = random;
     private DateTimeOffset? _next;
     private int _index;
@@ -27,9 +28,10 @@ public sealed class AdhkarScheduler(Random random)
     }
 }
 
-/// <summary>A deterministic show–hide–pause clock driven by the app's existing one-second timer.</summary>
+/// <summary>Tracks reading and pause deadlines using the app clock.</summary>
 public sealed class TextAdhkarScheduler
 {
+    internal DateTimeOffset? NextDeadline => _hideAt ?? _next;
     private DateTimeOffset? _next;
     private DateTimeOffset? _hideAt;
     private int _index;
@@ -96,6 +98,7 @@ public sealed class TextAdhkarScheduler
 /// <summary>A bounded, device-free movement reminder clock driven only by the existing application tick.</summary>
 public sealed class MovementBreakScheduler
 {
+    internal DateTimeOffset? NextDeadline => _hideAt ?? _next;
     private DateTimeOffset? _next;
     private DateTimeOffset? _hideAt;
     private int _index;

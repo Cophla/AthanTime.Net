@@ -12,10 +12,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <ProjectReference Include="..\ThirdParty\Adhan\Adhan.csproj" />
     <PackageReference Include="SoundFlow" Version="1.4.2" GeneratePathProperty="true" />
     <PackageReference Include="NVorbis" Version="0.10.5" GeneratePathProperty="true" />
@@ -53,7 +53,8 @@
   <Import Project="../tools/LocationDataBuilder/LocationCatalog.targets" />
   <!-- Fail packaging if offline data, decoders or RID-specific native backends are missing. -->
   <Target Name="VerifyOfflinePublish" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' != ''">
-    <Error Condition="'$(SelfContained)' != 'true'" Text="Release packages must be self-contained; publish with --self-contained true." />
+    <Error Condition="'$(SelfContained)' != 'true' And '$(AthanRuntimeNotIncluded)' != 'true'" Text="Use self-contained publishing or the portable-no-runtime recipe." />
+    <Error Condition="'$(SelfContained)' == 'true' And '$(AthanRuntimeNotIncluded)' == 'true'" Text="A portable package labeled Runtime-Not-Included must be framework-dependent." />
     <Error Condition="'$(PublishSingleFile)' == 'true' Or '$(PublishTrimmed)' == 'true' Or '$(PublishAot)' == 'true'" Text="Single-file, trimmed and Native AOT packages require separate native validation and are not supported by these recipes." />
     <PropertyGroup>
       <AudioNative Condition="'$(RuntimeIdentifier)' == 'win-x64'">miniaudio.dll</AudioNative>
@@ -77,11 +78,14 @@
       <RequiredPayload Include="$(PublishDir)Data/movement-breaks.json" />
       <RequiredPayload Include="$(PublishDir)README.txt" />
       <RequiredPayload Include="$(PublishDir)$(SqliteNative)" Condition="'$(SqliteNative)' != ''" />
-      <RequiredPayload Include="$(PublishDir)System.Private.CoreLib.dll;$(PublishDir)AthanTime.Net.runtimeconfig.json;$(PublishDir)$(RuntimePrefix)coreclr$(RuntimeSuffix);$(PublishDir)$(RuntimePrefix)hostfxr$(RuntimeSuffix)" />
+      <RequiredPayload Include="$(PublishDir)AthanTime.Net.runtimeconfig.json" />
+      <RuntimePayload Include="$(PublishDir)System.Private.CoreLib.dll;$(PublishDir)$(RuntimePrefix)coreclr$(RuntimeSuffix);$(PublishDir)$(RuntimePrefix)hostfxr$(RuntimeSuffix)" />
+      <RequiredPayload Include="@(RuntimePayload)" Condition="'$(SelfContained)' == 'true'" />
       <RequiredPayload Include="$(PublishDir)libSkiaSharp$(RuntimeSuffix);$(PublishDir)libHarfBuzzSharp$(RuntimeSuffix)" />
       <ObsoleteAudio Include="$(PublishDir)**/*.mp3" />
     </ItemGroup>
     <Error Condition="!Exists('%(RequiredPayload.Identity)')" Text="Missing offline deployment file: %(RequiredPayload.Identity)" />
+    <Error Condition="'$(AthanRuntimeNotIncluded)' == 'true' And Exists('%(RuntimePayload.Identity)')" Text="Unexpected bundled runtime file: %(RuntimePayload.Identity). Use a clean staging directory." />
     <Error Condition="'@(ObsoleteAudio)' != ''" Text="Publish directory contains obsolete MP3 files; use a clean staging directory." />
   </Target>
 </Project>

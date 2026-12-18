@@ -6,6 +6,7 @@ using Avalonia.Platform.Storage;
 using Avalonia;
 using Avalonia.Threading;
 using Avalonia.Controls.ApplicationLifetimes;
+using AthanTime.Net.Models;
 using AthanTime.Net.ViewModels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -371,6 +372,12 @@ public partial class MainWindow : Window
     private void OnRemoveLocation(object? sender, RoutedEventArgs args) => ViewModel.RemoveSavedLocation();
     private void OnRemoveAdhkar(object? sender, RoutedEventArgs args) => ViewModel.RemoveAdhkarFile();
     private void OnMoveAdhkarUp(object? sender, RoutedEventArgs args) => ViewModel.MoveAdhkarUp();
+    private void OnManagePersonalizedAdhkar(object? sender, RoutedEventArgs args)
+    {
+        ViewModel.SelectedAdhkarCategory = ViewModel.AdhkarCategories.Single(option => option.Value == AdhkarCategory.Personalized);
+        _focusAndReveal(AdhkarCategorySelector);
+    }
+
     private void OnAddAdhkarText(object? sender, RoutedEventArgs args) => ViewModel.AddAdhkarText();
     private void OnUpdateAdhkarText(object? sender, RoutedEventArgs args) => ViewModel.UpdateAdhkarText();
     private void OnConfirmLocation(object? sender, RoutedEventArgs args) => ViewModel.ConfirmLocation();
@@ -433,7 +440,7 @@ public partial class MainWindow : Window
         if (ViewModel.IsPickingManualTimeZone)
         {
             ViewModel.PickManualTimeZone(result);
-            _focusLocationControl(PickTimeZoneByCityButton);
+            _focusAndReveal(PickTimeZoneByCityButton);
         }
         else ViewModel.SelectLocation(result);
     }
@@ -441,13 +448,13 @@ public partial class MainWindow : Window
     private void OnPickTimeZoneByCity(object? sender, RoutedEventArgs args)
     {
         ViewModel.BeginPickingManualTimeZone();
-        _focusLocationControl(LocationSearchInput);
+        _focusAndReveal(LocationSearchInput);
     }
 
     private void OnCancelPickTimeZone(object? sender, RoutedEventArgs args)
     {
         ViewModel.CancelPickingManualTimeZone();
-        _focusLocationControl(PickTimeZoneByCityButton);
+        _focusAndReveal(PickTimeZoneByCityButton);
     }
 
     private void OnManualLocationCollapsing(object? sender, RoutedEventArgs args)
@@ -457,7 +464,7 @@ public partial class MainWindow : Window
 
     private void OnUseComputerTimeZone(object? sender, RoutedEventArgs args) => ViewModel.UseComputerTimeZone();
 
-    private static void _focusLocationControl(Control control)
+    private static void _focusAndReveal(Control control)
     {
         control.Focus();
         control.BringIntoView();

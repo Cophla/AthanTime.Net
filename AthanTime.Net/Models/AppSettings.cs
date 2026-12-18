@@ -25,8 +25,10 @@ public sealed class AppSettings
     public int ReadingHighlightSpeed { get; set; } = DefaultReadingHighlightSpeed;
     public bool StartMinimized { get; set; }
     public bool StartOnLogin { get; set; }
-    /// <summary>Allows an anonymous background release check on this device.</summary>
-    public bool NotifyAboutUpdates { get; set; }
+    /// <summary>Enables anonymous background release checks. A newer app version restores the default.</summary>
+    public bool NotifyAboutUpdates { get; set; } = true;
+    /// <summary>The latest installed version that applied the background-check default to this profile.</summary>
+    public string? UpdateCheckDefaultsVersion { get; set; }
     /// <summary>Limits background checks across app restarts, including when GitHub cannot be reached.</summary>
     public DateTimeOffset? LastUpdateCheckUtc { get; set; }
     /// <summary>Suppresses repeat automatic notices for the same version on this device.</summary>
@@ -120,17 +122,19 @@ public sealed class TextAdhkarSettings
     {
         [AdhkarCategory.General] = new(),
         [AdhkarCategory.Morning] = new() { Start = new(4, 0), End = new(12, 0) },
-        [AdhkarCategory.Evening] = new() { Start = new(16, 0) }
+        [AdhkarCategory.Evening] = new() { Start = new(16, 0) },
+        [AdhkarCategory.Personalized] = new() { Enabled = false }
     };
 }
 
-/// <summary>Identifies the bundled reading groups and their custom lists.</summary>
+/// <summary>Identifies the bundled groups and the separate group for personal readings.</summary>
 public enum AdhkarCategory
 {
     General,
     Morning,
     Evening,
-    Travel // Legacy JSON key retained for existing profiles and backups.
+    Travel, // Legacy JSON key retained for existing profiles and backups.
+    Personalized
 }
 
 /// <summary>Defines one daily window in the selected city's time and an optional custom list.</summary>

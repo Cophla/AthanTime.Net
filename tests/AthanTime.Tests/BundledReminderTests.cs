@@ -59,6 +59,19 @@ public sealed class BundledReminderTests(DefaultAdhkarRepository defaults, UiTes
         Assert.Equal("bundled:unknown", BundledAudio.Resolve("bundled:unknown"));
     }
 
+    [Fact]
+    public void BundledCitationsUseReadablePunctuation()
+    {
+        var readings = defaults.GetTexts("en", AdhkarCategory.Morning, includeReadingDetails: true)
+            .Concat(defaults.GetTexts("en", AdhkarCategory.Evening, includeReadingDetails: true))
+            .Concat(defaults.GetTexts("en", AdhkarCategory.General, includeReadingDetails: true));
+        var sources = readings.Select(text => text[(text.LastIndexOf('\n') + 1)..]).ToArray();
+        Assert.Contains("Qur’an 2:255", sources);
+        Assert.Contains("Qur’an 112–114 · Abu Dawud 5082", sources);
+        Assert.Contains("Ahmad 3/406–407", sources);
+        Assert.All(sources, source => Assert.DoesNotMatch("[\u00E2\u0622\uFFFD]", source));
+    }
+
     [Theory]
     [InlineData("en")]
     [InlineData("ar")]

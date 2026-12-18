@@ -13,6 +13,37 @@ public sealed class PortablePackageTests
     public static bool HasBash => File.Exists(Bash);
 
     [Theory]
+    [InlineData("win-x64", "Windows x64")]
+    [InlineData("linux-x64", "dotnet-runtime-11.0")]
+    [InlineData("linux-arm64", "dotnet-runtime-11.0")]
+    [InlineData("osx-x64", "x64 (Intel)")]
+    [InlineData("osx-arm64", "Arm64 (Apple Silicon)")]
+    public void RuntimeFreeArchiveIncludesMatchingGuide(string runtime, string instruction)
+    {
+        var directory = Directory.CreateTempSubdirectory("athan-runtime-guide-");
+        try
+        {
+            var publish = Directory.CreateDirectory(Path.Combine(directory.FullName, "publish"));
+            File.WriteAllText(Path.Combine(publish.FullName, "AthanTime.Net.runtimeconfig.json"),
+                """{"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"11.0.0"}}}""");
+            var plan = InstallerPlan.Create("portable-no-runtime", runtime, "1.2.3-beta.4", BuildHost.Windows);
+            Assert.False(plan.IncludesRuntime);
+            Assert.Equal($"AthanTime-1.2.3-beta.4-{plan.PlatformName}-Portable-Runtime-Not-Included.zip", plan.FileName);
+            var archivePath = Path.Combine(directory.FullName, plan.FileName);
+            PortablePackage.Create(publish.FullName, archivePath, plan, _recipeRepository(directory.FullName));
+
+            using var archive = ZipFile.OpenRead(archivePath);
+            using var guide = new StreamReader(archive.GetEntry("INSTALL-DOTNET-RUNTIME.txt")!.Open());
+            var text = guide.ReadToEnd();
+            Assert.Contains(plan.PlatformName, text);
+            Assert.Contains(instruction, text);
+            Assert.Contains("11.0.0 or a newer patch", text);
+            Assert.DoesNotContain(archive.Entries, entry => entry.Name == "System.Private.CoreLib.dll");
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Theory]
     [InlineData("win-x64")]
     [InlineData("linux-x64")]
     [InlineData("linux-arm64")]
@@ -40,6 +71,7 @@ public sealed class PortablePackageTests
                 Assert.Equal(3, stream.ReadByte());
             }
             using var archive = ZipFile.OpenRead(archivePath);
+            Assert.Null(archive.GetEntry("INSTALL-DOTNET-RUNTIME.txt"));
             using (var guide = new StreamReader(archive.GetEntry("README.txt")!.Open()))
                 Assert.Equal("User guide fixture", guide.ReadToEnd());
             Assert.Equal(0x81a4, (archive.GetEntry("README.txt")!.ExternalAttributes >> 16) & 65535);

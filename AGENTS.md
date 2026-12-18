@@ -1,222 +1,172 @@
 # Athan Time agent guide
 
-Canonical engineering instructions for every AI agent. Read this, then
-[product requirements](docs/REQUIREMENTS.md); load only task-relevant source/docs.
+Read the [product requirements](docs/REQUIREMENTS.md) first, then consult the
+source and guides relevant to your change. This file owns engineering rules,
+the requirements own app behavior, and the specialist guides own procedures
+and dated evidence.
 
 ## Working rules
 
-- Keep changes simple, explainable, offline-first and cross-platform. Prefer trusted free/open-source, business-usable .NET packages. The explicit or opt-in anonymous GitHub release check is the sole runtime network feature. No account, API key or paid service is required.
-- Prefer direct code and existing helpers over speculative abstractions, general-purpose frameworks or new dependencies. Use meaningful names for non-obvious values; keep comments about intent, ownership and platform limits. Simplify only with evidence that behavior, failure handling and platform coverage are preserved; do not rewrite working code merely to shorten it.
-- Cross-platform capability is mandatory in every task and technical decision. Evaluate Windows, macOS and Linux across the declared target architectures for features, fixes, refactors, UI, dependencies/native libraries, runtime requirements, build tools, installers, updates/uninstall, signing, tests and documentation. Never silently narrow the supported platform/architecture matrix.
-- Keep shared logic portable and guard OS-specific integrations explicitly. Preserve equivalent supported behavior or document the platform capability boundary. Check runtime/native-library availability before changing dependencies or target architectures; deployment and missing-runtime handling must account for each OS. Follow the verification rules below and report which platforms were actually checked and which remain unverified.
-- Use scoped `rg`/`rg --files`. Do not load large bundled data/audio or generated `bin`, `obj`, `artifacts`, `TestResults`, `.vs`, `.location-cache` into context unless directly relevant.
-- Use the local Git repository to inspect status/diffs before editing and preserve unrelated work. Track compressed offline data, media, provenance and tools together; keep extracted catalogs, generated outputs and user settings ignored. Respect `.gitattributes` for cross-platform line endings. Fresh-repository imports must use reviewed source without old `.git` metadata, private files or internal refs; preserve the original local repository. Add remotes or push only when the user requests it.
-- Keep local IDE publish profiles (`*.pubxml`/`*.pubxml.user`), IDE/OS metadata, build/test outputs, diagnostic dumps/traces, caches and private signing material out of Git. Canonical deployment lives in the shared builder/packaging recipes, not local Visual Studio profiles. Never broadly ignore bundled databases, audio, icons, licenses or source tools. Untracking a local profile must preserve its file on disk. Keep `.editorconfig` and `.gitattributes` consistent: UTF-8 text, LF for shell/macOS launchers and CRLF for C#/Windows scripts.
-- Before committing ignore changes, check generated/private example paths and required source/assets with `git check-ignore --no-index`; keep test procedures and bundled data/media/licenses visible across Windows/macOS/Linux.
-- Before publication, inspect proposed refs/history as well as current files for secrets, private paths, user profiles, commit-author email and oversized blobs. Ignores do not remove previously committed content. Preserve required third-party attribution and public catalog provenance; do not mistake them for private user data. Publish only intended branches/tags, never local agent/internal refs. Record actual findings and limits instead of promising an exhaustive privacy guarantee.
-- This file owns engineering rules; requirements own product behavior; specialist docs own procedures. Link instead of duplicating agent/vendor/memory guides. Preserve unrelated changes; remove only proven-unused in-scope code/files, never licenses/provenance/user data. Check XAML bindings, DI, JSON/resource loading, interface callbacks and linked builder sources before deleting; a text search or unused-member analyzer alone is insufficient. Merge related helpers when it improves navigation, retaining separate files for distinct responsibilities or shared build inputs.
-- Cleanup may retire obsolete generated downloads/staging and superseded release drafts after the current package set is verified. Keep both Git repositories, canonical data/media/licenses, upgrade migrations and current tooling. Consolidate small historical verification/reproducer records under `artifacts/evidence/`; original paths in dated notes are historical. Validate deletion paths/links, record source hash parity and reclaimed space, and keep current package/source metadata accurate after cleanup.
-- Default to constructor injection for testable logic. Register desktop services in `Program.CreateHost`. Share the lazy initial profile read between logging setup and the first view model. Keep user-data operations and imported settings under their existing owners. Build tool entry points supply the HTTP transport, logging/output and process runner directly to their workers. Keep probes and self-contained utility paths small.
-- Use interface defaults for operations that every implementation can derive from an existing contract, such as requesting playback without interrupting active audio. Keep native concurrency checks and side effects in the implementation. Use inheritance for genuinely shared state or lifecycle. The `closed` app-window base keeps the secondary-window hierarchy in the application assembly and supplies the shared appearance.
-- .NET 11/Avalonia; top-level `Program.cs`. `Directory.Build.props` owns framework/version for the app, tests and all build tools in the solution; `global.json` selects Microsoft.Testing.Platform, not an SDK version. Verify managed/native dependencies and OS baselines before future framework upgrades. Keep the five architecture targets; the current .NET 11 macOS baseline is 15 on Intel and Apple Silicon.
-- Use C# union types for closed, mutually exclusive outcomes when they replace nullable payloads and related flags. Keep wire formats stable. Ordinary enums suit payload-free alternatives, and nullable values suit a single optional payload. Check allocations before introducing unions with value-type cases on frequent paths.
-- Use the C# 15 localization extension indexer for caption lookups in C# code. Keep lookup and fallback rules in the localization service. Keep real instance indexers for Avalonia bindings and preserve their notifications.
-- The shared .NET 11 target supplies stable C# 15. Use exhaustive switch expressions when all union cases affect a decision. Use collection arguments for meaningful comparer or capacity settings. Use labeled jumps only when they remove bookkeeping in existing nested loops. Keep preview compiler modes out of shared builds.
-- Keep Avalonia's app and headless test packages on the same release. For NuGet updates, verify the resolved native assets, notices and generated artwork as well as the managed build. Check the app's rendering dependencies separately from the icon-generation tool's dependencies.
-- Obtain explicit user confirmation of the concrete reviewed changes before any commit (including local), tag change, push, or GitHub release/asset creation, edit, publication or deletion. Preparing drafts or reporting tests is not confirmation. Once the user confirms the stated actions, do not request the same approval again. Preserve existing published versions, tags and binaries unless the user explicitly confirms their exact modification.
-- Write release descriptions for everyday users: concise benefits, changes, startup instructions and essential beta/security caveats. Keep build counts, local paths, owner conversations, internal history and troubleshooting reports out of the public description; retain necessary engineering evidence in specialist procedures and required licenses/provenance. Review proposed source/commit content for private information; keep the intentional public project contact.
-- All packaging entry points read/delegate to the shared version and current-host architecture; avoid hard-coded fallback versions/CPUs. Preserve prerelease labels in UI, support drafts, filenames and setup display names; keep install/profile/single-instance identities stable across release channels. Native recipes enforce the matching OS; native macOS bundle versions use the three-component numeric base while display metadata retains the full release. Debian prereleases use `~` for ordering before their final version. Keep archive and native-package behavior distinct. See [release-channel packaging](docs/PACKAGING.md#beta-release-2026-11-03).
-- Release asset names spell out Windows/Linux/macOS, CPU and Setup/Portable where applicable, using only ASCII letters, digits, dots, hyphens and underscores. Keep names consistent in InstallerPlan, native recipes, smoke procedures, tests, CI and release instructions. Runtime identifiers remain build inputs, never installation/profile identities. See [current package names](docs/PACKAGING.md#release-cleanup-2026-11-11).
-- Portable Unix archives must record Unix creator metadata and executable permission bits even when built on Windows. macOS ZIPs contain an application bundle and a Launch Services .command launcher for Intel and Apple Silicon; Linux ZIPs include a detached .sh launcher, an opt-in current-user menu shortcut and an opt-in Ubuntu/Debian OS-library helper. Launch the bundled apphost directly. Use isolated script fixtures for checks; never execute dependency installers against the host. Test quote/space handling, independent app lifetime and all five archive layouts. Native Finder/Gatekeeper/Linux desktop checks require matching hosts.
-- Keep the current deployment direction: shared C# application and InstallerBuilder, per-OS self-contained packages, and the SoundFlow/NVorbis audio adapter with RID-matching native assets. Framework-dependent distribution and a custom universal installer are deferred; future deployment changes must address runtime prerequisites and native validation on all three OSes. See [deployment policy](docs/PACKAGING.md#deployment-policy).
-- Keep `packaging/README.txt` as the shared end-user package guide and publish it with every payload. Portable ZIPs expose README.txt at their root, including beside the macOS bundle; Mac/Linux retain their OS-specific START-HERE.txt. Verify guide bytes against source, reject missing guides in publish checks, and refresh affected archives/source/checksums together. The downloads-folder README identifies the current version, architecture choices and historical-snapshot boundary; never use modification time alone as freshness evidence.
-- Linux menu/dock integration needs the exported artwork plus `Icon=athan-time` and `StartupWMClass=AthanTime.Net`, matching Avalonia's current default entry-assembly class on X11/XWayland. Keep the portable opt-in shortcut and native desktop entry aligned; ship the PNG in both Linux portable architectures and install it only in the user's XDG data folder. A future native Wayland backend needs separate app-id/desktop matching validation. Test registration with isolated XDG directories, quoting, repeat installation and missing assets; native GNOME dock/pinning checks require Linux.
-- Serilog through `Microsoft.Extensions.Logging`. Log operation outcomes and recoverable failures once at the handling boundary. Use Debug for diagnostic details and routine activity, Information for lifecycle and user-visible changes, and Warning/Error for failures. Do not log each tick, raw search input, custom text, coordinates, custom audio names or user paths as structured fields. Exceptions can still contain local details. Keep the sink off until the device preference is loaded and log terminal events before host disposal. Standalone build tools and installer scripts report to their own terminal or setup UI. Never route them into the user's desktop log.
-- JSON first for configuration/settings/transfers and small bundled data. Version `Data/locations.db.zip` as an ordinary Git object; the shared `LocationCatalog.targets` unpacks its prebuilt SQLite into configuration/RID-local `obj` only when missing/outdated and publishes it as `Data/locations.db`. Keep raw builder-output `Data/locations.db` ignored. Archived `locations.json.br` remains the builder/test reference, never a runtime full-catalog import. String comparisons/searches are `OrdinalIgnoreCase` unless explicitly linguistic; normalize deserialized string-key dictionaries. Persist culture-independent identities.
-- Follow the [C# conventions](#c-conventions) in first-party code and tests.
-- Every change must follow the [change completion rule](#change-completion-rule), including tests, comments, descriptions, engineering/AI instructions and other affected files. Handoff: changed behavior/files, checks actually run, remaining limits. Never report historical tests as newly run.
+- Keep the app simple, offline-first, and compatible with all supported
+  Windows, macOS, and Linux targets. Guard OS-specific code and verify managed
+  dependencies, native assets, and OS baselines before changing the platform
+  matrix. The anonymous GitHub release check is the sole runtime network
+  feature. Enable it for new profiles and when a newer app version first opens.
+  Preserve a saved opt-out on ordinary restarts and settings imports.
+- Prefer direct code and existing helpers. Keep lifecycle, failure, and
+  concurrency safeguards. Before removing code or files, check XAML bindings,
+  DI, serialization, resource loading, callbacks, and shared build inputs.
+- Inspect Git status and diffs before editing and preserve unrelated changes.
+  Use scoped searches and read generated outputs or large assets only when
+  needed. Preserve required bundled data, media, licenses, provenance,
+  migrations, and user data.
+- Get explicit user confirmation of the concrete reviewed changes before any
+  commit, tag change, push, or GitHub release or asset mutation. Keep published
+  versions and binaries unless their exact modification is confirmed. Add
+  remotes only on request. Follow the [GitHub readiness guide](docs/GITHUB-READINESS.md)
+  for source-only imports and privacy checks. Review both files and proposed
+  history for secrets, private paths, author email, internal refs, and large blobs.
+- Keep local settings, IDE publish profiles, build outputs, raw generated
+  catalogs, caches, diagnostics, and signing secrets out of Git. Keep tracked
+  data, media, licenses, and tools visible. Check changed ignore rules with
+  `git check-ignore --no-index` on affected paths. Follow `.editorconfig` and
+  `.gitattributes` for UTF-8 and line endings.
 
 ## C# conventions
 
-Apply these rules to new and modified code and tests. Keep compatibility with
-existing consumers, serialized names, reflection, inheritance, interface
-contracts and framework integrations.
+Use these patterns for new and modified first-party code and tests. Preserve
+serialized names, framework bindings, interface contracts, and existing callers.
 
 | Member | Pattern |
 | --- | --- |
-| Private field or method | `_lowerCamelCase`, such as `_customerService` or `_validateCustomer()` |
-| Protected field or method | `_PascalCase`, such as `_CustomerService` or `_ValidateCustomer()` |
+| Private field or method | `_lowerCamelCase` |
+| Protected field or method | `_PascalCase` |
 | Private or protected constant | `_UPPER_CASE` |
-| Public constant or publicly exposed fixed value | `UPPER_CASE` |
+| Public constant or exposed fixed value | `UPPER_CASE` |
 | Other public member | `PascalCase` |
 | Local variable or parameter | `camelCase` |
 
-- Use `var` for locals whose initializer shows the type directly. Use explicit
-  types when the initializer leaves the type unclear or the type expresses an
-  important contract.
-- Use `const` for non-public compile-time values and `static readonly` for
-  non-public fixed values that require initialization. Prefer `public static
-  readonly` for exposed fixed values. Keep public `const` where compile-time
-  use or compatibility requires it. Ordinary readonly instance fields use the
-  field naming rules. Use `readonly` for dependencies assigned at construction.
-  A readonly reference can still point to a mutable object.
-- Prefer `string.Empty` for empty values. Use `""` in constant expressions
-  and constant patterns. Preserve meaningful nulls and use the appropriate
-  null or whitespace check for each input.
-- Use accurate nullable annotations and validate required inputs and dependencies
-  at their boundaries. Prefer guard clauses and safe pattern matching. Use the
-  null-forgiving operator only when a documented invariant makes the access safe
-  and a clearer expression is impractical. Report invalid required state clearly.
-- Prefer sealed classes for types without a supported inheritance contract.
-  Use closed hierarchies for finite cases that share base behavior and C# unions
-  when the alternatives only need distinct payloads. Handle every relevant case.
-  Closed hierarchies and native unions require C# 15 and compatible tooling.
-- Use constructor injection with appropriate lifetimes and keep dependencies
-  explicit. Use a concrete type where it is sufficient. Keep service resolution
-  at the composition root. Keep interface defaults simple, overridable and
-  compatible with the implementations. Default members are accessed through the
-  interface unless the implementing class exposes them. Use them with C# 8 or
-  later on a supporting runtime, and test default and custom behavior when both
-  are used.
-- Prefer focused methods, descriptive names and direct control flow. Explain
-  non-obvious constraints in comments and use concise XML summaries for public
-  types and methods. Group related source when it improves navigation and keep
-  generated or framework-managed source under its owning tool.
-- Use the existing xUnit fixtures and deterministic assertions. Add or update
-  behavior and regression coverage where applicable, including relevant invalid
-  inputs and failure paths. Use `[Fact]` for a single scenario and `[Theory]`
-  for cases with shared behavior. Keep existing assertions meaningful.
+- Use .NET 11, stable C# 15, and Avalonia. The shared framework and version live
+  in `Directory.Build.props`. Keep Avalonia desktop and headless packages aligned.
+- Use constructor injection and register desktop services in
+  `Program.CreateHost`. Prefer concrete dependencies where sufficient. Use
+  interface defaults for behavior derivable from the existing contract. Prefer
+  sealed classes and use inheritance, closed hierarchies, or unions where they
+  make the model clearer. Check allocations before using value-type union cases
+  on frequent paths.
+- Prefer meaningful names, focused methods, and comments that explain intent.
+  Add concise XML summaries for public types and methods. Use `var` when the type
+  is obvious, accurate nullable annotations, `readonly` dependencies, and
+  `string.Empty` where a constant expression is unnecessary. Preserve meaningful
+  nulls and validate inputs at their boundaries. Use `const` for internal
+  compile-time values and `static readonly` for fixed values that need initialization.
+- Use ordinal, case-insensitive comparisons for culture-independent identities
+  and normalize deserialized string-key dictionaries. Keep linguistic behavior
+  explicit.
+
+## App safeguards
+
+- **Prayer times and location.** Use the pinned [Adhan source](ThirdParty/Adhan/README.md)
+  and Noda Time's embedded TZDB. Keep UTC event instants consistent across the UI,
+  countdown, and reminders. Preserve calculated seconds when applying prayer
+  offsets. Calculate daylight from sunrise and sunset before offsets. Treat
+  Shoroq as a sunrise marker. Preserve per-location corrections,
+  detached summer-time drafts, and first-run city confirmation. See
+  [accuracy rules](docs/REQUIREMENTS.md#accuracy-and-summer-time).
+- **Persistence.** Prefer JSON for settings and backups. Use the existing owners
+  for atomic writes, profile recovery, migration, imports, and cleanup. Preserve
+  device-local preferences and reject future-schema downgrades. Use the offline
+  SQLite city catalog for bounded searches and the per-user movement database
+  for movement data. Keep the tracked compressed catalogs and document data
+  regeneration in the [release checklist](docs/RELEASE-CHECKLIST.md#offline-data-updates).
+- **Reminders and resource use.** Reuse the shared one-shot timer and app clock.
+  Recheck UTC on the dispatcher before delivery. Use change-aware property
+  setters, and bounded caches. Keep database work and large allocations off
+  ticks. Preserve reminder history, skip missed reminders after clock jumps,
+  and keep Test actions independent of the automatic rotation. Stream Ogg
+  Vorbis through the existing audio adapter. Keep Personalized Adhkar in the
+  shared editor, clock, and backup flow. See [audio and Adhkar](docs/AUDIO.md),
+  [movement breaks](docs/MOVEMENT-BREAKS.md), and the
+  [reminder lifecycle](docs/REQUIREMENTS.md#reminder-lifecycle).
+- **UI and localization.** Use the shared theme and base window. Keep all
+  captions in `AthanTime.Net/Data/ui-text.json` with exact key parity across
+  English, Arabic, French, Spanish, Turkish, German, Indonesian, and Urdu.
+  Preserve RTL for Arabic/Urdu, LTR numeric inputs, and existing selections
+  and drafts. Center text vertically in single-line fields and time pickers,
+  align coordinate values left, and keep multiline editors top-aligned.
+  Use the C# localization extension indexer for code and retain
+  the instance indexer and notifications for Avalonia.
+- **Desktop lifecycle.** Preserve per-user Release single-instance activation
+  across sessions, the Debug bypass, tray and macOS Dock restoration, and
+  opt-in login startup. Keep login minimization to the first opening and fit
+  normal windows to their hosting screen after interactive moves or resizes
+  settle. Scope user-data operations to the current OS user and preserve the
+  existing profile path and migration behavior. Deliver automatic prayer and
+  sunrise alerts only from Release and keep Debug manual previews available. See
+  [desktop requirements](docs/REQUIREMENTS.md#required-behavior)
+  and [installation and updates](docs/PACKAGING.md#installation-and-updates).
+- **Logging and support.** Use Serilog through `Microsoft.Extensions.Logging`.
+  Log once at the handling boundary and keep per-tick activity, raw queries,
+  personal text, coordinates, and user paths out of routine logs. Respect
+  logging preferences. Support opens a localized draft, and log exports are for
+  user review. Keep the approved public contact and official GitHub links in sync.
+
+## Packaging and releases
+
+- Use the shared [deployment policy](docs/PACKAGING.md#deployment-policy).
+  Publish self-contained packages with matching runtime and native assets for
+  Windows x64, macOS Intel and Apple Silicon, and Linux x64 and ARM64. The
+  current macOS baseline is 15. Keep platform, architecture, and package type
+  visible in asset names. Preserve prerelease labels and stable installation
+  and profile identities.
+- For every release, also build a `Portable-Runtime-Not-Included.zip` for
+  each supported target. Put `INSTALL-DOTNET-RUNTIME.txt` at its root with
+  instructions for that OS and CPU. Verify that the ZIP omits the .NET runtime
+  and retains the native libraries and offline data.
+- Also ship Windows x64 `Setup-Runtime-Not-Included.exe` for every release.
+  Check for the required x64 .NET runtime before installation and offer
+  Microsoft's download page if it is missing.
+- Use the shared builder and native recipes. Preserve Unix launcher permissions
+  and include [the package guide](packaging/README.txt) at the root of each
+  portable ZIP. Keep Windows maintenance
+  scoped to the selected installation, use graceful shutdown, and remove only
+  owned files. Keep user settings by default. Follow the
+  [release checklist](docs/RELEASE-CHECKLIST.md) and
+  [Windows signing guide](docs/WINDOWS-SIGNING.md).
+- Verify affected payloads, source and checksums before staging or retiring
+  generated outputs. Check cleanup targets and links. Write public release
+  notes for everyday users with startup steps and essential beta or signing
+  caveats. Keep local paths and internal diagnostics out of those notes.
 
 ## Change completion rule
 
-Before handing off **every change**, including fixes, refactors, packaging, data,
-tests and documentation work:
-
-- Review and update all affected unit/regression tests, comments/XML summaries,
-  descriptions and help text, README/product requirements, specialist procedures,
-  engineering rules and AI-agent instructions in the same task. Also check related
-  configuration/defaults, all eight app translations, build/CI/installer/uninstaller
-  files, licenses/provenance and generated assets when the change affects them.
-- Keep this file as the canonical engineering/AI guide and link to it from other
-  entry points; do not create duplicate rules or memory files. Keep descriptions
-  and comments aligned with final behavior and actual platform support. Preserve
-  the mandatory Windows/macOS/Linux review for every change.
-- Add or update meaningful tests for changed behavior and failure cases; follow
-  [verification](#verification), including Debug/Release checks and matching-OS
-  native checks where applicable. Documentation-only work needs link/path and
-  consistency checks, not artificial tests or production-code edits. Leave
-  unaffected files alone; state material omissions or unverified checks in handoff.
-- Review the final diff for stale text and unrelated changes. Record only checks
-  actually run, with dated evidence and native/signing limitations. Rebuild affected
-  generated assets or packages when their inputs change; documentation/test/comment
-  edits alone do not require repackaging an unchanged application payload. Keep the
-  artifact's recorded checksum and source/build evidence accurate.
-- Include a simplicity review: remove only proven redundancy, retain necessary
-  lifecycle/concurrency/platform safeguards, and avoid new abstractions without
-  a concrete use. Check Git exclusions and editor/line-ending rules when adding
-  generated outputs, tools or new file types.
-
-## Accuracy invariants
-
-- The [pinned MIT Adhan source](ThirdParty/Adhan/README.md) owns astronomy and Qibla. Its only local algorithm patch rounds up after offsets, preserving exact minutes. Use those UTC instants for the UI, countdown and reminders. Keep the upstream license in every payload. Never duplicate solar equations, alter presets to force a comparison, hide minute offsets or substitute city timetables. Sunni presets only; no Tehran/Jafari. Conventions choose method/Asr/high-latitude options, not corrections; official claims require specific authoritative evidence.
-- Inject Noda Time embedded TZDB. Preserve IANA IDs, never OS rules/fixed country offsets; convert each event at its actual instant. Unexpected unknown zones log/fall back visibly and deterministically to UTC; manual input rejects invalid IDs. Keep original UTC instants for countdowns/reminders and elapsed-night midpoint. Future legal changes need an offline data release.
-- Summer time defaults automatic; `SummerTimeOverrides` is per-zone and separate from prayer corrections. Recurring Gregorian rules use Noda Time date adjusters, local pre-change times, start-inclusive/end-exclusive, cross-year seasons and month-end fallback for unavailable days.
-- Invalid loaded seasons stay visibly inactive, never automatic fallback; invalid drafts cannot apply. Preserve legacy forced-state behavior; missing `UseCustomSchedule` is false. Negative-savings normalization is display/manual-only; automatic civil clocks stay unchanged. Today uses actual status; other selected dates noon.
-- `MinuteAdjustments` is the active copy of per-location `LocationMinuteAdjustments`, including sunrise, keyed by stable case-insensitive IDs. Schema 5 migrates old corrections only to the selected city; no carry-over to new cities. Hijri correction stays global.
-- Location coverage is GeoNames `cities500`, not literally every settlement or every name translation. Do not invent unavailable translations/official algorithms; preserve provenance and documented fallback.
-- Manual locations default to the computer's offline TZDB mapping. If it is unavailable, ask the user to choose a zone. Reuse the catalog search to pick a city's zone independently of the active location and user-entered coordinates. Keep IANA IDs in Advanced and persist the validated ID with the custom location.
-- Keep location lookup/search on demand with bounded query memory and independent read-only connections. The UI owns one active search worker and only the latest pending query/language; retain debounce, revision checks, UI-dispatch continuations and pending-work cleanup on clear/disposal. A running SQLite query finishes normally; never queue a worker per keystroke/language change. Generate SQLite and its search index offline using `tools/LocationDataBuilder`; share `LocationSearch` Unicode normalization rather than OS/SQLite case rules. Preserve two-character searches, literal wildcard input, ranking, stable IDs and translations. See the [data update procedure](docs/RELEASE-CHECKLIST.md#offline-data-updates).
-
-## UI, persistence and reminders
-
-- Summer-time edits are detached preview: Apply commits/recalculates, Cancel/location change discards, Restore automatic still requires Apply. Preserve drafts on translation/theme changes. Show committed status separately; failed saves remain visible/retryable.
-- Clock/countdown/next-prayer/progress properties must notify through the existing change-aware setters on every refresh path. Test a PC clock/date jump with a real Sidon calculation, named property notifications and rendered countdown/time, alongside date navigation; avoid a separate notification implementation only for ordinary ticks.
-- Keep caches bounded; invalidate prayer schedules for calculation inputs/date rollover, not language/theme/ticks. Ordinary ticks notify only changed display/seasonal values; keep independent draft/committed seasonal boundaries and second-accurate reminders. Reuse cached schedule scans and value identities instead of allocating filtered lists/strings per tick. Clear caches before import refresh. Measure resource changes with isolated before/after workloads, distinguish allocations from whole-process RAM/CPU/GPU, and never add machine-dependent timing thresholds or forced garbage collection. Detailed import/backup/reminder contracts are in [requirements](docs/REQUIREMENTS.md).
-- First-run defaults apply only when both profile and backup are absent and no load/schema failure occurred. Read OS-user UI culture, time format, region and injected TZDB system-zone mapping; never infer exact coordinates from language, offset or clock time. Suggest one catalog city within mapped zone/aliases (prefer region, then population/stable ID), show review in all eight languages and suppress automatic prayer reminders until confirmed/selected. Never reapply hints to saved/imported/recovered profiles. Keep location queries bounded and offline.
-- `SettingsService`: same-directory temporary rename, validated backup, non-writing recovery Load; later Save may replace damaged primary. Reject future-schema downgrade and export over profile/backup/temp paths.
-- Treat absent startup profile, backup and placement files as normal. Probe before reading and keep the existing error handling for read failures and files that disappear between probe and read.
-- Sticky profile warnings outrank transfer outcomes on every page. Import validates/resolves location before explicit confirmation; retain device startup/logging/history and reset pause/media/editor/interval state. Export includes coordinates/paths, not audio/logs; user reviews before sharing.
-- Keep one versioned JSON backup flow for the JSON-backed sections and the whole-app backup. Preserve standalone movement JSON and legacy settings imports. The whole-app file carries the movement SQLite snapshot alongside portable preferences. The reading accent advances across whitespace by whole words in open Adhkar and movement popups. The default pace of 8 gives each word a second. Preserve configured dismissal times and the existing pace scale in General and whole-app backups.
-- Keep backup controls in Settings > General with one scope selector and one Export/Import pair. Bundle audio subsections under Audio & Adhkar and keep their older backup files readable through that scope.
-- Eight languages: `en ar fr es tr de id ur`; Arabic/Urdu RTL, others LTR, numeric inputs LTR. All captions live in `Data/ui-text.json`; do not restore a second C# translation catalog. New captions need all eight JSON entries. Preserve selector/row identities and values; notify both `Item`/`Item[]` for indexers. Test exact language/key parity and rendered text, not nonempty fallback; retain case-insensitive lookup, English fallback for unknown languages and visible unknown keys.
-- Shoroq/sunrise is a time marker, never a prayer in user-facing captions or reminders. Preserve its optional before/at/after reminders, audio, corrections and persisted `Prayer.Sunrise` identity; keep it out of current/next-prayer countdowns. Product details stay in [requirements](docs/REQUIREMENTS.md).
-- Center first startup; later restore the last normal main-window position from device-local `window-position.json`, fitting both size and position to display work areas or centering on the primary display when a monitor is missing. Reserve native frame decorations and convert with DesktopScaling, not rendering density. Coalesce fitting after native DPI/resize/state events and tray restoration; skip hidden/non-normal windows. Temporarily lower preferred 980×600 minimums only when the work area cannot accommodate them, restoring them when space returns. Do not persist sizes or minimized/maximized/fullscreen coordinates, transfer placement with settings or write on every drag event. Window-manager placement/size restrictions remain a native capability boundary; very small displays can fall below the readable layout baseline. Six times remain visible at default 1180×800. Today first; Settings → General / Location / Prayer & clock / Audio & Adhkar / Movement breaks. Use visibly bordered tabs with filled selection/focus indication, retaining native keyboard navigation and RTL.
-- Keep checkbox indicators and captions vertically centered in the shared style, including taller compact-theme rows and wrapped text. Retain the native Fluent control template, check states, keyboard behavior and RTL. Test rendered indicator/caption geometry with normalized RTL corners in all eight languages and both themes; recheck the template-part selector on Avalonia upgrades.
-- Preserve stable bundled audio filenames/identifiers when replacing defaults so saved profiles and all five platform payloads resolve the updated recordings. Record supplied filenames and hashes in THIRD-PARTY-NOTICES.md, verify complete device-free decoding and asset identity, and retain accurate per-recording provenance without inferring a license.
-- Explicit reminder Test actions must reuse existing playback/popups and preserve automatic switches, reminder history and playlist/text rotation. Text tests use the existing app clock for expiry even while automatic readings are disabled or reminders are paused; Reset/Dismiss/import must clear preview state. Keep all eight Test captions and rendered-button/theme checks aligned.
-- Keep bundled morning, evening, and general Adhkar available offline on demand, with source references, applicable repetition counts and eight localized meanings. General includes selected *Hisnul Muslim* recitations suitable throughout the day. Store shared morning/evening entries once and retain the sourced variants. Build reading text only when its section is expanded. Use one daily window and one optional custom list per category. Keep the old Travel key readable as inactive backup/profile data and exclude it from the UI and scheduling. Use the selected city's clock with start-inclusive/end-exclusive windows, equal times for all day and overnight wraparound. Reuse the popup clock and shared rotation. Check category eligibility once per minute and rebuild the merged list only when eligibility, language or settings change. Keep category controls localized and time fields LTR. Preserve legacy flat custom lists in General and round-trip category preferences through backups.
-- An at-time prayer or sunrise popup offers Stop audio only when its audio switches are enabled and the local recording exists. Preview and scheduled reminders share this check. Before/after and silent popups retain only dismissal.
-- Ogg Vorbis only: NVorbis streams into SoundFlow/bundled miniaudio. No MP3/Opus/external player/full-file buffering. Native work off UI thread; release idle devices. Prayer audio has priority; skip busy/missed Adhkar, never queue catch-up playback/popups. Reuse the app clock; text is show → close → full pause.
-- Movement breaks are an opt-in feature with the product contract in [requirements](docs/REQUIREMENTS.md#movement-breaks) and [user/storage help](docs/MOVEMENT-BREAKS.md). Reuse the existing clock and popup theme, cache bounded practice translations between edits, close SQLite connections promptly and never query SQL on ticks. The writable per-user movement database is separate from the read-only location catalog and prayer-settings JSON transfer. Transactionally upgrade the early development schema that lacks translation order, preserving its settings, custom text and original row order; optional SQLite sidecars must be checked without routine exception-driven probing. Its dedicated portable JSON transfer includes movement preferences plus all ideas/translations in stable order, reads and validates before explicit confirmation, and replaces only movement data; invalid/cancelled imports leave the database and runtime state unchanged. Successful import closes any movement popup and starts a fresh interval. Export atomically and never overwrite the active database or its sidecars. Preserve prayer/audio/text-reading priority, explicit Test isolation, pause/resume cleanup and no catch-up behavior. Do not claim automatic offline translation of arbitrary user text or medical prevention/treatment. Keep existing published binaries and assets unchanged until a separately confirmed release.
-- Persist 128 case-insensitive invariant Gregorian UTC reminder keys before dispatch; do not clear at midnight or fire early. After backward/>5-second gaps, reset Adhkar/hide stale text and skip events older than resume UTC; exact-resume events allowed. First ordinary startup may deliver unrecorded current-minute events. Pause/resume must not replay suppressed reminders.
-
-- Use the window-hosting screen (`ScreenFromWindow`) for fit size/DPI, not its top-left point while spanning monitors. Ordinary position notifications only capture state. On Windows, observe native move/resize entry/exit through guarded Avalonia Win32 hooks without handling the messages; suppress fitting and intermediate coordinate capture until exit, reset on hide/close, then queue one fit. Test actual native drag loops and settled rendering in addition to programmatic geometry. Native macOS/Linux drag timing remains a separate verification boundary.
-
-## Desktop safety
-
-- Confirm actual exit through one path; close-to-tray is not exit. Missing tray must leave the app accessible. Login startup is opt-in/current-user only: Windows Run, Linux XDG autostart, macOS LaunchAgent. Minimized startup may hide only on the first window opening; detach the startup handler before hiding. Tray Show/click must restore the same window repeatedly without reapplying startup preferences; test hide/restore cycles and the no-tray taskbar fallback.
-- Route macOS shell/Dock `Reopen` events through the UI-dispatched restoration path too; Launch Services can reuse a process without invoking the duplicate-launch pipe client. Subscribe before framework startup completes, coalesce pre-window events and unsubscribe at desktop exit. Do not treat file/URI/background activation as reopen requests.
-- Release startup acquires the per-user, cross-session single-instance guard and starts its same-user activation pipe before host/UI startup; retain the lease through host shutdown, including tray-only operation. A duplicate signals the primary window and exits before creating a host/profile/media; coalesce requests received before the first Opened/start-minimized handlers complete, then dispatch restoration on the UI thread. Bound all IPC waits; a denied/unavailable channel must never start another host. Stop activation at desktop exit without releasing the externally owned mutex until its acquiring thread disposes it after host shutdown. Preserve Windows foreground permission handoff and Unix socket path/user isolation. Debug development startup bypasses both guard and activation channel, allowing concurrent Debug runs and coexistence with Release. Runtime environment variables and diagnostic logging must never disable Release enforcement. Debug instances still share the per-user profile; do not add profile isolation or duplicate-reminder coordination implicitly. Use isolated names/processes in tests, never the production mutex. See [desktop requirements](docs/REQUIREMENTS.md#required-behavior).
-- Ship one Release edition per OS. JSON `LoggingEnabled` controls files; `DebugLoggingEnabled` switches Information/Debug at runtime. Development/Release JSON are environment defaults, not user editions.
-- Keep log retention in the file sink, using one background timer while enabled. Interval and keep-days default to 7. A zero interval turns automatic cleanup off. Use UTC last-write age and a local `athan-cleanup.utc` marker to resume the schedule after restart. Skip linked paths, preserve unrelated files and keep the marker out of exported logs and backups. Explicit logging disable and current-user profile cleanup remove the marker with app logs.
-- Public project and release links are App.ProjectUrl (https://github.com/Cophla/AthanTime.Net) and App.ReleasesUrl (/releases). Keep UI, support drafts, packaging metadata and docs aligned; About uses concise user-facing summaries in all eight translations, underlined clickable LTR URLs through the existing browser/error callback and a separate LTR release-version block so RTL text cannot reorder version components. Keep About with the other owned secondary windows in AppWindows.cs; use actual published tag URLs because beta11 and beta.11 spellings can differ. External browser navigation is explicit user action.
-- Support opens localized drafts in the user's mail app, never sends. `Application:SupportEmail` and the missing-setting fallback use the approved public project mailbox `athantimedotnet@gmail.com`; keep configuration, fallback, tests and release documentation aligned when it changes. This public contact is intentional, not a credential. Log export is app logs only, user-selected ZIP for review/manual attachment, never settings or custom Adhkar text.
-- Keep offline data/license/translation updates reproducible. The anonymous GitHub release check reports availability and opens the official release page only on a user click. Never download or apply updates automatically. Keep automatic-check consent, timing and notice history device-local and out of portable backups. See [requirements](docs/REQUIREMENTS.md#version-checks).
-- Install/update must preserve the user profile, recordings and login preference. Successful interactive Windows uninstall notifies once through its success callback (the original parent reports a silent elevated child only after exit code zero); silent/cancelled/failed removal never shows success. macOS/Linux retain native removal feedback. Windows uninstall uses the publish-generated exact payload list, never recursive removal of the install folder; a stale uninstaller must preserve another installation's shared registration/shortcut. Native integration procedures run only in a disposable desktop account/Sandbox; see [packaging procedures](docs/PACKAGING.md#installation-and-updates).
-- Windows setup defaults to Only me without elevation; All users alone requests administrator permission. Always display the destination: prefilled/editable for fresh installs, retained/read-only for updates; Back to a fresh scope restores editing/browsing. Keep HKCU/32-bit-view user registration and HKLM/64-bit-view machine registration/shortcuts separate, retain each registered scope/folder on updates, and never reuse another scope's folder. The directory's installer-owned scope marker controls uninstall; missing legacy markers mean current user. Machine uninstall keeps profiles/login entries by default. Explicit interactive desktop-user cleanup is the only exception; never enumerate other profiles or operate as an elevated administrator. Linux DEB remains system-wide and macOS retains Applications-folder deployment.
-- NSIS path validation must support not-yet-created destination directories and use scratch output so failures cannot clear `$INSTDIR`. NSIS consumes `/D=` before `$CMDLINE`; capture the native startup directory before assigning scope defaults. Verify real destination controls with the Sandbox-only `packaging/windows/Test-InstallerDestination.ps1`, never by running an installer against the host profile.
-- Windows signing is optional build infrastructure for Windows-target binaries, including portable ZIP payloads. Preserve valid vendor signatures, sign managed/native code plus the NSIS uninstaller and setup, and fail requested signed builds on errors. Keep keys/passwords outside Git and never change security policy. [Windows signing](docs/WINDOWS-SIGNING.md) owns setup and validation limits.
-
-
-- Windows setup offers Install/update or Uninstall for the selected registered scope, plus `/Uninstall`; delegate removal to that installation's uninstaller and distinguish maintenance completion from installation success across elevation so cancellation never launches the app. At committed Install and uninstall startup/removal, request graceful same-user exit through the existing pipe using pre-host `--shutdown`, gated by the published `Data/desktop-control.json` capability marker. Check that the primary executable matches the selected installation, wait for its Release lease, then retain selected-executable Restart Manager and bounded write-access polling/Retry for legacy/other-user copies. Never force-kill; native Windows shutdown and explicit IPC exit bypass tray hiding/confirmation. Launch only after successful interactive setup with a one-time visible-window override, using the original unelevated parent or shell-user token/environment; silent/internal child setup never launches. Missing safe launch context leaves an explicit Start-menu fallback. Keep matching-OS Sandbox coverage; macOS/Linux retain documented native quit/launch workflows.
-- Resolve user data through .NET special-folder APIs, never hard-coded user paths. Existing preferences remain under `ApplicationData/AthanTime` (Windows `%APPDATA%`). Microsoft recommends `LocalApplicationData` for device-specific data; current logs/window placement still share the legacy folder. A future split requires migration, cleanup and support-log coverage on every OS; never silently move or delete existing profiles.
-
-- Factory reset in General uses the existing current-user profile cleanup after
-  explicit confirmation. Close the log sink before cleanup and skip position
-  writes on the resulting shutdown. Start fresh on the next launch. Preserve
-  exported backups and recordings. Close other Debug runs before resetting a
-  shared development profile. A Debug reset must respect the Release profile lease.
-
-- Optional settings removal uses the shared pre-host `--remove-user-settings` mode under the current-user instance lease, never duplicate activation or host/audio startup. Remove only known preference/backup/temp/position files and app-owned logs; disable current-user login startup, refuse linked profile/log paths, preserve recordings/unknown files and report failure. Windows uninstall keeps its confirmation/optional cleanup in the original unelevated parent, then elevates a silent child only for shared registration/files. Do not attempt an elevated uninstaller's desktop-token cleanup: an already elevated launch disables the checkbox and keeps settings, directing the user to restart normally. Choose setup maintenance before elevation too; check write access only in the process authorized to remove files. Selected settings cleanup precedes UAC and is not rolled back if that later prompt is cancelled; explain this in the guide/page. Retain graceful shutdown, bounded busy retries and Retry/keep remaining settings/Abort on failure. Only explicit continuation may skip optional cleanup. Distinguish native launch errors from child cleanup codes (1 busy, 2 arguments, 3 profile path, 4 I/O, 5 linked path, 6 denied access); silent uninstall keeps settings. Unix removal helpers require typed consent, reject root and run before native app removal. Package managers/All-users uninstall never purge other users. Debug app instances remain uncoordinated; close all development runs before cleanup.
-
-## Source routing
-
-App paths are under `AthanTime.Net/`; tools/tests/docs are repository-relative.
-
-- `Program.cs`, `App.axaml.cs`: DI/host, deferred window factory, tray/desktop lifecycle, UI-dispatched duplicate activation and explicit pre-host shutdown; `Services/SingleInstanceGuard.cs` owns the Release lease/same-user activation/shutdown pipe and Debug startup exception. `Data/desktop-control.json` advertises shutdown support to Windows packaging.
-- `Models/`: `PrayerModels.cs` presets/schedules, `AppSettings.cs` schema, `LocationInfo.cs` places.
-- `Services/FirstRunDefaults.cs` owns fresh-profile regional hints; `Services/UserProfileCleanup.cs` owns explicit app-file cleanup. Both reuse existing services; portable/native recipes ship user-run helpers.
-- `Services/MovementBreakRepository.cs` owns the per-user movement SQLite store and its bounded portable JSON transfer. For a missing database at startup, read `Data/movement-breaks.json` and defer SQLite initialization until the first save. Load existing saved reminders at startup. `Services/ReminderSchedulers.cs` owns interval state and `ViewModels/MainViewModel.MovementBreaks.cs` owns editing through the existing clock and UI lifecycle. See [movement-break help](docs/MOVEMENT-BREAKS.md).
-- `Services/SettingsService.cs` owns profile migration, recovery and section/whole-app backups. `Data/default-settings.json` supplies defaults. `PrayerCalculator.cs` adapts Adhan and `TimeZoneService.cs` owns TZDB and seasonal rules.
-- `Services/LocationServices.cs` groups read-only catalog lookup and manual coordinate validation. `PrayerConventionRepository.cs` owns conventions. `LocalizationService.cs` and `Data/ui-text.json` own languages and captions.
-- `ViewModels/`: `MainViewModel.cs` state/reminders/import; `MainViewModel.MediaLocations.cs`, `MainViewModel.TextAdhkar.cs`, `SummerTimeRuleEditor.cs` owned editors/drafts.
-- `MainWindow.axaml` and `MainWindow.axaml.cs` own navigation and UI-only handlers. `Styles/AppStyles.axaml` owns shared appearance. `AppWindows.cs` owns secondary windows, including the prayer popup, non-activating reading popups and their shared reading highlight. Use the shared theme and base window for new app-owned windows.
-- `Services/AudioPlayer.cs` owns `IAudioPlayer`, `AudioPlayer`, the streaming `VorbisAudioProvider` and `BundledAudio` paths. Keep decoder tests device-free. `ReminderSchedulers.cs` groups the separate audio Adhkar, text Adhkar and movement schedules. `DefaultAdhkarRepository.cs` owns bundled text. [Audio help](docs/AUDIO.md) and `THIRD-PARTY-NOTICES.md` cover deployment and provenance.
-- `Services/`: `Logging.cs`, `LoginStartupService.cs`, `SupportService.cs` privacy-sensitive integrations.
-- `Services/WindowPositionService.cs` owns the device-local position file and pure work-area fitting geometry; `MainWindow.axaml.cs` supplies current native frame/client measurements, preferred minimums and coalesced desktop lifecycle events. Persist only position on hide/close/deactivation, retry failed saves, and cover monitor/DPI, frame decorations, tiny work areas and tray/state restoration with isolated tests.
-- `tests/AthanTime.Tests/` uses xUnit v3 and `Xunit.DependencyInjection`. `UiTestHost.cs` supplies the serialized headless UI and `ViewModelHarness.cs` supplies injected fakes. `LocationTests.cs` and `AdhkarTests.cs` group related tests with their own fixtures.
-- `tools/LocationDataBuilder/` owns GeoNames JSON/SQLite/ZIP regeneration and `LocationCatalog.targets` incremental build extraction; `Services/LocationSearch.cs` shares Unicode normalization with the builder. Track both compressed inputs, never depend on a raw catalog in a source checkout. [Accuracy comparison](docs/ACCURACY-COMPARISON.md) owns dated Sidon reference/corrections.
-- `Assets/athan-icon.svg` and `athan-icon-small.svg` are the editable artwork/desktop icon sources; `tools/IconBuilder/` generates the tracked PNG/ICO. Use `App.CreateDesktopIcon` for native icons and follow [icon regeneration notes](AthanTime.Net/Assets/ICON.md); keep rendering dependencies out of the app.
-- Root `Create-Installers.cmd`/`.command`/`.sh`, `tools/InstallerBuilder/`, `packaging/`: launchers/.NET entry point/free OS recipes; `packaging/common.sh` shares direct Bash version/host defaults. `Directory.Build.targets` owns optional Windows build-output signing. [Packaging](docs/PACKAGING.md) owns prerequisites, usage and dated validation evidence. Optional `.github/workflows/desktop-validation.yml` builds five matching RIDs; private-repository runs remain disabled to avoid billing.
+Before handing off each change, review affected regression tests, comments,
+descriptions, help text, requirements, engineering and agent guidance, and
+specialist docs. Check defaults, all translations, build and CI, installers,
+licenses, provenance, and generated assets when affected. Update files whose
+behavior or instructions changed. Review the final diff and preserve unrelated
+work. Refresh affected assets and packages as applicable. Follow [verification](#verification)
+and report actual checks, platform limits, and remaining work.
 
 ## Verification
 
-For app changes run both configurations:
+For app changes, build and test Debug and Release sequentially:
 
 ```powershell
 dotnet build AthanTime.Net.slnx
-dotnet test AthanTime.Net.slnx --no-build
+dotnet test --solution AthanTime.Net.slnx --no-build
 dotnet build AthanTime.Net.slnx -c Release
-dotnet test AthanTime.Net.slnx -c Release --no-build
+dotnet test --solution AthanTime.Net.slnx -c Release --no-build
 ```
 
-- Pure xUnit.net v3/Microsoft.Testing.Platform with constructor DI; ordinary tests use `Avalonia.Headless`, never a second xUnit framework. Inject clocks/fake audio/login, temporary settings/log folders. Never touch real profiles/Run keys/autostart/LaunchAgents.
-- Calculation changes need dated/location-specific regressions. Cover all-city zones, recurring/half-hour/negative seasons, UTC durations; persistence changes need migration/recovery/failure/import cases. Normal interval tests use one-second ticks; test gaps separately.
-- Location changes need archived-JSON search/field comparisons and all-city TZDB checks against the shipped SQLite catalog. Include real accented/non-Latin inputs and known nonempty matches so two empty result sets cannot pass as translation coverage. Keep full-catalog reference loading in tests only; avoid machine-dependent timing/memory thresholds in unit tests. Run Debug and Release tests sequentially to avoid test-runner handshake collisions.
-- UI tests select the relevant tab before visual-descendant assertions. Check every language/theme, stable values, rendered captions and numeric sizing. Normalize both transformed corners for RTL bounds.
-- For minimized startup with a taskbar fallback, show without activation and request minimization once from the first Opened event. X11/XWayland can ignore iconify requests before showing the window. Keep manual restoration available.
-- Keep the city-search field on the shared native text template. Verify vertical centering and horizontal insets for both its placeholder and entered text.
-- For startup work, measure built-app initialization separately from IDE builds/debugger attachment and first-run effects. Use isolated profiles/fake native integrations, retain exact measurement boundaries and host details, and never turn local timing samples into unit-test thresholds. See [startup evidence](docs/PACKAGING.md#startup-investigation-2026-10-23).
-- Packaging tests use `InstallerPlan`, isolated publish-guard fixtures or fake recipe commands, never OS installers. Verify a clean source-only build, incremental/missing/changed/invalid catalog extraction and archive-to-payload hash parity. Fresh staging; retain Ogg/NVorbis/RID miniaudio guards plus `Data/locations.db`, managed SQLite and RID-matching `e_sqlite3` guards. Require self-contained runtime payloads, including CoreLib/coreclr/hostfxr and runtime configuration. Bundle SQLite native libraries for all five supported RIDs; never require system SQLite. Reject framework-dependent, trimmed, single-file or Native AOT packages until a deliberate policy change and native revalidation.
-- Native install/audio/tray/file picker/email/login needs matching-OS smoke tests. Cross-OS ZIPs are not native installers; CI is not certification. Windows 10 is best effort, not blanket vendor support. Record exact OS/architecture/versions and unverified checks in packaging docs.
-- Docs-only changes: check links, paths and consistency; do not claim build/tests were rerun.
+- Use existing xUnit v3 fixtures and Avalonia headless tests. Inject clocks,
+  fake integrations, and temporary profiles. Cover the changed behavior and
+  relevant failures. Check rendered controls, all applicable language/theme
+  combinations, DST and clock jumps, and migrations as appropriate. Avoid
+  hardware-dependent timing or memory assertions.
+- Use isolated fixtures for packaging and matching-OS environments for native
+  smoke tests. Run interactive Windows setup or uninstall in Sandbox or a
+  disposable desktop account. Record which OS, architecture, and signing paths
+  were actually verified. See the
+  [native smoke tests](docs/RELEASE-CHECKLIST.md#manual-native-smoke-tests).
+- For documentation-only changes, verify links, paths, and consistency.

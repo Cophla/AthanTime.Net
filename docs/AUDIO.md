@@ -115,6 +115,8 @@ read its Arabic text and meaning at any time. Morning and evening include
 24 and 22 readings, respectively, from *Hisnul Muslim*. General has 10 readings,
 including selected everyday remembrances and supplications from the book.
 All readings have concise meanings in the eight app languages.
+The expanded sections display the source citations. Each section formats
+its text on demand and releases it when collapsed.
 
 1. Turn on **Enable reading reminders** and choose a display duration and pause.
 2. Choose an **Adhkar category**, turn on **Remind me in this category**, and
@@ -130,6 +132,12 @@ and pause. Each reminder shows one reading. Identical texts appear once per
 rotation. Add custom texts under a category to replace that category's bundled
 reminder texts. Older custom lists move to General and retain their previous
 rotation until additional categories are enabled.
+
+Expand **Personalized Adhkar** to see your saved readings. Select **Manage
+readings and schedule** to jump to the editor. Enter a reading and select
+**Add text**. Turn on **Enable reading reminders** and **Remind me in this
+category**, then set the start and end times. Personalized Adhkar starts off
+and contains only the texts you add.
 
 Category times and custom texts are included in Audio & Adhkar and whole-app
 settings backups. Older backups retain custom Travel texts as inactive data.

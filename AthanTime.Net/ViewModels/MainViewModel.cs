@@ -122,6 +122,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly ISettingsService _settingsService;
     private readonly ILogger<MainViewModel> _logger;
     private readonly DispatcherTimer _timer;
+    private ITimer? _reminderTimer;
+    private DateTimeOffset? _nextReminderUtc;
     private readonly TimeProvider _timeProvider;
     private readonly Dictionary<DateOnly, DailyPrayerTimes> _scheduleCache = [];
     private NodaTime.DateTimeZone _timeZone = NodaTime.DateTimeZone.Utc;
@@ -150,6 +152,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private DailyPrayerTimes? _daily;
     private DailyPrayerTimes? _currentDaily;
     private readonly HashSet<string> _raisedAlertKeys = new(StringComparer.OrdinalIgnoreCase);
+    private bool _schedulePrayerReminders = true;
     private DateTimeOffset? _lastTickUtc;
     private DateTimeOffset? _reminderNotBeforeUtc;
     private readonly DefaultAdhkarRepository _defaultAdhkar;
@@ -254,11 +257,29 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Looks up new UI captions with the normal English fallback.</summary>
     public string this[string key] => _t(key);
 
-    /// <summary>Starts timers only after the desktop is ready (construction is testable without a UI loop).</summary>
-    public void Start()
+    /// <summary>Starts timers after the desktop is ready, optionally leaving automatic prayer alerts to Release.</summary>
+    public void Start(bool schedulePrayerReminders = true)
     {
+        if (_disposed || _timer.IsEnabled) return;
+        _schedulePrayerReminders = schedulePrayerReminders;
         _backgroundUpdateStartUtc = _timeProvider.GetUtcNow().AddSeconds(15);
+        _reminderTimer = _timeProvider.CreateTimer(_queueReminderCheck, null,
+            Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _nextReminderUtc = null;
         _timer.Start();
+        Tick();
+    }
+
+    // The worker only wakes the dispatcher. Settings, alert history and UI events have one owner.
+    private void _queueReminderCheck(object? state) =>
+        Dispatcher.UIThread.Post(_onReminderDeadline, DispatcherPriority.Send);
+
+    private void _onReminderDeadline()
+    {
+        if (_disposed) return;
+        // A timer can wake early or after its schedule was edited. Recheck UTC before dispatch.
+        _nextReminderUtc = null;
+        Tick();
     }
 
     public LanguageOption SelectedLanguage
@@ -643,6 +664,11 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string HijriDate { get; private set; } = "";
     public string QiblaValue { get; private set; } = "";
     public string MidnightValue { get; private set; } = "";
+    /// <summary>Estimated time between calculated sunrise and sunset for the selected date.</summary>
+    public string DaylightValue { get; private set; } = string.Empty;
+    /// <summary>Indicates whether sunrise and sunset are available on the selected date.</summary>
+    public bool HasDaylightValue => DaylightValue.Length > 0;
+    private string _clockFormat => _settings.Use24HourClock ? "HH:mm:ss" : "h:mm:ss tt";
     public string NextPrayerName { get => _nextPrayerName; private set => _set(ref _nextPrayerName, value); }
     public string NextPrayerTime { get => _nextPrayerTime; private set => _set(ref _nextPrayerTime, value); }
     public string Countdown { get => _countdown; private set => _set(ref _countdown, value); }
@@ -718,6 +744,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         imported.StartOnLogin = _settings.StartOnLogin;
         imported.NotifyAboutUpdates = _settings.NotifyAboutUpdates;
+        imported.UpdateCheckDefaultsVersion = _settings.UpdateCheckDefaultsVersion;
         imported.LastUpdateCheckUtc = _settings.LastUpdateCheckUtc;
         imported.LastNotifiedUpdateVersion = _settings.LastNotifiedUpdateVersion;
         imported.LoggingEnabled = _settings.LoggingEnabled;
@@ -810,6 +837,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _disposed = true;
         _updateRequest?.Cancel();
         _timer.Stop();
+        _reminderTimer?.Dispose();
         _searchTimer?.Stop();
         _pendingSearch = null;
         _audioPlayer.StatusChanged -= _onAudioStatusChanged;
@@ -819,17 +847,18 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void _refreshAll()
     {
+        _nextReminderUtc = null;
         _refreshSummerTimeEditors();
         _lastRowKey = null;
         _daily = _calculate(_selectedDate);
         var today = DateOnly.FromDateTime(_locationNow());
         _currentDaily = _selectedDate == today ? _daily : _calculate(today);
         var culture = _culture();
-        var timeFormat = _settings.Use24HourClock ? "HH:mm" : "h:mm tt";
         DisplayDate = _selectedDate.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", culture);
         HijriDate = _hijriDateService.Format(_selectedDate, _settings.Language, _settings.HijriAdjustment);
         QiblaValue = $"{_daily.QiblaBearing:0.0}° {_t("Direction")}";
-        MidnightValue = _daily.Midnight.ToString(timeFormat, culture);
+        MidnightValue = _daily.Midnight.ToString(_clockFormat, culture);
+        DaylightValue = _daily.DaylightDuration?.ToString(@"h\:mm\:ss", culture) ?? string.Empty;
         var nowUtc = _timeProvider.GetUtcNow();
         _refreshDynamicValues(_locationNow(nowUtc), nowUtc);
         _raiseAll();
@@ -838,11 +867,13 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Updates the clock and due reminders using the injected clock.</summary>
     public void Tick()
     {
+        if (_disposed) return;
         _movementPrayerRaisedThisTick = false;
         var nowUtc = _timeProvider.GetUtcNow();
         if (_lastTickUtc is { } previousUtc && (nowUtc < previousUtc || nowUtc - previousUtc > TimeSpan.FromSeconds(5)))
         {
             // A resumed timer starts fresh intervals instead of releasing missed audio or readings.
+            _nextReminderUtc = null;
             _reminderNotBeforeUtc = nowUtc;
             _adhkarScheduler.Reset();
             _textAdhkarScheduler.Reset();
@@ -854,6 +885,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         var summerMinutes = EffectiveSummerMinutes;
         if (_lastSummerTimeMinutes != summerMinutes)
         {
+            _nextReminderUtc = null;
             var activeChanged = _lastSummerTimeMinutes is null
                 || (_lastSummerTimeMinutes.Value != 0) != (summerMinutes != 0);
             _lastSummerTimeMinutes = summerMinutes;
@@ -871,6 +903,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         if (_settings.NotificationsPausedUntilUtc is { } until && until <= nowUtc)
         {
+            _nextReminderUtc = null;
             _settings.NotificationsPausedUntilUtc = null;
             _reminderNotBeforeUtc = nowUtc;
             _settingsService.Save(_settings);
@@ -897,6 +930,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_settings.NotifyAboutUpdates && _backgroundUpdateStartUtc is { } start && nowUtc >= start
             && !IsCheckingForUpdates && (_settings.LastUpdateCheckUtc is not { } last || nowUtc - last >= TimeSpan.FromDays(1)))
             _ = _checkForUpdatesAsync(automatic: true);
+        // The display clock also covers late timer callbacks and wall-clock jumps.
+        if (_nextReminderUtc > nowUtc && !(_movementScheduler.CurrentText is not null && MovementBusy)) return;
+        _nextReminderUtc = null;
+        _processReminders(nowUtc, localNow, locationToday);
+        _scheduleReminderCheck(nowUtc);
+    }
+
+    private void _processReminders(DateTimeOffset nowUtc, DateTime localNow, DateOnly locationToday)
+    {
         // Explicit text tests expire even while automatic reminders are paused or disabled.
         var textPreview = _textAdhkarScheduler.IsPreview;
         if (textPreview && _textAdhkarScheduler.Tick(_settings.TextAdhkar, nowUtc, []))
@@ -911,10 +953,42 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _tickMovementBreaks(nowUtc);
     }
 
+    private void _scheduleReminderCheck(DateTimeOffset now)
+    {
+        _considerDeadline(_settings.NotificationsPausedUntilUtc);
+        if (_movementScheduler.CurrentText is not null || (!NotificationsPaused && _movementPreferences.Enabled))
+            _considerDeadline(_movementScheduler.NextDeadline);
+        if (_textAdhkarScheduler.IsPreview || (!NotificationsPaused && TextAdhkarEnabled))
+            _considerDeadline(_textAdhkarScheduler.NextDeadline);
+        if (!NotificationsPaused)
+        {
+            _considerDeadline(_adhkarScheduler.NextDeadline);
+            // Daily Adhkar windows and civil time transitions can change at a minute boundary.
+            if (TextAdhkarEnabled)
+                _considerDeadline(now.AddTicks(TimeSpan.TicksPerMinute - now.UtcTicks % TimeSpan.TicksPerMinute));
+        }
+        if (_nextReminderUtc is null) _nextReminderUtc = DateTimeOffset.MaxValue;
+        if (_reminderTimer is null) return;
+        if (_nextReminderUtc == DateTimeOffset.MaxValue)
+        {
+            _reminderTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            return;
+        }
+        var delay = _nextReminderUtc.Value - _timeProvider.GetUtcNow();
+        _reminderTimer.Change(TimeSpan.FromMilliseconds(Math.Max(1, Math.Ceiling(delay.TotalMilliseconds))),
+            Timeout.InfiniteTimeSpan);
+    }
+
+    private void _considerDeadline(DateTimeOffset? deadline)
+    {
+        if (deadline is { } due && (_nextReminderUtc is null || due < _nextReminderUtc))
+            _nextReminderUtc = due;
+    }
+
     private void _refreshDynamicValues(DateTime now, DateTimeOffset nowUtc)
     {
         if (_daily is null) return;
-        CurrentClock = now.ToString(_settings.Use24HourClock ? "HH:mm:ss" : "h:mm:ss tt", _culture());
+        CurrentClock = now.ToString(_clockFormat, _culture());
         var selectedPrayers = _findCurrentAndNext(_daily, nowUtc);
         _refreshSelectedSchedule(now, nowUtc, selectedPrayers);
         _refreshTrayStatus(now, nowUtc, selectedPrayers);
@@ -925,7 +999,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         (PrayerTime? Current, PrayerTime? Next) selectedPrayers)
     {
         var culture = _culture();
-        var timeFormat = _settings.Use24HourClock ? "HH:mm" : "h:mm tt";
+        var timeFormat = _clockFormat;
         var isToday = _selectedDate == DateOnly.FromDateTime(now);
         var next = isToday ? selectedPrayers.Next : _daily!.Times.First(item => item.Prayer != Prayer.Sunrise);
         var tomorrow = false;
@@ -1000,7 +1074,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void _checkPrayerAlert(DateOnly today, DateTimeOffset nowUtc)
     {
-        if (_settings.LocationNeedsConfirmation || !_settings.NotificationsEnabled || _currentDaily is null
+        if (!_schedulePrayerReminders || _settings.LocationNeedsConfirmation || !_settings.NotificationsEnabled || _currentDaily is null
             || _currentDaily.Date != today) return;
         // Adjacent days are required for before/after reminders that cross local midnight.
         for (var offset = -1; offset <= 1; offset++)
@@ -1075,6 +1149,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void _rebuildLocalizedCollections()
     {
+        _clearBundledReadings();
         foreach (var option in AdhkarCategories) option.Translate(_t(option.Value + "Adhkar"));
         if (_asrOptions.Count > 0)
         {
@@ -1115,6 +1190,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void _saveNotificationSettings()
     {
+        _nextReminderUtc = null;
         _settingsService.Save(_settings);
         _logger.LogDebug("Saved per-prayer notification settings");
     }
@@ -1137,7 +1213,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         alertTime = alertTime.ToUniversalTime();
         now = now.ToUniversalTime();
-        if (alertTime > now || (_reminderNotBeforeUtc is { } resumedUtc && alertTime < resumedUtc)
+        if (alertTime > now)
+        {
+            _considerDeadline(alertTime);
+            return;
+        }
+        if ((_reminderNotBeforeUtc is { } resumedUtc && alertTime < resumedUtc)
             || alertTime.Year != now.Year || alertTime.Month != now.Month || alertTime.Day != now.Day
             || alertTime.Hour != now.Hour || alertTime.Minute != now.Minute) return;
 
@@ -1187,7 +1268,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             ? string.Format(_culture(), _t(messageKey), prayerName)
             : string.Format(_culture(), _t(messageKey), prayerName, minutes);
         return new PrayerAlert(moment, _t(sunrise ? "SunriseReminder" : "PrayerReminder"), message, prayerName,
-            prayer.LocalTime.ToString(_settings.Use24HourClock ? "HH:mm" : "h:mm tt", _culture()),
+            prayer.LocalTime.ToString(_clockFormat, _culture()),
             LocationName, _t("OK"), AudioPlayer.IsSupportedFile(audioPath));
     }
 

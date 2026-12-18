@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -27,6 +28,16 @@ public closed class AppWindow : Window
     {
         var card = new Border { Classes = { "card" }, Margin = new Thickness(12), Child = body };
         Content = scroll ? new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = card } : card;
+    }
+
+    /// <summary>Keeps the reading scrollable and its action buttons visible.</summary>
+    protected void _SetReadingBody(Control reading, Control actions, double spacing)
+    {
+        var panel = new Grid { RowDefinitions = RowDefinitions.Parse("*,Auto"), RowSpacing = spacing };
+        panel.Children.Add(new ScrollViewer { Content = reading });
+        Grid.SetRow(actions, 1);
+        panel.Children.Add(actions);
+        _SetBody(panel, scroll: false);
     }
 }
 
@@ -87,6 +98,13 @@ public sealed class AboutWindow : AppWindow
         var version = new TextBlock { Name = "AboutVersion", FlowDirection = FlowDirection.LeftToRight };
         version.Bind(TextBlock.TextProperty, new Binding(nameof(viewModel.AppVersion)));
         panel.Children.Add(version);
+        panel.Children.Add(new TextBlock
+        {
+            Name = "AboutRuntime",
+            FlowDirection = FlowDirection.LeftToRight,
+            TextWrapping = TextWrapping.Wrap,
+            Text = $"{RuntimeInformation.FrameworkDescription} · {RuntimeInformation.RuntimeIdentifier}\n{RuntimeInformation.OSDescription}"
+        });
         AddLink("AboutProjectLink", "ProjectPage", App.ProjectUrl);
         AddLink("AboutReleasesLink", "ReleasesPage", App.ReleasesUrl);
         var close = new Button { HorizontalAlignment = HorizontalAlignment.Right };
@@ -170,11 +188,7 @@ public sealed class MovementBreakWindow : AppWindow
         snooze.Bind(ContentControl.ContentProperty, new Binding("[MovementSnooze]"));
         snooze.Click += (_, _) => { viewModel.SnoozeMovementBreak(); Close(); };
         var content = new StackPanel { Spacing = 12, Children = { title, instruction, safety } };
-        var panel = new Grid { RowDefinitions = RowDefinitions.Parse("*,Auto"), RowSpacing = 10 };
-        panel.Children.Add(new ScrollViewer { Content = content });
-        var buttons = new WrapPanel { Children = { done, snooze } };
-        Grid.SetRow(buttons, 1); panel.Children.Add(buttons);
-        _SetBody(panel, scroll: false);
+        _SetReadingBody(content, new WrapPanel { Children = { done, snooze } }, spacing: 10);
         Opened += (_, _) =>
         {
             if (Screens.ScreenFromWindow(this) is not { } screen) return;
@@ -208,15 +222,9 @@ public sealed class TextAdhkarWindow : AppWindow
         var dismiss = new Button { HorizontalAlignment = HorizontalAlignment.Right };
         dismiss.Bind(ContentControl.ContentProperty, new Binding(nameof(viewModel.OkLabel)));
         dismiss.Click += (_, _) => Close();
-        var panel = new Grid { RowDefinitions = RowDefinitions.Parse("*,Auto"), RowSpacing = 12 };
-        panel.Children.Add(new ScrollViewer
-        {
-            Content = new ReadingHighlight(this, text, 24, "AdhkarReadingText", viewModel.ReadingHighlightSpeed)
-            { VerticalAlignment = VerticalAlignment.Center }
-        });
-        Grid.SetRow(dismiss, 1);
-        panel.Children.Add(dismiss);
-        _SetBody(panel, scroll: false);
+        var reading = new ReadingHighlight(this, text, 24, "AdhkarReadingText", viewModel.ReadingHighlightSpeed)
+            { VerticalAlignment = VerticalAlignment.Center };
+        _SetReadingBody(reading, dismiss, spacing: 12);
         Opened += (_, _) =>
         {
             if (Screens.Primary is not { } screen) return;

@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -134,6 +136,50 @@ public sealed class TextAdhkarTests(UiTestHost ui, ViewModelHarness harness, Tex
     });
 
     [Fact]
+    public Task PersonalizedTextsUseTheirOwnDailyWindowAndCanBePreviewed() => ui.Run(() =>
+    {
+        harness.Clock.Now = new(2026, 9, 26, 9, 59, 59, TimeSpan.Zero);
+        harness.Settings.Value.NotificationsEnabled = false;
+        var settings = harness.Settings.Value.TextAdhkar;
+        settings.Enabled = true;
+        settings.PauseMinutes = 1;
+        foreach (var category in settings.Categories.Values) category.Enabled = false;
+
+        using var vm = harness.Create();
+        vm.SelectedAdhkarCategory = vm.AdhkarCategories.Single(option => option.Value == AdhkarCategory.Personalized);
+        vm.AdhkarStartTime = TimeSpan.FromHours(10);
+        vm.AdhkarEndTime = new TimeSpan(10, 2, 0);
+        vm.AdhkarCategoryEnabled = true;
+        var events = new List<string?>();
+        vm.TextAdhkarChanged += (_, text) => events.Add(text);
+        vm.TestTextAdhkar();
+        Assert.Empty(events);
+
+        vm.AdhkarTextDraft = "My own reading";
+        vm.AddAdhkarText();
+        Assert.Empty(settings.Categories[AdhkarCategory.General].Texts);
+        vm.TestTextAdhkar();
+        Assert.Equal("My own reading", events.Last());
+        vm.SelectedAdhkarText = "My own reading";
+        vm.AdhkarTextDraft = "My edited reading";
+        vm.UpdateAdhkarText();
+        events.Clear();
+
+        vm.Tick();
+        Assert.Empty(events);
+        _advanceSeconds(vm, 1);
+        Assert.Empty(events);
+        _advanceSeconds(vm, 60);
+        Assert.Equal("My edited reading", Assert.Single(events));
+        _advanceSeconds(vm, 120);
+        Assert.Equal(new string?[] { "My edited reading", null }, events);
+
+        vm.SelectedAdhkarText = "My edited reading";
+        vm.RemoveAdhkarText();
+        Assert.Empty(vm.AdhkarTexts);
+    });
+
+    [Fact]
     public Task StaggeredCategoryWindowsChangeTheQueueWithoutRestartingThePause() => ui.Run(() =>
     {
         var start = new DateTimeOffset(2026, 9, 26, 9, 57, 0, TimeSpan.Zero);
@@ -223,7 +269,7 @@ public sealed class TextAdhkarTests(UiTestHost ui, ViewModelHarness harness, Tex
     });
 
     [Fact]
-    public Task BundledSectionsRenderTheirLocalizedReadingsOnDemand() => ui.Run(() =>
+    public Task ReadingSectionsRenderOnDemandAndPersonalizedPanelOpensTheSharedEditor() => ui.Run(() =>
     {
         using var vm = harness.Create();
         var window = new MainWindow(vm, Microsoft.Extensions.Logging.Abstractions.NullLogger<MainWindow>.Instance) { ForceClose = true };
@@ -236,6 +282,10 @@ public sealed class TextAdhkarTests(UiTestHost ui, ViewModelHarness harness, Tex
             var selector = window.FindControl<ComboBox>("AdhkarCategorySelector")!;
             var start = window.FindControl<TimePicker>("AdhkarStartPicker")!;
             var end = window.FindControl<TimePicker>("AdhkarEndPicker")!;
+            var personalizedHelp = window.FindControl<TextBlock>("PersonalizedAdhkarHelp")!;
+            var personalizedSection = window.FindControl<Expander>("PersonalizedAdhkarSection")!;
+            var manage = window.FindControl<Button>("ManagePersonalizedAdhkarButton")!;
+            var personalReadings = window.FindControl<ItemsControl>("PersonalizedAdhkarReadings")!;
             selector.SelectedItem = vm.AdhkarCategories.Single(item => item.Value == AdhkarCategory.Evening);
             Assert.Null(window.FindControl<Expander>("TravelAdhkarSection"));
             Assert.DoesNotContain(vm.AdhkarCategories, option => option.Value == AdhkarCategory.Travel);
@@ -252,6 +302,47 @@ public sealed class TextAdhkarTests(UiTestHost ui, ViewModelHarness harness, Tex
                 Assert.Equal(vm["EveningAdhkar"], vm.SelectedAdhkarCategory.Label);
                 Assert.Equal(TimeSpan.FromHours(16), start.SelectedTime);
                 Assert.Equal(TimeSpan.Zero, end.SelectedTime);
+                window.UpdateLayout();
+                foreach (var picker in new[] { start, end })
+                {
+                    var values = picker.GetVisualDescendants().OfType<TextBlock>()
+                        .Where(text => text.IsEffectivelyVisible && int.TryParse(text.Text, out _)).ToArray();
+                    Assert.Equal(2, values.Length);
+                    Assert.All(values, text =>
+                    {
+                        var center = text.TranslatePoint(new Point(0, text.Bounds.Height / 2), picker)!.Value;
+                        Assert.InRange(Math.Abs(center.Y - picker.Bounds.Height / 2), 0, 1);
+                    });
+                }
+                Assert.False(personalizedHelp.IsVisible);
+                var personalized = vm.AdhkarCategories.Single(option => option.Value == AdhkarCategory.Personalized);
+                Assert.Equal(vm["PersonalizedAdhkar"], personalized.Label);
+                Assert.NotEqual("PersonalizedAdhkar", personalized.Label);
+                Assert.Empty(vm.PersonalizedAdhkarReadings);
+                personalizedSection.IsExpanded = true;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.Equal(personalized.Label, personalizedSection.Header);
+                Assert.Equal(vm["ManagePersonalizedAdhkar"], manage.Content);
+                Assert.True(manage.IsEffectivelyVisible);
+                manage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                Assert.Same(personalized, selector.SelectedItem);
+                Assert.True(selector.IsFocused);
+                Assert.True(personalizedHelp.IsVisible);
+                Assert.Equal(vm["PersonalizedAdhkarHelp"], personalizedHelp.Text);
+                if (vm.AdhkarTexts.Count == 0)
+                {
+                    Assert.Empty(personalReadings.Items);
+                    vm.AdhkarTextDraft = "My personal reading";
+                    vm.AddAdhkarText();
+                }
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.Contains(personalReadings.GetVisualDescendants().OfType<TextBlock>(),
+                    block => block.Text == "My personal reading" && block.IsEffectivelyVisible);
+                personalizedSection.IsExpanded = false;
+                selector.SelectedItem = vm.AdhkarCategories.Single(option => option.Value == AdhkarCategory.Evening);
                 for (var index = 0; index < captions.Length; index++)
                 {
                     var caption = captions[index];

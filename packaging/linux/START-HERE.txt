@@ -14,7 +14,7 @@ Read README.txt for first-run settings, updates, removal and support information
    and pin Athan Time again from the application menu. No sudo is needed.
 
 Choose x64 for Intel/AMD or arm64 for ARM64. Keep all extracted files together.
-The .NET runtime is included. The launcher starts the bundled executable.
+For a Runtime-Not-Included ZIP, follow INSTALL-DOTNET-RUNTIME.txt before running the launcher.
 On Ubuntu/Debian, Install-Requirements.sh installs the required OS desktop libraries
 with apt and may request administrator authentication. It does not install .NET.
 A native DEB installation also declares these OS dependencies automatically.

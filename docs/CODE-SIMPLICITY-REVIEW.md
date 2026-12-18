@@ -1,5 +1,18 @@
 # Code simplicity and resource review
 
+## Installer and reading-window cleanup
+
+[InstallerBuild.cs](../tools/InstallerBuilder/InstallerBuild.cs) contains the
+installer request and the code that runs it. The top-level build method
+validates signing and checks the output. Separate methods handle ZIP staging
+and native recipes. The native recipe tests cover both Windows Setup editions.
+
+The Adhkar and movement windows share the layout that lets the reading scroll
+while keeping the action buttons visible. Each window still owns its content,
+position, and lifetime. The unused duplicate Qibla coordinate field was
+removed. The calculation continues to use the coordinates in the Adhan
+direction helper.
+
 ## Windows desktop memory by app state, 2026-12-14
 
 Two isolated native desktop runs used the Release build of 1.0.2-beta.17 on

@@ -121,28 +121,67 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
     }
 
     [Fact]
-    public void UpdateConsentAndHistoryAreDeviceLocal()
+    public void UpdateChecksDefaultOnButSavedOptOutAndHistoryStayDeviceLocal()
     {
-        var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
+        var path = Path.Combine(_directory, "settings.json");
+        var store = new SettingsService(logger, manual, path);
         var settings = store.Load();
-        Assert.False(settings.NotifyAboutUpdates);
+        Assert.True(settings.NotifyAboutUpdates);
         Assert.Null(settings.LastUpdateCheckUtc);
         Assert.Null(settings.LastNotifiedUpdateVersion);
+        File.WriteAllText(path, """{"schemaVersion":6,"notifyAboutUpdates":false,"textAdhkar":{"categories":{"General":{"texts":["Existing reading"]}}}}""");
+        settings = store.Load();
+        Assert.True(settings.NotifyAboutUpdates);
+        Assert.Equal("Existing reading", Assert.Single(settings.TextAdhkar.Categories[AdhkarCategory.General].Texts));
+        var personalized = settings.TextAdhkar.Categories[AdhkarCategory.Personalized];
+        Assert.False(personalized.Enabled);
+        Assert.Empty(personalized.Texts);
         var checkedAt = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
-        settings.NotifyAboutUpdates = true;
+        settings.NotifyAboutUpdates = false;
         settings.LastUpdateCheckUtc = checkedAt;
         settings.LastNotifiedUpdateVersion = "2.0.0";
         store.Save(settings);
         var loaded = store.Load();
-        Assert.True(loaded.NotifyAboutUpdates);
+        Assert.False(loaded.NotifyAboutUpdates);
         Assert.Equal(checkedAt, loaded.LastUpdateCheckUtc);
         Assert.Equal("2.0.0", loaded.LastNotifiedUpdateVersion);
         var backup = Path.Combine(_directory, "backup.json");
         Assert.True(store.ExportBackup(loaded, new MovementBreakPreferences(), "All", backup));
         var json = File.ReadAllText(backup);
         Assert.DoesNotContain(nameof(AppSettings.NotifyAboutUpdates), json);
+        Assert.DoesNotContain(nameof(AppSettings.UpdateCheckDefaultsVersion), json);
         Assert.DoesNotContain(nameof(AppSettings.LastUpdateCheckUtc), json);
         Assert.DoesNotContain(nameof(AppSettings.LastNotifiedUpdateVersion), json);
+    }
+
+    [Fact]
+    public void UpgradingReenablesChecksAndASecondOptOutSurvivesRestarts()
+    {
+        var path = Path.Combine(_directory, "settings.json");
+        var oldVersion = new SettingsService(logger, manual, path, installedVersion: "1.0.2-beta.18");
+        var settings = oldVersion.Load();
+        settings.NotifyAboutUpdates = false;
+        settings.LastUpdateCheckUtc = DateTimeOffset.UnixEpoch;
+        settings.LastNotifiedUpdateVersion = "1.0.2-beta.19";
+        oldVersion.Save(settings);
+        var previousProfile = File.ReadAllText(path);
+
+        var newVersion = new SettingsService(logger, manual, path, installedVersion: "1.0.2-beta.19");
+        var upgraded = newVersion.Load();
+        Assert.True(upgraded.NotifyAboutUpdates);
+        Assert.Equal("1.0.2-beta.19", upgraded.UpdateCheckDefaultsVersion);
+        Assert.Equal(settings.LastUpdateCheckUtc, upgraded.LastUpdateCheckUtc);
+        Assert.Equal(settings.LastNotifiedUpdateVersion, upgraded.LastNotifiedUpdateVersion);
+        Assert.Equal(previousProfile, File.ReadAllText(path));
+
+        upgraded.NotifyAboutUpdates = false;
+        newVersion.Save(upgraded);
+        Assert.False(newVersion.Load().NotifyAboutUpdates);
+        var equivalentVersion = new SettingsService(logger, manual, path, installedVersion: "1.0.2-beta19");
+        Assert.False(equivalentVersion.Load().NotifyAboutUpdates);
+        var downgraded = oldVersion.Load();
+        Assert.False(downgraded.NotifyAboutUpdates);
+        Assert.Equal(upgraded.UpdateCheckDefaultsVersion, downgraded.UpdateCheckDefaultsVersion);
     }
 
     [Theory]
@@ -217,6 +256,10 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         Assert.Equal(5, settings.TextAdhkar.DisplaySeconds);
         settings.StartOnLogin = true;
         settings.TextAdhkar.Categories[AdhkarCategory.General].Texts = ["My text"];
+        settings.TextAdhkar.Categories[AdhkarCategory.Personalized] = new()
+        {
+            Start = new(21, 30), End = new(23, 0), Texts = ["My personal reading"]
+        };
         settings.TextAdhkar.Categories[AdhkarCategory.Travel] = new()
         {
             Start = new(20, 15), End = new(1, 30), Texts = ["My travel reading"]
@@ -230,6 +273,11 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var restored = Assert.IsType<SettingsBackup>(store.ReadBackup(new(), "All", backup));
         Assert.False(restored.Settings.StartOnLogin);
         Assert.Equal("My text", Assert.Single(restored.Settings.TextAdhkar.Categories[AdhkarCategory.General].Texts));
+        var personalized = restored.Settings.TextAdhkar.Categories[AdhkarCategory.Personalized];
+        Assert.True(personalized.Enabled);
+        Assert.Equal(new TimeOnly(21, 30), personalized.Start);
+        Assert.Equal(new TimeOnly(23, 0), personalized.End);
+        Assert.Equal("My personal reading", Assert.Single(personalized.Texts));
         var travel = restored.Settings.TextAdhkar.Categories[AdhkarCategory.Travel];
         Assert.False(travel.Enabled);
         Assert.Equal(new TimeOnly(20, 15), travel.Start);

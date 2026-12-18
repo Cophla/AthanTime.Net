@@ -136,18 +136,41 @@
     <Style Selector="CheckBox:unchecked /template/ Grid#RootGrid > Grid, CheckBox:checked /template/ Grid#RootGrid > Grid, CheckBox:indeterminate /template/ Grid#RootGrid > Grid">
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="ComboBox, TextBox, NumericUpDown">
+    <Style Selector="ComboBox, TextBox, NumericUpDown, AutoCompleteBox, TimePicker">
       <Setter Property="MinHeight" Value="42" />
       <Setter Property="CornerRadius" Value="10" />
       <Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style Selector="TextBox, AutoCompleteBox /template/ TextBox#PART_TextBox">
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <Style Selector="AutoCompleteBox">
+      <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <Style Selector="TextBox[AcceptsReturn=True]">
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="Padding" Value="12,8" />
     </Style>
     <Style Selector="NumericUpDown">
       <Setter Property="ShowButtonSpinner" Value="False" />
       <Setter Property="FlowDirection" Value="LeftToRight" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="MinWidth" Value="100" />
-      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Padding" Value="12,0" />
       <Setter Property="FontSize" Value="18" />
+    </Style>
+    <Style Selector="NumericUpDown.coordinate">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="TextAlignment" Value="Left" />
+    </Style>
+    <Style Selector="TimePicker /template/ Button">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TimePicker /template/ TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="ComboBox, AutoCompleteBox">
       <Setter Property="HorizontalAlignment" Value="Stretch" />

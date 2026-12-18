@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 using System.Xml.Linq;
 
 namespace InstallerBuilder;
@@ -6,7 +7,7 @@ namespace InstallerBuilder;
 /// <summary>Writes portable desktop layouts with Unix executable permissions, including when built on Windows.</summary>
 public static class PortablePackage
 {
-    /// <summary>Archives a verified self-contained publish folder and the matching desktop launchers.</summary>
+    /// <summary>Archives a verified publish folder, desktop launchers, and runtime guide when required.</summary>
     public static void Create(string publishDirectory, string archivePath, InstallerPlan plan, string repository)
     {
         var mac = plan.Runtime.StartsWith("osx-", StringComparison.Ordinal);
@@ -46,6 +47,8 @@ public static class PortablePackage
             }
             if (!mac && !linux)
                 Add(Path.Combine(repository, "packaging/windows/Remove-My-Settings.cmd"), "Remove-My-Settings.cmd", false);
+            if (!plan.IncludesRuntime)
+                _addRuntimeGuide(archive, publishDirectory, plan);
 
             void Add(string file, string name, bool executable)
             {
@@ -55,6 +58,42 @@ public static class PortablePackage
             }
         }
         if (mac || linux) _markUnixArchive(archivePath);
+    }
+
+    private static void _addRuntimeGuide(ZipArchive archive, string publishDirectory, InstallerPlan plan)
+    {
+        using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(publishDirectory, "AthanTime.Net.runtimeconfig.json")));
+        var framework = config.RootElement.GetProperty("runtimeOptions").GetProperty("framework");
+        if (framework.GetProperty("name").GetString() != "Microsoft.NETCore.App")
+            throw new InvalidDataException("Expected the shared .NET runtime in the application configuration.");
+        var version = Version.Parse(framework.GetProperty("version").GetString()!);
+        var series = version.ToString(2);
+        var download = $"https://dotnet.microsoft.com/en-us/download/dotnet/{series}";
+        var platformSteps = plan.Runtime switch
+        {
+            "win-x64" => $"Open {download} and find .NET Runtime {series}.\nDownload the Windows x64 installer and run it. Then open AthanTime.Net.exe.",
+            "osx-x64" or "osx-arm64" => $"Open {download} and find .NET Runtime {series}.\nDownload the macOS {(plan.Runtime == "osx-x64" ? "x64 (Intel)" : "Arm64 (Apple Silicon)")} .pkg installer and run it.\nThen open Athan Time.app.",
+            _ => $"Follow Microsoft's instructions for your Linux distribution and CPU:\nhttps://learn.microsoft.com/en-us/dotnet/core/install/linux\nInstall the system-wide .NET Runtime {series} (package dotnet-runtime-{series} where available).\nCheck START-HERE.txt for desktop libraries, then run sh Launch-Athan-Time.sh."
+        };
+
+        var entry = archive.CreateEntry("INSTALL-DOTNET-RUNTIME.txt");
+        entry.ExternalAttributes = 0x81a4 << 16;
+        using var writer = new StreamWriter(entry.Open());
+        writer.WriteLine($"""
+            Athan Time - {plan.PlatformName}
+            Install .NET before opening this download
+
+            This download requires the separate Microsoft .NET Runtime {series}
+            ({version} or a newer patch in the {series} series). Use the latest patch.
+            The .NET SDK, ASP.NET Core Runtime and Windows Desktop Runtime are optional.
+
+            {platformSteps}
+
+            If you already have .NET, run dotnet --list-runtimes in a terminal.
+            Look for Microsoft.NETCore.App {series}.x for the matching CPU architecture.
+            If you cannot install .NET, choose the regular portable ZIP for your computer.
+            It includes the runtime. Once the app starts, prayer times and reminders work offline.
+            """);
     }
 
     private static void _markUnixArchive(string path)

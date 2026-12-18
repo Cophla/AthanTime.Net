@@ -13,6 +13,13 @@
 !include "LogicLib.nsh"
 !include "nsDialogs.nsh"
 !include "${UNINSTALL_INCLUDE}"
+!ifdef DOTNET_SERIES
+  !include "WordFunc.nsh"
+  !define DOTNET_URL "https://dotnet.microsoft.com/en-us/download/dotnet/${DOTNET_SERIES}"
+  !define SETUP_SUFFIX "-Setup-Runtime-Not-Included.exe"
+!else
+  !define SETUP_SUFFIX "-Setup.exe"
+!endif
 
 ; Sign the actual uninstaller before NSIS embeds it, including its runtime temp copy.
 !ifdef SIGN_SCRIPT
@@ -22,7 +29,7 @@
 Unicode True
 ; Preserve installation identity/paths while exposing the full prerelease version in setup/uninstall.
 Name "Athan Time ${APP_VERSION}"
-OutFile "${OUTPUT_DIR}\AthanTime-${APP_VERSION}-Windows-x64-Setup.exe"
+OutFile "${OUTPUT_DIR}\AthanTime-${APP_VERSION}-Windows-x64${SETUP_SUFFIX}"
 ; Leave the header default empty so .onInit can distinguish a native /D= override.
 ; NSIS removes /D= from $CMDLINE; ConfigureInstallScope supplies both defaults.
 InstallDir ""
@@ -48,6 +55,9 @@ Var RemoveSettingsChoice
 Var UninstallRequested
 Var UninstallRadio
 Var InternalRelay
+!ifdef DOTNET_SERIES
+Var RuntimeAvailable
+!endif
 
 Page custom ScopePage ScopePageLeave
 Page custom MaintenancePage MaintenancePageLeave
@@ -339,6 +349,87 @@ Function DirectoryLeave
   StrCpy $INSTDIR $ExistingInstallDirectory
 FunctionEnd
 
+!ifdef DOTNET_SERIES
+; Use the registered x64 runtime location, or the standard machine-wide root.
+; Do not run dotnet from PATH or accept a different architecture or prerelease.
+!macro DefineRuntimeCheck PREFIX
+Function ${PREFIX}CheckRuntime
+  System::Store "s"
+  StrCpy $RuntimeAvailable "0"
+  SetRegView 32
+  ReadRegStr $0 HKLM "SOFTWARE\dotnet\Setup\InstalledVersions\x64" "InstallLocation"
+  StrCmp $0 "" 0 restoreView
+  SetRegView 64
+  ReadRegStr $0 HKLM "SOFTWARE\dotnet\Setup\InstalledVersions\x64" "InstallLocation"
+  StrCmp $0 "" 0 restoreView
+  StrCpy $0 "$PROGRAMFILES64\dotnet"
+restoreView:
+  SetRegView 32
+  StrCmp $InstallScope "AllUsers" 0 findRuntime
+  SetRegView 64
+findRuntime:
+  IfFileExists "$0\dotnet.exe" 0 done
+  StrCpy $0 "$0\shared\Microsoft.NETCore.App"
+  ClearErrors
+  FindFirst $1 $2 "$0\${DOTNET_SERIES}.*"
+  IfErrors done
+nextVersion:
+  StrLen $3 $2
+  System::Call 'msvcrt::wcsspn(w r2, w "0123456789.") i.r4'
+  StrCmp $3 $4 0 nextEntry
+  ${VersionCompare} "$2" "${DOTNET_MIN_VERSION}" $3
+  StrCmp $3 "2" nextEntry
+  IfFileExists "$0\$2\coreclr.dll" 0 nextEntry
+  IfFileExists "$0\$2\Microsoft.NETCore.App.deps.json" 0 nextEntry
+  StrCpy $RuntimeAvailable "1"
+  Goto closeSearch
+nextEntry:
+  ClearErrors
+  FindNext $1 $2
+  IfErrors closeSearch nextVersion
+closeSearch:
+  FindClose $1
+done:
+  System::Store "l"
+FunctionEnd
+!macroend
+!insertmacro DefineRuntimeCheck ""
+!insertmacro DefineRuntimeCheck "un."
+
+Function RequireRuntime
+retry:
+  Call CheckRuntime
+  StrCmp $RuntimeAvailable "1" done
+  DetailPrint "Microsoft .NET Runtime ${DOTNET_MIN_VERSION} or a newer ${DOTNET_SERIES} x64 patch is required."
+  IfSilent blocked
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Athan Time needs the Microsoft .NET Runtime ${DOTNET_SERIES} (Windows x64). Open Microsoft's download page now?" IDNO blocked
+  ClearErrors
+  ExecShell "open" "${DOTNET_URL}"
+  IfErrors browserFailed
+  MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "Install the Windows x64 package under .NET Runtime ${DOTNET_SERIES}. Once it is installed, choose Retry." IDRETRY retry IDCANCEL blocked
+browserFailed:
+  MessageBox MB_OK|MB_ICONINFORMATION "Open this page in your browser to install .NET, then run Setup again:$\r$\n${DOTNET_URL}"
+blocked:
+  SetErrorLevel 2
+  Abort
+done:
+FunctionEnd
+!endif
+
+Function ValidateRuntimeEdition
+  IfFileExists "$INSTDIR\AthanTime.Net.exe" 0 done
+!ifdef DOTNET_SERIES
+  IfFileExists "$INSTDIR\System.Private.CoreLib.dll" 0 done
+!else
+  ReadINIStr $0 "$INSTDIR\athan-install.ini" "Install" "Runtime"
+  StrCmp $0 "System" 0 done
+!endif
+  MessageBox MB_OK|MB_ICONINFORMATION "This folder contains the other Setup edition. Use Maintenance to uninstall it and keep your settings, then install this edition." /SD IDOK
+  SetErrorLevel 2
+  Abort
+done:
+FunctionEnd
+
 !macro DefineCloseRunningApp PREFIX
 Function ${PREFIX}CloseRunningApp
   IfFileExists "$INSTDIR\AthanTime.Net.exe" 0 done
@@ -350,6 +441,12 @@ Function ${PREFIX}CloseRunningApp
   !endif
   ; Updated apps accept same-user IPC even while hidden in the tray. Old apps use RM.
   IfFileExists "$INSTDIR\Data\desktop-control.json" 0 restartManager
+  !if "${PREFIX}" == "un."
+    !ifdef DOTNET_SERIES
+      Call un.CheckRuntime
+      StrCmp $RuntimeAvailable "1" 0 restartManager
+    !endif
+  !endif
   StrCpy $UserAppArguments "--shutdown"
   StrCpy $UserAppWait "1"
   Call ${PREFIX}RunUserApp
@@ -518,6 +615,14 @@ retry:
   StrCpy $UserAppError "Restart uninstall normally, without Run as administrator, to remove your settings."
   Goto showFailure
 closeUserApp:
+!ifdef DOTNET_SERIES
+  Call un.CheckRuntime
+  ${If} $RuntimeAvailable != "1"
+    StrCpy $UserAppResult "-1"
+    StrCpy $UserAppError "Removing settings requires the Microsoft .NET Runtime ${DOTNET_SERIES} (Windows x64). Install it using INSTALL-DOTNET-RUNTIME.txt, then Retry. You can also keep settings and continue uninstalling."
+    Goto showFailure
+  ${EndIf}
+!endif
   Call un.CloseRunningApp
   StrCpy $UserAppArguments "--remove-user-settings"
   StrCpy $UserAppWait "1"
@@ -661,9 +766,13 @@ FunctionEnd
 
 Section "Athan Time" MainSection
   Call ValidateTargetScope
-  Call RequireMachinePrivileges
   StrCmp $ExistingInstallDirectory "" +2
   StrCpy $INSTDIR $ExistingInstallDirectory
+  Call ValidateRuntimeEdition
+!ifdef DOTNET_SERIES
+  Call RequireRuntime
+!endif
+  Call RequireMachinePrivileges
   Call CloseRunningApp
   Call EnsureAppClosed
   SetOverwrite on
@@ -674,6 +783,9 @@ Section "Athan Time" MainSection
   ClearErrors
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteINIStr "$INSTDIR\athan-install.ini" "Install" "Scope" "$InstallScope"
+!ifdef DOTNET_SERIES
+  WriteINIStr "$INSTDIR\athan-install.ini" "Install" "Runtime" "System"
+!endif
   IfErrors 0 +3
   SetErrorLevel 2
   Abort

@@ -41,12 +41,13 @@ public enum Prayer { Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha }
 /// <summary>Associates a scheduled prayer or sunrise with local civil time and its original UTC instant when available.</summary>
 public sealed record PrayerTime(Prayer Prayer, DateTime LocalTime, DateTimeOffset? UtcTime = null);
 
-/// <summary>Contains five prayer times, sunrise, Islamic midnight and qibla for one local civil date.</summary>
+/// <summary>Contains the prayer schedule, solar daylight duration, Islamic midnight and qibla for a local civil date.</summary>
 public sealed record DailyPrayerTimes(
     DateOnly Date,
     IReadOnlyList<PrayerTime> Times,
     DateTime Midnight,
-    double QiblaBearing);
+    double QiblaBearing,
+    TimeSpan? DaylightDuration = null);
 
 /// <summary>Describes a regional calculation convention without altering prayer times.</summary>
 public sealed record PrayerConvention(

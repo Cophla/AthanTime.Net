@@ -1,14 +1,17 @@
 # Packaging
 
-All outputs include the .NET runtime, work offline, and are created under `artifacts/`. OS desktop/audio libraries must still be present. No paid
-packaging service is required. Build native installers on their target OS so file
-permissions and platform metadata are correct.
+Packages are created under `artifacts/` and the app works offline. Regular
+downloads include .NET. ZIPs labeled `Runtime-Not-Included` require a separate
+runtime installation. OS desktop/audio libraries must still be present. Build
+native installers on their target OS so file permissions and metadata are correct.
 Every script publishes the same Release application; there is no separate Debug
 edition for users. Users switch detailed diagnostic logging on or off in Settings
 without reinstalling or restarting.
-Source/IDE Debug runs allow concurrent development instances; packaged Release
-builds retain the per-user single-instance guard regardless of logging or runtime
-environment variables. See [desktop lifecycle rules](../AGENTS.md#desktop-safety).
+Source/IDE Debug runs allow concurrent development instances. The prayer
+schedule and manual previews work in Debug. Run a Release build to test
+scheduled prayer reminders and Athan audio. Release builds retain the per-user
+single-instance guard regardless of logging or runtime environment variables.
+See [desktop lifecycle rules](../AGENTS.md#app-safeguards).
 The opt-in Start on login setting uses the installed executable path. Windows uses
 the current-user Run key, Linux an XDG autostart desktop entry, and macOS a
 current-user LaunchAgent. Moving a portable app after enabling startup leaves a
@@ -916,10 +919,14 @@ each OS's device interfaces while the application code stays shared. The current
 matrix remains `win-x64`, `linux-x64`, `linux-arm64`, `osx-x64` and `osx-arm64`;
 the architecture discussion did not add an experimental 32-bit release.
 
-Smaller framework-dependent packages are future work after runtime prerequisite
-detection, missing-runtime UX and offline setup have been designed and tested
-for every target OS. A custom universal installer is also deferred. The current
-installers do not download/install .NET at application startup.
+Every release also includes a framework-dependent portable ZIP per supported
+target. Its filename ends in `-Portable-Runtime-Not-Included.zip`. At its root,
+`INSTALL-DOTNET-RUNTIME.txt` gives the matching OS, CPU and .NET installation
+instructions. Users install .NET separately before launching that edition.
+Every release also includes `-Setup-Runtime-Not-Included.exe` for Windows x64.
+It offers Microsoft's download page when the required x64 .NET runtime is absent.
+Users install the runtime and choose Retry. The regular Windows Setup, macOS DMG,
+and Linux DEB include the runtime.
 
 The next release priorities are matching-OS install/update/uninstall and actual
 audio/tray checks across the native matrix, plus trusted Windows signing and
@@ -1985,10 +1992,32 @@ This includes the .NET runtime but is not a native installer. ZIP extraction
 may lose Unix executable permissions; use the native package for a polished
 Linux/macOS installation. Publishing a different RID is not a runtime test.
 
+Build the smaller ZIP for the same target with:
+
+```text
+dotnet run --project tools/InstallerBuilder -c Release -- --format portable-no-runtime --rid osx-arm64
+```
+
+For release builds, run both portable formats for all five RIDs. Confirm the
+runtime-free filenames and root guides, verify the runtime files are absent
+from those archives, and keep the normal ZIPs and native installers available.
+
 Supported RIDs are `win-x64`, `linux-x64`, `linux-arm64`, `osx-x64`, and
 `osx-arm64`.
 
 ## Windows setup
+
+Build the additional runtime-free Windows Setup with:
+
+```powershell
+.\Create-Installers.cmd --format native-no-runtime
+```
+
+It includes `INSTALL-DOTNET-RUNTIME.txt`. Silent installation exits with
+code 2 if the prerequisite is missing. To change editions, uninstall the
+current edition with settings kept, then install the other edition. Normal
+uninstall works even if .NET has been removed. Removing settings through
+the uninstaller requires the runtime.
 
 Run the root launcher, or the direct recipe below. Both share InstallerBuilder's
 NSIS discovery and portable-tool preparation:

@@ -24,7 +24,7 @@ stop if you feel pain or dizziness. This is a reminder, not a diagnosis, treatme
 or substitute for individual professional advice. The popup duration is not a
 prescribed exercise or sufficient-break duration.
 
-Reminders use the app's existing one-second clock while it is running and the
+Reminders use the shared reminder timer while the app is running and the
 computer is awake. Prayer popups/audio and text Adhkar have priority. Occupied
 intervals are skipped; missed reminders are not replayed after sleep. Clock gaps,
 global pause/resume and import reset the interval and close an active reminder.

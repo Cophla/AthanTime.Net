@@ -322,8 +322,10 @@ public sealed class WindowsInstallerRecipeTests
     }
 
     /// <summary>Only published files enter the uninstall list; shared version and staging cleanup are preserved.</summary>
-    [Fact(Skip = "Requires Windows PowerShell", SkipUnless = nameof(IsWindows))]
-    public async Task RecipeBuildsAnExactUninstallListAndCleansItsStaging()
+    [Theory(Skip = "Requires Windows PowerShell", SkipUnless = nameof(IsWindows))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecipeBuildsAnExactUninstallListAndCleansItsStaging(bool runtimeNotIncluded)
     {
         var directory = Directory.CreateTempSubdirectory("athan recipe tests ").FullName;
         try
@@ -341,6 +343,13 @@ public sealed class WindowsInstallerRecipeTests
                 if ($args -notcontains '/DAPP_VERSION=9.8.7') { throw 'Shared version was not used.' }
                 $include = ($args | Where-Object { $_.StartsWith('/DUNINSTALL_INCLUDE=') }).Substring(20)
                 Copy-Item -LiteralPath $include -Destination (Join-Path $PSScriptRoot 'manifest.nsh')
+                if ($env:TEST_OMIT_RUNTIME -eq '1') {
+                    if ($args -notcontains '/DDOTNET_SERIES=11.0' -or $args -notcontains '/DDOTNET_MIN_VERSION=11.0.1') {
+                        throw 'The installer prerequisite must match the application runtime configuration.'
+                    }
+                    $payload = ($args | Where-Object { $_.StartsWith('/DPUBLISH_DIR=') }).Substring(14)
+                    Copy-Item -LiteralPath (Join-Path $payload 'INSTALL-DOTNET-RUNTIME.txt') -Destination $PSScriptRoot
+                } elseif ($args -match '/DDOTNET_') { throw 'Regular Setup must not require an installed runtime.' }
                 $global:LASTEXITCODE = 0
                 """);
             var wrapper = Path.Combine(directory, "verify.ps1");
@@ -352,11 +361,13 @@ public sealed class WindowsInstallerRecipeTests
                     $audio = Join-Path $publish 'Assets\Audio'
                     New-Item -ItemType Directory -Path $audio -Force | Out-Null
                     [IO.File]::WriteAllText((Join-Path $publish 'AthanTime.Net.exe'), 'Published executable sentinel')
+                    [IO.File]::WriteAllText((Join-Path $publish 'AthanTime.Net.runtimeconfig.json'),
+                        '{"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"11.0.1"}}}')
                     [IO.File]::WriteAllText((Join-Path $audio 'bundled $tone.ogg'), 'Published audio sentinel')
                     $global:LASTEXITCODE = 0
                 }
                 & (Join-Path $PSScriptRoot 'repository\packaging\windows\build-installer.ps1') `
-                    -NsisCompiler (Join-Path $PSScriptRoot 'fake-compiler.ps1')
+                    -NsisCompiler (Join-Path $PSScriptRoot 'fake-compiler.ps1') -RuntimeNotIncluded:($env:TEST_OMIT_RUNTIME -eq '1')
                 """);
             var start = new ProcessStartInfo("powershell.exe")
             {
@@ -367,6 +378,7 @@ public sealed class WindowsInstallerRecipeTests
             };
             start.Environment.Remove("ATHAN_SIGNING_CERTIFICATE_THUMBPRINT");
             start.Environment.Remove("ATHAN_REQUIRE_SIGNING");
+            start.Environment["TEST_OMIT_RUNTIME"] = runtimeNotIncluded ? "1" : "0";
             foreach (var argument in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", wrapper })
                 start.ArgumentList.Add(argument);
             using var process = Process.Start(start)!;
@@ -380,10 +392,17 @@ public sealed class WindowsInstallerRecipeTests
             }
             finally { if (!process.HasExited) { process.Kill(); process.WaitForExit(); } }
 
-            _assertOfflinePublishArguments(File.ReadAllLines(Path.Combine(directory, "publish-arguments.txt")));
+            _assertOfflinePublishArguments(File.ReadAllLines(Path.Combine(directory, "publish-arguments.txt")), runtimeNotIncluded);
             var manifest = File.ReadAllText(Path.Combine(directory, "manifest.nsh"));
             Assert.Contains("Delete \"$INSTDIR\\AthanTime.Net.exe\"", manifest);
             Assert.Contains("Delete \"$INSTDIR\\Assets\\Audio\\bundled $$tone.ogg\"", manifest);
+            var guide = Path.Combine(directory, "INSTALL-DOTNET-RUNTIME.txt");
+            if (runtimeNotIncluded)
+            {
+                Assert.Contains("Delete \"$INSTDIR\\INSTALL-DOTNET-RUNTIME.txt\"", manifest);
+                Assert.Contains("https://dotnet.microsoft.com/en-us/download/dotnet/11.0", File.ReadAllText(guide));
+            }
+            else Assert.False(File.Exists(guide));
             Assert.DoesNotContain("user-owned.ogg", manifest);
             Assert.DoesNotContain("RMDir /r", manifest);
             Assert.True(manifest.IndexOf("RMDir \"$INSTDIR\\Assets\\Audio\"", StringComparison.Ordinal)
@@ -462,12 +481,12 @@ public sealed class WindowsInstallerRecipeTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
-    private static void _assertOfflinePublishArguments(string[] arguments)
+    private static void _assertOfflinePublishArguments(string[] arguments, bool runtimeNotIncluded = false)
     {
         Assert.Equal("publish", arguments[0]);
         var selfContained = Array.IndexOf(arguments, "--self-contained");
         Assert.InRange(selfContained, 0, arguments.Length - 2);
-        Assert.Equal("true", arguments[selfContained + 1]);
+        Assert.Equal(runtimeNotIncluded ? "false" : "true", arguments[selfContained + 1]);
         var configuration = Array.IndexOf(arguments, "-c");
         Assert.InRange(configuration, 0, arguments.Length - 2);
         Assert.Equal("Release", arguments[configuration + 1]);

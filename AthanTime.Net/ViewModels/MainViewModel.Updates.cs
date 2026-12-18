@@ -13,10 +13,10 @@ public sealed partial class MainViewModel
     private string _updateStatusKey = "";
     private PublishedUpdate? _availableUpdate;
 
-    /// <summary>Raised once when an opted-in background check discovers a new version.</summary>
+    /// <summary>Raised once when a background check discovers a new version.</summary>
     public event EventHandler<PublishedUpdate>? NewReleaseAvailable;
 
-    /// <summary>Controls whether the app checks GitHub in the background on this device.</summary>
+    /// <summary>Controls automatic GitHub checks on this device until the next app upgrade.</summary>
     public bool NotifyAboutUpdates
     {
         get => _settings.NotifyAboutUpdates;

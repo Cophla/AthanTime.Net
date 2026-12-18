@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Threading;
 using AthanTime.Net.Models;
 using AthanTime.Net.ViewModels;
 
@@ -8,6 +9,71 @@ namespace AthanTime.Tests;
 [Collection("UI")]
 public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harness)
 {
+    [Fact]
+    public Task DevelopmentWindowLeavesScheduledPrayerToReleaseAndCanPreview() => ui.RunAsync(async () =>
+    {
+        _configurePrayer(Prayer.Dhuhr);
+        var notification = harness.Settings.Value.PrayerNotifications[Prayer.Dhuhr];
+        notification.NotifyBefore = true;
+        notification.MinutesBefore = 15;
+        harness.Clock.Now = new DateTimeOffset(2026, 9, 26, 11, 44, 59, TimeSpan.Zero);
+        // Construct both before delivery, as each desktop starts with its own in-memory history.
+        using var release = harness.Create();
+        using var development = harness.Create();
+        var releaseAlerts = new List<PrayerAlert>();
+        var developmentAlerts = new List<PrayerAlert>();
+        release.PrayerDue += (_, alert) => releaseAlerts.Add(alert);
+        development.PrayerDue += (_, alert) => developmentAlerts.Add(alert);
+        release.Start();
+        development.Start(schedulePrayerReminders: false);
+
+        harness.Clock.Now = harness.Clock.Now.AddSeconds(1);
+        development.Tick();
+        release.Tick();
+        release.Tick();
+
+        Assert.Empty(developmentAlerts);
+        Assert.Equal(PrayerAlertMoment.Before, Assert.Single(releaseAlerts).Moment);
+        Assert.Single(harness.Settings.Value.RecentPrayerAlerts);
+        Assert.Empty(harness.Audio.Played);
+        Assert.Equal(release.NextPrayerTime, development.NextPrayerTime);
+
+        await development.TestPrayerReminderAsync();
+
+        Assert.Equal(PrayerAlertMoment.AtTime, Assert.Single(developmentAlerts).Moment);
+        Assert.Single(harness.Settings.Value.RecentPrayerAlerts);
+    });
+
+    [Fact]
+    public Task DeadlineWakesBetweenDisplayTicksAndIgnoresEarlyOrDisposedCallbacks() => ui.Run(() =>
+    {
+        _configurePrayer(Prayer.Dhuhr);
+        var noon = new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero);
+        harness.Clock.Now = noon.AddMilliseconds(-750);
+        using var vm = harness.Create();
+        var alerts = new List<PrayerAlert>();
+        vm.PrayerDue += (_, alert) => alerts.Add(alert);
+        vm.Start();
+        var timer = Assert.IsType<ManualDeadlineTimer>(harness.Clock.ReminderTimer);
+        Assert.Equal(TimeSpan.FromMilliseconds(750), timer.Delay);
+        harness.Clock.Now = noon.AddMilliseconds(-1);
+        timer.Fire();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(alerts);
+        Assert.Equal(TimeSpan.FromMilliseconds(1), timer.Delay);
+        harness.Clock.Now = noon;
+        timer.Fire();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(alerts);
+        vm.Tick();
+        Assert.Single(harness.Audio.Played);
+        timer.Fire();
+        vm.Dispose();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(timer.Disposed);
+        Assert.Single(alerts);
+    });
+
     /// <summary>Each switch suppresses only its own event, at the separately configured UTC offset.</summary>
     [Theory]
     [InlineData(Prayer.Dhuhr, false, false, false, 30, 10)]
@@ -405,7 +471,7 @@ public sealed class ReminderLifecycleTests(UiTestHost ui, ViewModelHarness harne
             Assert.NotEqual(vm["PrayerReminder"], delivered.Title);
             Assert.Equal(vm["Sunrise"], delivered.PrayerName);
             Assert.Equal(string.Format(vm[messageKey], vm["Sunrise"], moment == PrayerAlertMoment.Before ? 15 : 5), delivered.Message);
-            Assert.Equal(new TimeOnly(6, 0).ToString("HH:mm", CultureInfo.GetCultureInfo(language.Code)), delivered.Time);
+            Assert.Equal(new TimeOnly(6, 0).ToString("HH:mm:ss", CultureInfo.GetCultureInfo(language.Code)), delivered.Time);
             harness.Clock.Now = harness.Clock.Now.AddDays(1);
         }
         Assert.Equal(8, harness.Settings.Value.RecentPrayerAlerts.Count);

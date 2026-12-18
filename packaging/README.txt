@@ -3,7 +3,8 @@ Offline prayer times, Athan reminders and Adhkar
 
 GETTING STARTED
 
-These packages include the .NET runtime. You do not need to install .NET separately.
+Regular downloads include .NET. If your download is labeled Runtime-Not-Included,
+follow INSTALL-DOTNET-RUNTIME.txt before opening the app.
 Extract portable ZIPs completely and keep their files together. The app works
 offline, without an account. Reminders need the app running and the computer awake.
 
@@ -31,8 +32,9 @@ FIRST LAUNCH
 
 Review the suggested city, calculation method and reminder settings. Confirm or
 change the city before automatic prayer reminders begin. Existing settings stay
-unchanged. Sunrise/Shoroq remains a separate time marker. Calculated times with
-seconds advance to the next minute. Silent reminders show only a dismiss button.
+unchanged. Sunrise/Shoroq remains a separate time marker. Prayer times show
+calculated seconds. Estimated daylight uses sunrise and sunset before prayer
+offsets. Silent reminders show only a dismiss button.
 
 Choosing a city sets its time zone automatically. For a custom location, the
 computer's time zone is the default. Search by city to choose a different zone.
@@ -41,7 +43,9 @@ UPDATING AND REMOVING
 
 Under Settings > General, use Check for updates or turn on Notify me about new
 versions. The check uses GitHub over the internet without an account. View release
-opens the download page. Automatic checks are off by default.
+opens the download page. Automatic checks are on for new profiles and turn back
+on when you first open a newer version. Turn off Notify me about new versions
+to keep checks manual until your next upgrade.
 
 On Windows, use the latest setup to update. Updated apps receive a graceful exit
 request; an older app may need Exit from its tray menu once. On macOS/Linux, fully

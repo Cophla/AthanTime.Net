@@ -17,8 +17,12 @@ Setup is .NET 11.0.1, the December security update.
 
 The [beta.16 release](releases/v1.0.2-beta.16.md) adds movement breaks, central
 backups, reading highlights and a factory reset. Preserve the published assets.
-For beta.17, verify exact-minute and fractional-minute inputs, a real scheduled
-reminder at the rounded instant, and the action buttons on audible and silent popups.
+Verify calculated seconds in 12-hour and 24-hour displays and a real scheduled
+reminder at an event with nonzero seconds. Compare estimated daylight around the
+winter solstice in Sidon and Beirut and verify prayer offsets leave it unchanged.
+Check the action buttons on audible and silent popups.
+Verify that a concurrent Debug window keeps its countdown and manual prayer
+preview while only Release sends the scheduled advance reminder.
 Check whole-word highlighting in both reading popups, the default one-second
 pace, whitespace, RTL text and timer shutdown when the popup closes. Every
 payload must carry the pinned Adhan assembly and its MIT license.
@@ -29,7 +33,9 @@ computer zone requires a choice before the custom location can be saved.
 Verify that file logging stays off when disabled, Debug detail can be toggled
 at runtime, and an inaccessible log folder leaves the app usable. Check that
 recent and unrelated files survive retention cleanup and export skips links.
-Check manual and opted-in version checks with controlled GitHub responses.
+Check manual and default-on background version checks with controlled GitHub
+responses. Verify that a newer version re-enables checks and that a saved
+opt-out survives restart, downgrade, and settings import.
 Verify beta and stable channel ordering, device-local consent, request cancellation,
 daily throttling across restarts, and the official release link. Native desktop
 smoke checks should include a notice while the main window is hidden.
@@ -134,7 +140,7 @@ Sandbox procedure with a genuinely unelevated token; otherwise record a missing
 prerequisite rather than claiming this flow passed.
 
 For package-guide changes, check README.txt against packaging/README.txt in the
-installed Windows payload and at the root of all five portable ZIPs. Check the
+installed Windows payload and at the root of both portable editions for all five targets. Check the
 Mac/Linux START-HERE files against source and their executable launchers. Confirm
 missing guides fail publishing, regenerate the source ZIP after final docs, and
 verify every listed package checksum plus source inventory. Keep the download-folder
@@ -180,16 +186,25 @@ dock behavior from the headless/script fixtures.
 
 ## Automated checks
 
-- [ ] Keep the adopted [deployment policy](PACKAGING.md#deployment-policy): shared
-  builder, self-contained publishing and RID-matching audio/graphics/SQLite assets.
-  A release must not silently become dependent on a separately installed .NET
-  runtime. Native desktop checks and signing status are separate release gates.
-- [ ] Check the actual runtime configuration and bundled CoreLib/coreclr/hostfxr
-  in every application package, as well as RID-matching SQLite/audio libraries.
+- [ ] Follow the [deployment policy](PACKAGING.md#deployment-policy). Build
+  self-contained native packages and portable ZIPs, plus a
+  `Portable-Runtime-Not-Included.zip` for each of the five RIDs.
+- [ ] Also build Windows x64 `Setup-Runtime-Not-Included.exe`. Check the installed
+  guide and verify that no .NET runtime files are bundled. In Windows Sandbox,
+  check the missing-runtime prompt, cancel, install .NET from Microsoft, then
+  Retry. Verify silent failure without .NET and maintenance uninstall with
+  settings kept. When switching Windows Setup editions, uninstall first and
+  retain settings.
+- [ ] Verify the runtime configuration and CoreLib/coreclr/hostfxr in the
+  self-contained downloads. Verify those runtime binaries are absent from the
+  runtime-free ZIPs and that their root `INSTALL-DOTNET-RUNTIME.txt` matches the
+  OS, CPU, and required .NET version. Check RID-matching SQLite, audio and
+  graphics libraries in both editions. Include both editions in the release
+  checksums and describe the separate .NET installation in the release notes.
   Verify [download names](PACKAGING.md#release-cleanup-2026-11-11) agree across
   the builder, recipes, native smoke procedures, CI, checksums and GitHub notes.
   Source ZIPs are developer inputs, not self-contained application downloads.
-- [ ] Set `Directory.Build.props` version; keep one Release edition per OS.
+- [ ] Set `Directory.Build.props` to the release version for all downloads.
   Build all six solution projects with the .NET 11 SDK. Verify the shared target
   reaches the app, tests and every tool. Check runtime/OS support and native SQLite,
   miniaudio and graphics libraries on every RID; the native macOS minimum is 15.
@@ -210,6 +225,9 @@ dock behavior from the headless/script fixtures.
   Integrity evidence. Missing credentials or a failed signing step blocks a
   signed release; an old unsigned artifact must not be reported as newly signed.
 - [ ] After icon edits, regenerate and run `dotnet run --project tools/IconBuilder -c Release -- --check`.
+- [ ] Check that location text and Adhkar time fields are vertically centered
+  in both themes. Coordinate fields keep their values left-aligned in every
+  language. Check the bundled Adhkar citations for readable punctuation.
   Keep SVG/PNG/ICO together; follow [icon notes](../AthanTime.Net/Assets/ICON.md).
   Inspect tiny-size contrast on light/dark taskbars during native smoke tests,
   including title-bar/tray/taskbar rendering at 100%, 125%, 150% and 200% scaling.

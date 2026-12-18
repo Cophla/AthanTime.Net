@@ -55,9 +55,33 @@ public sealed class MemoryMovementRepository : IMovementBreakRepository
 /// <summary>Deterministic UTC test clock.</summary>
 public sealed class TestClock : TimeProvider
 {
+    public ManualDeadlineTimer? ReminderTimer { get; private set; }
+    /// <inheritdoc />
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        ReminderTimer = new ManualDeadlineTimer(callback, state);
+        ReminderTimer.Change(dueTime, period);
+        return ReminderTimer;
+    }
     public DateTimeOffset Now { get; set; } = new(2026, 9, 26, 10, 0, 0, TimeSpan.Zero);
     /// <inheritdoc />
     public override DateTimeOffset GetUtcNow() => Now;
+}
+
+/// <summary>Lets tests deliver a one-shot callback independently of the display clock.</summary>
+public sealed class ManualDeadlineTimer(TimerCallback callback, object? state) : ITimer
+{
+    public TimeSpan Delay { get; private set; }
+    public bool Disposed { get; private set; }
+    public bool Change(TimeSpan dueTime, TimeSpan period)
+    {
+        Assert.Equal(Timeout.InfiniteTimeSpan, period);
+        Delay = dueTime;
+        return !Disposed;
+    }
+    public void Fire() => callback(state);
+    public void Dispose() => Disposed = true;
+    public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
 }
 
 /// <summary>Mutable in-memory JSON model boundary, without writing the user's actual profile.</summary>

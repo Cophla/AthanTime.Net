@@ -6,7 +6,8 @@ try
 {
     if (args.Any(argument => argument.Equals("--help", StringComparison.OrdinalIgnoreCase)))
     {
-        Console.WriteLine("Usage: dotnet run --project tools/InstallerBuilder -c Release -- [--format native|portable] [--rid RID] [--version VERSION] [--dry-run]");
+        Console.WriteLine("Usage: dotnet run --project tools/InstallerBuilder -c Release -- [--format native|native-no-runtime|portable|portable-no-runtime] [--rid RID] [--version VERSION] [--dry-run]");
+        Console.WriteLine("Native-no-runtime builds the Windows x64 Setup that requires a separately installed .NET runtime.");
         Console.WriteLine("RIDs: win-x64, linux-x64, linux-arm64, osx-x64, osx-arm64. Native uses the current OS; portable works across OSes.");
         Console.WriteLine("Native macOS bundles use a three-part numeric base; prerelease labels remain visible. Windows signing uses the ATHAN_SIGNING_* environment settings.");
         return 0;

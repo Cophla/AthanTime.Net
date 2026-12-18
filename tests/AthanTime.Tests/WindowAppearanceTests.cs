@@ -54,26 +54,73 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                     .Single(text => text.IsEffectivelyVisible && text.Text == vm.SearchPlaceLabel);
                 Assert.Equal(vm.FlowDirection, input.FlowDirection);
                 Assert.IsAssignableFrom<ISolidColorBrush>(input.PlaceholderForeground);
-                _assertSearchTextBounds(input, placeholder);
+                _assertTextBounds(input, placeholder);
 
                 input.Text = "A";
                 Dispatcher.UIThread.RunJobs();
                 main.UpdateLayout();
                 var presenter = input.GetVisualDescendants().OfType<TextPresenter>().Single();
-                _assertSearchTextBounds(input, presenter);
+                _assertTextBounds(input, presenter);
             }
         }
         finally { main.Close(); }
     });
 
-    private static void _assertSearchTextBounds(TextBox input, Control text)
+    private static void _assertTextBounds(TextBox input, Control text)
     {
         var first = text.TranslatePoint(default, input)!.Value;
         var last = text.TranslatePoint(new Point(text.Bounds.Width, text.Bounds.Height), input)!.Value;
         Assert.InRange(Math.Abs((first.Y + last.Y) / 2 - input.Bounds.Height / 2), 0, 1);
-        Assert.True(Math.Min(first.X, last.X) >= 10);
-        Assert.True(input.Bounds.Width - Math.Max(first.X, last.X) >= 10);
+        Assert.True(Math.Min(first.X, last.X) >= 10 && input.Bounds.Width - Math.Max(first.X, last.X) >= 10,
+            $"'{input.Name}' text from {first.X} to {last.X}, box width {input.Bounds.Width}, padding {input.Padding}.");
     }
+
+    [Fact]
+    public Task LocationEditorsCenterTextAndKeepCoordinatesLeftAligned() => ui.Run(() =>
+    {
+        using var vm = harness.Create();
+        var main = new MainWindow(vm, logger) { ForceClose = true };
+        try
+        {
+            main.Show();
+            main.FindControl<TabControl>("MainPages")!.SelectedIndex = 1;
+            main.FindControl<TabControl>("SettingsPages")!.SelectedIndex = 1;
+            main.FindControl<Expander>("ManualLocationEditor")!.IsExpanded = true;
+            main.FindControl<Expander>("AdvancedTimeZoneEditor")!.IsExpanded = true;
+            vm.ManualName = "Test city";
+            vm.ManualCountry = "LB";
+            vm.ManualLatitude = -33.56m;
+            vm.ManualLongitude = 35.37m;
+            foreach (var language in vm.Languages)
+            foreach (var dark in new[] { false, true })
+            {
+                vm.SelectedLanguage = language;
+                vm.UseDarkMode = dark;
+                Dispatcher.UIThread.RunJobs();
+                main.UpdateLayout();
+                var zone = main.FindControl<AutoCompleteBox>("ManualTimeZoneInput")!;
+                var boxes = new[]
+                {
+                    main.FindControl<TextBox>("ManualLocationNameInput")!,
+                    main.FindControl<TextBox>("ManualCountryInput")!,
+                    zone.GetVisualDescendants().OfType<TextBox>().Single()
+                };
+                foreach (var box in boxes)
+                    _assertTextBounds(box, box.GetVisualDescendants().OfType<TextPresenter>().Single());
+
+                foreach (var name in new[] { "ManualLatitudeInput", "ManualLongitudeInput" })
+                {
+                    var input = main.FindControl<NumericUpDown>(name)!;
+                    var box = input.GetVisualDescendants().OfType<TextBox>().Single();
+                    Assert.Equal(FlowDirection.LeftToRight, box.FlowDirection);
+                    Assert.Equal(TextAlignment.Left, box.TextAlignment);
+                    Assert.True(box.Bounds.Width >= input.Bounds.Width - 4);
+                    _assertTextBounds(box, box.GetVisualDescendants().OfType<TextPresenter>().Single());
+                }
+            }
+        }
+        finally { main.Close(); }
+    });
 
     [Fact]
     public Task CheckboxCaptionsAlignWithIndicatorsInEveryLanguageAndTheme() => ui.Run(() =>
@@ -364,6 +411,11 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                 Assert.Equal(vm.AboutText, summary.Text);
                 var version = about.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "AboutVersion");
                 Assert.Equal(vm.AppVersion, version.Text);
+                var runtime = about.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "AboutRuntime");
+                Assert.Contains(System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription, runtime.Text);
+                Assert.Contains(System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier, runtime.Text);
+                Assert.Contains(System.Runtime.InteropServices.RuntimeInformation.OSDescription, runtime.Text);
+                Assert.Equal(FlowDirection.LeftToRight, runtime.FlowDirection);
                 Assert.Equal(FlowDirection.LeftToRight, version.FlowDirection);
                 Assert.Equal(vm.AboutLabel, about.Title);
             }

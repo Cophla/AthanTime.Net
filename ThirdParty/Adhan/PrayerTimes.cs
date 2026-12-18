@@ -11,6 +11,8 @@ namespace Batoulapps.Adhan
         public readonly DateTime Asr;
         public readonly DateTime Maghrib;
         public readonly DateTime Isha;
+        /// <summary>Time from calculated sunrise to sunset before prayer adjustments, when both exist.</summary>
+        public TimeSpan? DaylightDuration { get; }
 
         /// <summary>
         /// Calculate PrayerTimes
@@ -45,6 +47,8 @@ namespace Batoulapps.Adhan
 
             timeComponents = TimeComponents.FromDouble(solarTime.Sunset);
             DateTime? sunsetComponents = timeComponents?.DateComponents(date);
+            if (sunriseComponents.HasValue && sunsetComponents.HasValue && sunsetComponents > sunriseComponents)
+                this.DaylightDuration = sunsetComponents.Value - sunriseComponents.Value;
 
             bool error = transit == null || sunriseComponents == null || sunsetComponents == null;
 
@@ -152,13 +156,13 @@ namespace Batoulapps.Adhan
             }
             else
             {
-                // Assign final times to public struct members with all offsets
-                this.Fajr = CalendarUtil.RoundedMinute(tempFajr.Value.AddMinutes(parameters.Adjustments.Fajr + parameters.MethodAdjustments.Fajr));
-                this.Sunrise = CalendarUtil.RoundedMinute(tempSunrise.Value.AddMinutes(parameters.Adjustments.Sunrise + parameters.MethodAdjustments.Sunrise));
-                this.Dhuhr = CalendarUtil.RoundedMinute(tempDhuhr.Value.AddMinutes(parameters.Adjustments.Dhuhr + parameters.MethodAdjustments.Dhuhr));
-                this.Asr = CalendarUtil.RoundedMinute(tempAsr.Value.AddMinutes(parameters.Adjustments.Asr + parameters.MethodAdjustments.Asr));
-                this.Maghrib = CalendarUtil.RoundedMinute(tempMaghrib.Value.AddMinutes(parameters.Adjustments.Maghrib + parameters.MethodAdjustments.Maghrib));
-                this.Isha = CalendarUtil.RoundedMinute(tempIsha.Value.AddMinutes(parameters.Adjustments.Isha + parameters.MethodAdjustments.Isha));
+                // Keep the calculated seconds when applying method and user offsets.
+                this.Fajr = tempFajr.Value.AddMinutes(parameters.Adjustments.Fajr + parameters.MethodAdjustments.Fajr);
+                this.Sunrise = tempSunrise.Value.AddMinutes(parameters.Adjustments.Sunrise + parameters.MethodAdjustments.Sunrise);
+                this.Dhuhr = tempDhuhr.Value.AddMinutes(parameters.Adjustments.Dhuhr + parameters.MethodAdjustments.Dhuhr);
+                this.Asr = tempAsr.Value.AddMinutes(parameters.Adjustments.Asr + parameters.MethodAdjustments.Asr);
+                this.Maghrib = tempMaghrib.Value.AddMinutes(parameters.Adjustments.Maghrib + parameters.MethodAdjustments.Maghrib);
+                this.Isha = tempIsha.Value.AddMinutes(parameters.Adjustments.Isha + parameters.MethodAdjustments.Isha);
             }
         }
 

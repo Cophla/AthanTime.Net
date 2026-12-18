@@ -17,6 +17,10 @@ public sealed partial class MainViewModel
     private bool _isMorningAdhkarExpanded;
     private bool _isEveningAdhkarExpanded;
     private bool _isGeneralAdhkarExpanded;
+    private bool _isPersonalizedAdhkarExpanded;
+    private string? _morningAdhkarReading;
+    private string? _eveningAdhkarReading;
+    private string? _generalAdhkarReading;
 
     /// <summary>A non-null text opens the small reading window; null closes it.</summary>
     public event EventHandler<string?>? TextAdhkarChanged;
@@ -25,7 +29,8 @@ public sealed partial class MainViewModel
     [
         new(AdhkarCategory.General, string.Empty),
         new(AdhkarCategory.Morning, string.Empty),
-        new(AdhkarCategory.Evening, string.Empty)
+        new(AdhkarCategory.Evening, string.Empty),
+        new(AdhkarCategory.Personalized, string.Empty)
     ];
     public SelectOption<AdhkarCategory> SelectedAdhkarCategory
     {
@@ -41,10 +46,12 @@ public sealed partial class MainViewModel
             _onPropertyChanged(nameof(AdhkarCategoryEnabled));
             _onPropertyChanged(nameof(AdhkarStartTime));
             _onPropertyChanged(nameof(AdhkarEndTime));
+            _onPropertyChanged(nameof(IsPersonalizedAdhkarSelected));
         }
     }
 
     private AdhkarCategorySettings SelectedAdhkarSchedule => _settings.TextAdhkar.Categories[SelectedAdhkarCategory.Value];
+    public bool IsPersonalizedAdhkarSelected => SelectedAdhkarCategory.Value == AdhkarCategory.Personalized;
     public IReadOnlyList<string> AdhkarTexts => SelectedAdhkarSchedule.Texts;
     public bool AdhkarCategoryEnabled
     {
@@ -71,27 +78,45 @@ public sealed partial class MainViewModel
     public bool IsMorningAdhkarExpanded
     {
         get => _isMorningAdhkarExpanded;
-        set => _setAdhkarExpanded(ref _isMorningAdhkarExpanded, value, nameof(MorningAdhkarReading));
+        set => _setBundledReadingExpanded(ref _isMorningAdhkarExpanded, ref _morningAdhkarReading, value, nameof(MorningAdhkarReading));
     }
     public bool IsEveningAdhkarExpanded
     {
         get => _isEveningAdhkarExpanded;
-        set => _setAdhkarExpanded(ref _isEveningAdhkarExpanded, value, nameof(EveningAdhkarReading));
+        set => _setBundledReadingExpanded(ref _isEveningAdhkarExpanded, ref _eveningAdhkarReading, value, nameof(EveningAdhkarReading));
     }
     public bool IsGeneralAdhkarExpanded
     {
         get => _isGeneralAdhkarExpanded;
-        set => _setAdhkarExpanded(ref _isGeneralAdhkarExpanded, value, nameof(GeneralAdhkarReading));
+        set => _setBundledReadingExpanded(ref _isGeneralAdhkarExpanded, ref _generalAdhkarReading, value, nameof(GeneralAdhkarReading));
     }
-    public string MorningAdhkarReading => IsMorningAdhkarExpanded ? _bundledReading(AdhkarCategory.Morning) : string.Empty;
-    public string EveningAdhkarReading => IsEveningAdhkarExpanded ? _bundledReading(AdhkarCategory.Evening) : string.Empty;
-    public string GeneralAdhkarReading => IsGeneralAdhkarExpanded ? _bundledReading(AdhkarCategory.General) : string.Empty;
+    public bool IsPersonalizedAdhkarExpanded
+    {
+        get => _isPersonalizedAdhkarExpanded;
+        set
+        {
+            if (_set(ref _isPersonalizedAdhkarExpanded, value)) _onPropertyChanged(nameof(PersonalizedAdhkarReadings));
+        }
+    }
+    public IReadOnlyList<string> PersonalizedAdhkarReadings => IsPersonalizedAdhkarExpanded
+        ? _settings.TextAdhkar.Categories[AdhkarCategory.Personalized].Texts : [];
+    public string MorningAdhkarReading => IsMorningAdhkarExpanded
+        ? _morningAdhkarReading ??= _bundledReading(AdhkarCategory.Morning) : string.Empty;
+    public string EveningAdhkarReading => IsEveningAdhkarExpanded
+        ? _eveningAdhkarReading ??= _bundledReading(AdhkarCategory.Evening) : string.Empty;
+    public string GeneralAdhkarReading => IsGeneralAdhkarExpanded
+        ? _generalAdhkarReading ??= _bundledReading(AdhkarCategory.General) : string.Empty;
 
-    private void _setAdhkarExpanded(ref bool expanded, bool value, string readingProperty,
+    private void _setBundledReadingExpanded(ref bool expanded, ref string? reading, bool value, string readingProperty,
         [System.Runtime.CompilerServices.CallerMemberName] string? property = null)
     {
+        if (!value) reading = null;
         if (_set(ref expanded, value, property)) _onPropertyChanged(readingProperty);
     }
+
+    // Keep formatted text only while its section is open and its translation is current.
+    private void _clearBundledReadings() =>
+        _morningAdhkarReading = _eveningAdhkarReading = _generalAdhkarReading = null;
 
     private string _bundledReading(AdhkarCategory category) =>
         string.Join("\n\n", _defaultAdhkar.GetTexts(_settings.Language, category, includeReadingDetails: true));
@@ -182,6 +207,7 @@ public sealed partial class MainViewModel
             ?? _defaultAdhkar.GetTexts(_settings.Language, SelectedAdhkarCategory.Value).FirstOrDefault();
         if (string.IsNullOrWhiteSpace(text)) return;
         _textAdhkarScheduler.Preview(text, _settings.TextAdhkar, now);
+        _nextReminderUtc = null;
         TextAdhkarChanged?.Invoke(this, text);
         _logger.LogDebug("Tested text Adhkar popup");
     }
@@ -190,6 +216,7 @@ public sealed partial class MainViewModel
     public void DismissTextAdhkar()
     {
         _textAdhkarScheduler.Dismiss(_settings.TextAdhkar, _timeProvider.GetUtcNow());
+        _nextReminderUtc = null;
         TextAdhkarChanged?.Invoke(this, null);
     }
 
@@ -200,6 +227,7 @@ public sealed partial class MainViewModel
         TextAdhkarChanged?.Invoke(this, null);
         _settingsService.Save(_settings);
         _onPropertyChanged(nameof(AdhkarTexts));
+        _onPropertyChanged(nameof(PersonalizedAdhkarReadings));
         _onPropertyChanged(nameof(SelectedAdhkarText));
         _onPropertyChanged(nameof(TextAdhkarEnabled));
         _onPropertyChanged(nameof(TextAdhkarDisplaySeconds));
@@ -221,6 +249,7 @@ public sealed partial class MainViewModel
 
     private void _invalidateAdhkarRotation()
     {
+        _nextReminderUtc = null;
         _adhkarMinute = -1;
         _activeAdhkarCategories = -1;
     }
@@ -235,7 +264,11 @@ public sealed partial class MainViewModel
         var active = 0;
         var schedules = _settings.TextAdhkar.Categories;
         foreach (var option in AdhkarCategories)
-            if (schedules[option.Value].IsActive(time)) active |= 1 << (int)option.Value;
+        {
+            var schedule = schedules[option.Value];
+            if (schedule.IsActive(time) && (option.Value != AdhkarCategory.Personalized || schedule.Texts.Count > 0))
+                active |= 1 << (int)option.Value;
+        }
         if (active == _activeAdhkarCategories) return _scheduledAdhkarTexts;
 
         // Rebuild only when an enabled window opens/closes or preferences change.
