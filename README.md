@@ -1,6 +1,8 @@
 # Athan Time
 
-[العربية](README.ar.md)
+[English](#english) · [العربية](#arabic)
+
+## English
 
 Athan Time is an offline desktop app for prayer times, Athan reminders, and
 Adhkar on Windows, macOS, and Linux. It works without an account and keeps
@@ -74,3 +76,33 @@ operating system and app architecture. Include these details when reporting a pr
 - [Product requirements](docs/REQUIREMENTS.md)
 - [Developer and AI-agent guide](AGENTS.md)
 - [Third-party notices and credits](THIRD-PARTY-NOTICES.md)
+
+<a name="arabic"></a>
+<div dir="rtl" lang="ar">
+<h2>العربية — أذان تايم</h2>
+<p>أذان تايم تطبيق مكتبي لمواقيت الصلاة والأذان والأذكار على ويندوز وماك ولينكس. يعمل دون اتصال أو حساب، ويحفظ إعداداتك على جهازك.</p>
+<p><a href="https://github.com/Cophla/AthanTime.Net/releases">تنزيل أذان تايم</a> · <a href="#english">English</a></p>
+
+<h3>ماذا يمكنك أن تفعل؟</h3>
+<ul>
+<li><strong>تابع مواقيت الصلاة.</strong> اعرض الصلوات الخمس ووقت الشروق واتجاه القبلة والعدّ التنازلي للصلاة التالية.</li>
+<li><strong>اضبط التنبيهات كما يناسبك.</strong> اختر تنبيهًا قبل الصلاة أو عند حلول وقتها أو بعده. استخدم تسجيلًا مرفقًا أو أضف تسجيلك الخاص.</li>
+<li><strong>اقرأ الأذكار واستمع إليها.</strong> اضبط مواعيد أذكار الصباح والمساء والأذكار العامة، وأضف أذكارك الشخصية. يمكنك اختيار لغة القراءة وترتيب تشغيل التسجيلات.</li>
+<li><strong>خذ استراحة للحركة.</strong> حدّد توقيت التذكيرات ولغتها، واكتب إرشاداتك الخاصة إن أردت.</li>
+<li><strong>خصّص التطبيق.</strong> اختر الوضع الفاتح أو الداكن، وفعّل التشغيل عند تسجيل الدخول، واحفظ نسخة احتياطية من إعداداتك.</li>
+</ul>
+<p>يتوفر التطبيق بثماني لغات. افتح «الإعدادات»، ثم «عام»، ثم «دليل الاستخدام» للخطوات المصوّرة. اضغط علامة الاستفهام بجوار أي إعداد للاطّلاع على شرح ومثال.</p>
+
+<h3>كيف تثبّت التطبيق؟</h3>
+<ul>
+<li><strong>ويندوز:</strong> اختر مُثبّت <code dir="ltr">Windows x64</code> أو فك ضغط النسخة المحمولة وشغّل التطبيق.</li>
+<li><strong>ماك 15 أو أحدث:</strong> اختر إصدار معالجك، سواء كان <code dir="ltr">Intel</code> أو <code dir="ltr">Apple Silicon</code>. افتح صورة القرص واسحب التطبيق إلى مجلد التطبيقات، أو استخدم النسخة المحمولة.</li>
+<li><strong>لينكس:</strong> اختر حزمة <code dir="ltr">DEB</code> المناسبة لمعالجك إذا كنت تستخدم أوبونتو أو دبيان. لاستخدام النسخة المحمولة، فك الضغط وشغّل <code dir="ltr">Launch-Athan-Time.sh</code>.</li>
+</ul>
+<p>تتضمّن التنزيلات العادية بيئة التشغيل. إذا اخترت حزمة تحمل اسم <code dir="ltr">Runtime-Not-Included</code>، اتّبع التعليمات المرفقة لتثبيت <code dir="ltr">.NET 11</code>.</p>
+<p>في أول تشغيل، تأكّد من المدينة المقترحة أو غيّرها. لتصل إليك التذكيرات، اترك التطبيق يعمل والجهاز مستيقظًا. قد تختلف المواقيت المحسوبة عن جدول مسجدك المحلي.</p>
+<p>هذا إصدار تجريبي. قد يعرض ويندوز أو ماك تحذيرًا عند تشغيل التنزيلات غير الموقّعة. راجع <a href="packaging/README.txt">دليل التثبيت</a> عند الحاجة.</p>
+
+<h3>الدعم</h3>
+<p>لمعرفة إصدار التطبيق ومعلومات النظام، افتح «الإعدادات»، ثم «عام»، ثم «حول». راسلنا على <a href="mailto:athantimedotnet@gmail.com" dir="ltr">athantimedotnet@gmail.com</a>.</p>
+</div>
