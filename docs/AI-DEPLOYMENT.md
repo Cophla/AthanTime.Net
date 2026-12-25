@@ -56,6 +56,13 @@ same notes file. It verifies and stages the existing packages without rebuilding
 
 ## Publish to GitHub (optional)
 
+After approval, run the workflow on `main` with **publish** enabled to verify
+and publish without downloading packages to your computer. The workflow uses
+the notes at `docs/RELEASE-NOTES-<version>.md`. With the switch off, it only
+builds, tests, and saves artifacts.
+
+### Publish from a local checkout
+
 Run the **Desktop release validation** workflow on the approved source. After
 all five jobs succeed, run `dotnet run tools/Deploy.cs -- collect <run-id>`
 from the matching local checkout. Collection verifies every package's source

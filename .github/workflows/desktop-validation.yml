@@ -3,6 +3,11 @@ name: Desktop release validation
 # Optional, manual build infrastructure only. The application remains offline.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified packages from this run
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -89,3 +94,34 @@ jobs:
           path: tests/AthanTime.Tests/bin/Release/**/ui-captures/*.png
           if-no-files-found: ignore
           retention-days: 7
+
+  publish:
+    if: inputs.publish && github.repository == 'Cophla/AthanTime.Net' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: athan-time-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: AthanTime-*
+          merge-multiple: true
+          path: artifacts/packages
+      - name: Verify and publish the approved release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          dotnet run tools/Deploy.cs -- publish "docs/RELEASE-NOTES-$version.md"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
