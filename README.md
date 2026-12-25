@@ -64,7 +64,7 @@ Built with C# 15, .NET 11, Avalonia for the desktop interface, and SQLite
 for offline city search and movement-break data. Building from source
 requires the .NET 11 SDK. [Build and packaging guide](docs/PACKAGING.md)
 
-## Support and project links
+## Support
 
 Use **Settings → General → Open logs folder** to find diagnostic files.
 On Windows, the folder is usually `%APPDATA%\AthanTime\logs`.
@@ -72,10 +72,7 @@ On Windows, the folder is usually `%APPDATA%\AthanTime\logs`.
 Open **Settings → General → About** to see the app version, .NET runtime,
 operating system and app architecture. Include these details when reporting a problem.
 
-- Email [athantimedotnet@gmail.com](mailto:athantimedotnet@gmail.com).
-- [Product requirements](docs/REQUIREMENTS.md)
-- [Developer and AI-agent guide](AGENTS.md)
-- [Third-party notices and credits](THIRD-PARTY-NOTICES.md)
+Email [athantimedotnet@gmail.com](mailto:athantimedotnet@gmail.com).
 
 <a name="arabic"></a>
 <div dir="rtl" lang="ar">
