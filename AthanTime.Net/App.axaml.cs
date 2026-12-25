@@ -63,6 +63,10 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // Avalonia's Win32 tray popup positions against monitor bounds, including the taskbar.
+            var trayPlacement = OperatingSystem.IsWindows()
+                ? Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) => _positionWindowsTrayMenu(window))
+                : null;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _activationLifetime ??= this.TryGetFeature<IActivatableLifetime>();
             if (_activationLifetime is not null) _activationLifetime.Activated += _onApplicationActivated;
@@ -82,6 +86,7 @@ public partial class App : Application
             desktop.Exit += (_, _) =>
             {
                 _exiting = true;
+                trayPlacement?.Dispose();
                 if (_activationLifetime is not null) _activationLifetime.Activated -= _onApplicationActivated;
                 _singleInstance?.StopActivationListener();
                 _trayIcon?.Dispose();
@@ -95,6 +100,21 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void _positionWindowsTrayMenu(Window window)
+    {
+        if (window.Name?.StartsWith("AvaloniaTrayPopupRoot_", StringComparison.Ordinal) != true) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!window.IsVisible) return;
+            var screen = window.Screens.ScreenFromPoint(window.Position) ?? window.Screens.ScreenFromWindow(window);
+            if (screen is null) return;
+            var frame = PixelSize.FromSize(window.FrameSize ?? window.ClientSize, window.DesktopScaling);
+            if (frame.Width <= 0 || frame.Height <= 0) return;
+            var position = WindowPositionService.ClampToWorkArea(window.Position, frame, screen.WorkingArea);
+            if (position != window.Position) window.Position = position;
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>Creates the native tray icon with pause and independent reminder controls.</summary>

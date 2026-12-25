@@ -12,6 +12,10 @@ namespace AthanTime.Net;
 /// <summary>A keyboard-accessible question mark with a localized, wrapping tooltip.</summary>
 public sealed class SettingHelp : Button
 {
+    // Keep the mark centered independently of platform font metrics.
+    private static readonly Geometry _questionMark = Geometry.Parse(
+        "M0,4 C0,1 2.5,0 5,0 C8,0 10,1.6 10,4.2 C10,6.6 8.4,7.7 6.8,8.7 C6,9.2 6,9.7 6,11 H4 C4,8.8 4.8,8 6,7.2 C7.2,6.4 8,5.8 8,4.2 C8,2.9 6.9,2 5,2 C3.4,2 2,2.7 2,4 Z M4,13 H6 V15 H4 Z");
+
     /// <summary>The localized explanation and example.</summary>
     public static readonly StyledProperty<string> ExplanationProperty =
         AvaloniaProperty.Register<SettingHelp, string>(nameof(Explanation), string.Empty);
@@ -25,7 +29,7 @@ public sealed class SettingHelp : Button
     public SettingHelp()
     {
         Classes.Add("setting-help");
-        Content = "?";
+        Content = new PathIcon { Data = _questionMark, Width = 8, Height = 12 };
         var text = new TextBlock { MaxWidth = 320, TextWrapping = TextWrapping.Wrap };
         text.Bind(TextBlock.TextProperty, new Binding(nameof(Explanation)) { Source = this });
         text.Bind(FlowDirectionProperty, new Binding(nameof(FlowDirection)) { Source = this });

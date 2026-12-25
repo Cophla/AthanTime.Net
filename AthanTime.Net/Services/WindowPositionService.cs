@@ -63,10 +63,13 @@ public sealed class WindowPositionService(ILogger<WindowPositionService> logger,
         {
             requested = area.CenterRect(new PixelRect(frame)).Position;
         }
-        // Keep the title bar reachable even if the window's minimum size exceeds the display.
-        return new PixelPoint(Math.Clamp(requested.X, area.X, Math.Max(area.X, area.Right - frame.Width)),
-            Math.Clamp(requested.Y, area.Y, Math.Max(area.Y, area.Bottom - frame.Height)));
+        return ClampToWorkArea(requested, frame, area);
     }
+
+    /// <summary>Fits a frame inside a known work area while keeping it near the requested point.</summary>
+    public static PixelPoint ClampToWorkArea(PixelPoint requested, PixelSize frame, PixelRect area) =>
+        new(Math.Clamp(requested.X, area.X, Math.Max(area.X, area.Right - frame.Width)),
+            Math.Clamp(requested.Y, area.Y, Math.Max(area.Y, area.Bottom - frame.Height)));
 
     /// <summary>Anchors a physical window frame inside the lower-right work-area edges.</summary>
     public static PixelPoint BottomRight(PixelRect workArea, PixelSize frame, int margin) =>

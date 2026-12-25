@@ -27,7 +27,12 @@ public sealed class SettingsGuideTests(UiTestHost ui, ViewModelHarness harness, 
             window.Show();
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            var pointer = help.TranslatePoint(new Point(help.Bounds.Width / 2, help.Bounds.Height / 2), window)!.Value;
+            var center = new Point(help.Bounds.Width / 2, help.Bounds.Height / 2);
+            var icon = Assert.IsType<PathIcon>(help.Content);
+            var iconCenter = icon.TranslatePoint(new Point(icon.Bounds.Width / 2, icon.Bounds.Height / 2), help)!.Value;
+            Assert.InRange(Math.Abs(iconCenter.X - center.X), 0, 0.5);
+            Assert.InRange(Math.Abs(iconCenter.Y - center.Y), 0, 0.5);
+            var pointer = help.TranslatePoint(center, window)!.Value;
             window.MouseMove(pointer);
             window.MouseDown(pointer, MouseButton.Left);
             window.MouseUp(pointer, MouseButton.Left);

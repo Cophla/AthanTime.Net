@@ -96,6 +96,10 @@ A completed build is not a completed desktop test.
 
 For Windows setup, verify automatic graceful exit from tray and playback before update, unchanged profile/login settings, visible interactive completion, silent no-launch, both scopes and alternate-admin UAC launch identity in Sandbox. Confirm cancelled/failed setup does not launch, legacy shutdown refusal retains Retry/Cancel, and missing shell/token gives a manual Start-menu fallback. On macOS/Linux verify the documented quit/replace/desktop-launch workflow.
 
+On Windows, right-click the tray icon with the main window visible and hidden.
+Check the menu stays clear of the taskbar on the primary and secondary displays,
+including mixed DPI and an auto-hidden taskbar.
+
 Before the next release, test clean per-user regional defaults (supported and
 unsupported UI language, differing region/zone, Windows-to-IANA mapping, aliases,
 UTC/unknown zones, 12/24-hour formats), review/confirm city in all eight languages

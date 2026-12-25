@@ -7,6 +7,21 @@ namespace AthanTime.Tests;
 /// <summary>Exercises device-local coordinate persistence and multi-monitor geometry without native desktop changes.</summary>
 public sealed class WindowPositionTests(ILogger<WindowPositionService> logger)
 {
+    /// <summary>Keeps tray menus near the click and clear of taskbars on different monitor edges.</summary>
+    [Theory]
+    [InlineData(0, 0, 1920, 1040, 1880, 1065, 1680, 720)]
+    [InlineData(-1860, 0, 1860, 1080, -1900, 400, -1860, 400)]
+    [InlineData(0, 48, 1920, 1032, 500, 20, 500, 48)]
+    public void TrayMenuStaysInsideTheHostingWorkArea(int x, int y, int width, int height,
+        int requestedX, int requestedY, int expectedX, int expectedY)
+    {
+        var workArea = new PixelRect(x, y, width, height);
+        var frame = new PixelSize(240, 320);
+        var position = WindowPositionService.ClampToWorkArea(new(requestedX, requestedY), frame, workArea);
+        Assert.Equal(new PixelPoint(expectedX, expectedY), position);
+        Assert.True(workArea.Contains(new PixelRect(position, frame)));
+    }
+
     /// <summary>The reported 150% monitor has only 672 logical work-area pixels before decorations.</summary>
     [Theory]
     [InlineData(0, 80)]

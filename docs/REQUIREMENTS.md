@@ -182,6 +182,8 @@ preserve existing published versions and binaries unless their exact change is c
   caveats and default audio provenance are in [audio help](AUDIO.md).
 - Desktop: tray prayer/countdown status, show/exit/play/stop/category controls and
   global pause 1–1440 minutes in app/tray. Pause stops current audio/text immediately.
+  Keep the Windows tray menu inside the work area of its display so it stays
+  clear of the taskbar.
   Close-to-tray is not exit; missing tray must leave the app accessible. Login startup
   is opt-in and current-user only on each OS.
   Login/Start minimized applies only at initial opening. Tray Show/click restores
