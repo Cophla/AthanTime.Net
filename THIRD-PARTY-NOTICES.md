@@ -21,6 +21,7 @@ is included under `licenses/`. It provides managed Ogg Vorbis decoding.
 
 Bundled offline audio (Ogg Vorbis):
 
+- `Assets/Audio/alhamdu-lillah.ogg` (الحمد لله) and `Assets/Audio/astaghfirullah.ogg` (أستغفر الله): original recordings by [ArabicAudios](https://commons.wikimedia.org/wiki/User:ArabicAudios), distributed under [CC BY-SA 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). The files were renamed and their audio is unmodified. [Alhamdulillah source](https://commons.wikimedia.org/wiki/File:Ar-%D8%A7%D9%84%D8%AD%D9%85%D8%AF_%D9%84%D9%84%D9%87.ogg) · [Astaghfirullah source](https://commons.wikimedia.org/wiki/File:Ar-%D8%A3%D8%B3%D8%AA%D8%BA%D9%81%D8%B1_%D8%A7%D9%84%D9%84%D9%87.ogg).
 - `Assets/Audio/adhan.ogg`: user-supplied `NasserAlqatamiAthan.ogg`, selected November 15, 2026. SHA-256 `34119FC6EA6ADA68E9ED20336C656533C27D097E1C4DF338E186C02F6EB952C7`.
 - `Assets/Audio/takbeer.ogg`: user-supplied `NasserAlqatamiAllahoAkbar.ogg`, selected November 15, 2026. SHA-256 `D31FFDC368003681DA302A3EE8ABBF89A2C9351F38F2C9CB3EF6A6653AC35A2F`.
 - Former bundled `alhamdulillah.ogg` (removed November 15, 2026): [Nl-alhamdulillah.ogg](https://commons.wikimedia.org/wiki/File:Nl-alhamdulillah.ogg), Marcel coenders, 2025, CC0 1.0; a short Dutch-speaker pronunciation of the Arabic phrase.

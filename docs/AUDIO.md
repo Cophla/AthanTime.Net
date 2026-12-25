@@ -43,18 +43,30 @@ silent. **Play** previews a file;
 Volume changes apply to the next playback. The tray can also play the bundled
 Athan or Takbeer immediately, or enable/disable each automatic audio category.
 
-Under **Adhkar recordings**, the bundled Nasser Alqatami Takbeer clip
-is included by default; add multiple custom Ogg Vorbis files if desired. One file plays each interval.
+Under **Adhkar recordings**, Takbeer, Alhamdulillah and Astaghfirullah are
+included automatically and enabled by default. Use **Add Ogg files** for custom
+recordings with unique filenames. Clear a filename’s checkbox to skip it during
+scheduled playback, or select a custom recording and confirm **Remove** to take
+it out of the playlist and delete its local copy. You can still preview a disabled recording. The same
+list is used across all interface and text Adhkar languages. When interval
+playback is enabled, one checked recording plays each interval.
 Sequential mode repeats the list; random mode chooses one entry per interval
 (repeats are possible). Move up changes the sequential order. Busy intervals
 are skipped, and prayer audio interrupts Adhkar. Editing the list or its interval
 restarts the wait. Language/theme changes do not restart it.
 
-Files are referenced, not copied. Moving/deleting a recording requires selecting
-it again. Missing files or audio-device failures are logged and shown in the UI.
-Only local, fully qualified .ogg paths are accepted; UNC/network URLs are rejected.
-Ogg Opus and MP3 are not supported. Old custom paths remain in settings but must be
-converted to Vorbis and reselected; the app never changes or deletes user recordings.
+Custom Adhkar files are copied to the current user's `AdhkarAudio` folder under the
+Athan Time profile. Use **Open Adhkar audio folder** to find it. Existing local
+Vorbis recordings are copied there on upgrade. A missing file is removed from the
+playlist at launch, when returning to the app, or when it is due to play. An
+access error keeps the entry and shows a message. Removal affects only the app's
+copy in `AdhkarAudio`. Original files and copies in the old `Adhkar` folder
+are kept. Uninstall and reset keep the recordings folder. Backups record paths
+and track switches. To restore on another device, open its Adhkar audio folder
+from Settings, copy the files into it, then import the JSON backup. The app
+matches its managed recordings by filename and restores their switches.
+Prayer recordings continue to reference their selected files. Only local
+.ogg Vorbis files are accepted; Ogg Opus and MP3 must be converted first.
 As with any desktop program, an OS-mounted remote folder can appear as a local path.
 
 ## Package choice and platform requirements
@@ -111,14 +123,17 @@ the existing audio status messages. The shared app clock manages text-test expir
 ## Text Adhkar
 
 Open **Settings > Audio & Adhkar > Text Adhkar**. Expand any bundled section to
-read its Arabic text and meaning at any time. Morning and evening include
+read it in your selected language at any time. Morning and evening include
 24 and 22 readings, respectively, from *Hisnul Muslim*. General has 10 readings,
 including selected everyday remembrances and supplications from the book.
-All readings have concise meanings in the eight app languages.
+Choose **Adhkar language** separately from the interface language. Arabic shows
+the original, and the other seven languages show their meanings. This choice
+applies to bundled readings in the library, scheduled reminders and previews.
+Personalized and other custom readings keep the text as entered.
 The expanded sections display the source citations. Each section formats
 its text on demand and releases it when collapsed.
 
-1. Turn on **Enable reading reminders** and choose a display duration and pause.
+1. Turn on **Enable reading reminders** and choose a minimum display time and pause.
 2. Choose an **Adhkar category**, turn on **Remind me in this category**, and
    choose a start and end time. Times use your selected city's clock.
 3. Repeat for any other categories you want to schedule. The Test button
@@ -145,16 +160,24 @@ The repetition number beside a reading is guidance. Reminders advance one readin
 at a time. Sources and Arabic variants are shown with the readings. See the
 [bundled catalog provenance](../THIRD-PARTY-NOTICES.md#bundled-adhkar).
 
-Enable reading reminders and choose a display duration (5–600 seconds, initially
+Enable reading reminders and choose a minimum display time (5–600 seconds, initially
 5) and a pause (1–1440 minutes). After the first pause:
 
-1. One text appears in a small, scrollable, non-activating window.
-2. It closes after the reading duration (or when dismissed early).
+1. One text appears near the lower-right corner of the main window's monitor.
+   When the main window is hidden or minimized, the reading appears on the
+   primary monitor. The window fits the reading, with scrolling for long text.
+2. A countdown shows when it will close. Select **Skip** to close it early.
 3. A full pause follows, then the next entry appears. The list wraps.
 
-The highlight moves one word at a time. The default pace gives each word one
-second. Change the pace in Settings > General and set the popup duration for
-the length of the reading.
+The highlight moves one word at a time, at about 90 words per minute by default.
+Adjust the pace in **Settings > General**. The popup uses your selected pace
+and word count to estimate how long the reading takes. If the minimum display
+time is longer, the popup stays open for that longer duration.
+
+With diagnostic logging enabled, the log records when a reading is shown,
+when its countdown ends, and whether it was dismissed or interrupted by a
+prayer reminder. It also records the popup's monitor choice and display scale,
+without recording the reading or screen coordinates.
 
 Disable or edit settings to close any current reading and restart the cycle.
 Sleep/resume never queues missed windows. Prayer reminders dismiss the reading

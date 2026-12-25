@@ -26,6 +26,8 @@ public sealed partial class MainViewModel
             _settings.NotifyAboutUpdates = value;
             if (!value && _automaticUpdateRequest) _updateRequest?.Cancel();
             _settingsService.Save(_settings);
+            if (_settingsService.StatusKey != "SettingsSaveFailed")
+                _logger.LogInformation("Automatic update checks {State}", value ? "enabled" : "disabled");
             _onPropertyChanged();
         }
     }
@@ -61,6 +63,8 @@ public sealed partial class MainViewModel
             _settingsService.Save(_settings);
             var release = await _releaseChecker.FindNewerAsync(App.ReleaseVersion, request.Token);
             if (_disposed || request.IsCancellationRequested) return;
+            _logger.LogDebug("Completed {Mode} update check; update available: {UpdateAvailable}",
+                automatic ? "automatic" : "manual", release is not null);
             _setUpdateStatus(release is null ? "NoUpdateAvailable" : "", release);
             if (release is null || !ReleaseChecker.IsNewerThan(release.Version, _settings.LastNotifiedUpdateVersion)) return;
             _settings.LastNotifiedUpdateVersion = release.Version;
@@ -71,7 +75,8 @@ public sealed partial class MainViewModel
         catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException
             or InvalidOperationException or OperationCanceledException)
         {
-            _logger.LogDebug("GitHub release check could not complete: {ErrorType}", exception.GetType().Name);
+            _logger.LogDebug("{Mode} update check could not complete: {ErrorType}",
+                automatic ? "Automatic" : "Manual", exception.GetType().Name);
             if (!_disposed) _setUpdateStatus("UpdateCheckUnavailable");
         }
         finally

@@ -45,6 +45,18 @@ public sealed class WindowPositionTests(ILogger<WindowPositionService> logger)
         Assert.True(area.Contains(new PixelRect(fit.Position, frame)));
     }
 
+    [Theory]
+    [InlineData(0, 40, 1920, 1000, 816, 480, 40, 1064, 520)]
+    [InlineData(-1920, -1080, 1800, 1040, 624, 425, 30, -774, -495)]
+    [InlineData(640, 80, 400, 260, 399, 259, 20, 640, 80)]
+    public void ReminderBottomRightKeepsTheFullFrameInsideTheWorkArea(
+        int x, int y, int width, int height, int frameWidth, int frameHeight, int margin, int expectedX, int expectedY)
+    {
+        var position = WindowPositionService.BottomRight(new PixelRect(x, y, width, height),
+            new PixelSize(frameWidth, frameHeight), margin);
+        Assert.Equal(new PixelPoint(expectedX, expectedY), position);
+    }
+
     [Fact]
     public void SmallScreensTemporarilyLowerMinimumsAndLargerScreensRestoreThem()
     {

@@ -36,7 +36,7 @@ public sealed class PrayerConventionRepository : IPrayerConventionRepository
                 item.CountryCodes.Contains(location.CountryCode, StringComparer.OrdinalIgnoreCase))
             ?? _data.Default;
 
-        _logger.LogDebug("Resolved convention {ConventionId} for {LocationId}", rule.Id, location.Id);
+        _logger.LogDebug("Resolved prayer convention {ConventionId}", rule.Id);
         return new PrayerConvention(rule.Id, CalculationMethod.Find(rule.MethodId).Id,
             rule.AsrJuristic, rule.HighLatitudeRule, rule.Reference);
     }

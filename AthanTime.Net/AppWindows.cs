@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using AthanTime.Net.Models;
 using AthanTime.Net.Services;
 using AthanTime.Net.ViewModels;
+using Microsoft.Extensions.Logging;
 
 namespace AthanTime.Net;
 
@@ -209,29 +210,57 @@ public sealed class MovementBreakWindow : AppWindow
 public sealed class TextAdhkarWindow : AppWindow
 {
     /// <summary>Builds a scrollable reading view with live UI language/theme bindings.</summary>
-    public TextAdhkarWindow(MainViewModel viewModel, string text) : base(viewModel)
+    public TextAdhkarWindow(MainViewModel viewModel, string text, Window? mainWindow = null, ILogger? logger = null) : base(viewModel)
     {
         Width = 400;
-        Height = 280;
+        SizeToContent = SizeToContent.Height;
         MinWidth = 280;
-        MinHeight = 220;
+        MinHeight = 130;
+        MaxHeight = 640;
+        var hostScreen = mainWindow is { IsVisible: true, WindowState: not WindowState.Minimized }
+            ? Screens.ScreenFromWindow(mainWindow) : null;
+        if ((hostScreen ?? Screens.Primary) is { } screen)
+        {
+            var area = screen.WorkingArea;
+            var scale = hostScreen is not null && mainWindow is not null ? mainWindow.DesktopScaling : DesktopScaling;
+            Width = Math.Min(Width, Math.Max(1, area.Width / scale - 40));
+            MinWidth = Math.Min(MinWidth, Width);
+            MaxHeight = Math.Min(MaxHeight, Math.Max(1, area.Height / scale - 80));
+            MinHeight = Math.Min(MinHeight, MaxHeight);
+            // Start on the correct monitor so its scale is applied before the first layout.
+            Position = WindowPositionService.BottomRight(area, PixelSize.FromSize(new Size(Width, MaxHeight), scale),
+                (int)Math.Ceiling(20 * scale));
+            Opened += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                if (!IsVisible) return;
+                var actualScale = DesktopScaling;
+                var frame = PixelSize.FromSize(FrameSize ?? ClientSize, actualScale);
+                Position = WindowPositionService.BottomRight(area, frame, (int)Math.Ceiling(20 * actualScale));
+                logger?.LogDebug("Placed text Adhkar popup on {Monitor} at desktop scale {Scale}",
+                    hostScreen is null ? "primary monitor" : "main window monitor", actualScale);
+            }, DispatcherPriority.Loaded);
+        }
         ShowActivated = false;
         ShowInTaskbar = false;
         Topmost = true;
         this.Bind(TitleProperty, new Binding("[TextAdhkar]"));
-        var dismiss = new Button { HorizontalAlignment = HorizontalAlignment.Right };
-        dismiss.Bind(ContentControl.ContentProperty, new Binding(nameof(viewModel.OkLabel)));
+        var dismiss = new Button { Name = "SkipAdhkarButton", HorizontalAlignment = HorizontalAlignment.Right };
+        dismiss.Bind(ContentControl.ContentProperty, new Binding("[SkipAdhkar]"));
         dismiss.Click += (_, _) => Close();
+        var closesIn = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        closesIn.Bind(TextBlock.TextProperty, new Binding("[AdhkarClosesIn]"));
+        var countdown = new TextBlock { Name = "AdhkarCountdown", VerticalAlignment = VerticalAlignment.Center,
+            FlowDirection = FlowDirection.LeftToRight };
+        countdown.Bind(TextBlock.TextProperty, new Binding(nameof(viewModel.AdhkarCountdown)));
+        var actions = new Grid { ColumnDefinitions = ColumnDefinitions.Parse("*,Auto,Auto"), ColumnSpacing = 8 };
+        actions.Children.Add(closesIn);
+        Grid.SetColumn(countdown, 1);
+        actions.Children.Add(countdown);
+        Grid.SetColumn(dismiss, 2);
+        actions.Children.Add(dismiss);
         var reading = new ReadingHighlight(this, text, 24, "AdhkarReadingText", viewModel.ReadingHighlightSpeed)
             { VerticalAlignment = VerticalAlignment.Center };
-        _SetReadingBody(reading, dismiss, spacing: 12);
-        Opened += (_, _) =>
-        {
-            if (Screens.Primary is not { } screen) return;
-            var area = screen.WorkingArea;
-            Position = new PixelPoint(area.Right - (int)((Width + 20) * screen.Scaling),
-                area.Bottom - (int)((Height + 20) * screen.Scaling));
-        };
+        _SetReadingBody(reading, actions, spacing: 12);
     }
 
     /// <summary>Chooses paragraph direction from its first letter, independent of the UI language.</summary>
@@ -251,8 +280,7 @@ internal sealed class ReadingHighlight : SelectableTextBlock
 
     public ReadingHighlight(Window window, string text, double size, string name, int speed)
     {
-        // The default pace gives each word one full second.
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds((double)AppSettings.DefaultReadingHighlightSpeed / speed) };
+        _timer = new DispatcherTimer { Interval = ReadingPace.WordInterval(speed) };
         Text = text;
         Name = name;
         FontSize = size;
@@ -266,27 +294,22 @@ internal sealed class ReadingHighlight : SelectableTextBlock
         window.Opened += (_, _) =>
         {
             _timer.Start();
-            Advance();
+            _advance();
         };
         window.Closed += (_, _) => _timer.Stop();
-        _timer.Tick += (_, _) => Advance();
+        _timer.Tick += (_, _) => _advance();
     }
 
-    private void Advance()
+    private void _advance()
     {
         var text = Text!;
-        while (_nextWordStart < text.Length && char.IsWhiteSpace(text[_nextWordStart]))
-            _nextWordStart++;
-        if (_nextWordStart == text.Length)
+        if (!ReadingPace.TryReadWord(text, ref _nextWordStart, out var start))
         {
             ClearSelection();
             _timer.Stop();
             return;
         }
 
-        var start = _nextWordStart;
-        while (_nextWordStart < text.Length && !char.IsWhiteSpace(text[_nextWordStart]))
-            _nextWordStart++;
         SelectionStart = start;
         SelectionEnd = _nextWordStart;
     }

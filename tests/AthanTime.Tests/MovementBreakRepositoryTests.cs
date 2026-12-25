@@ -102,17 +102,22 @@ public sealed class MovementBreakRepositoryTests : IDisposable
             """);
 
         // Debug launches can share the same profile and open it concurrently.
-        var snapshots = await Task.WhenAll(Task.Run(Store.Load), Task.Run(Store.Load));
+        var logger = new RecordingLogger<MovementBreakRepository>();
+        var repository = new MovementBreakRepository(DatabasePath, SeedPath, logger);
+        var snapshots = await Task.WhenAll(Task.Run(repository.Load), Task.Run(repository.Load));
         foreach (var loaded in snapshots)
         {
             Assert.True(loaded.Enabled);
             Assert.Equal(19, loaded.IntervalMinutes);
             Assert.Equal(41, loaded.DisplaySeconds);
+            Assert.Null(loaded.Language);
             var practice = Assert.Single(loaded.Practices);
             Assert.Equal(new[] { "fr", "ar" }, practice.Texts.Keys);
             Assert.Equal("Texte original", practice.GetText("de"));
         }
         Assert.Equal(1L, _scalar("SELECT count(*) FROM pragma_table_info('movement_texts') WHERE name='position'"));
+        Assert.Equal(2L, _scalar("PRAGMA user_version"));
+        Assert.Equal("Upgraded movement reminder database to schema version 2", Assert.Single(logger.Entries).Message);
 
         Store.Save(snapshots[0]);
         Assert.Equal("Texte original", Store.Load().Practices.Single().GetText("de"));
@@ -124,7 +129,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
         Store.Load();
         var preferences = new MovementBreakPreferences
         {
-            Enabled = true, IntervalMinutes = 15, DisplaySeconds = 45,
+            Enabled = true, IntervalMinutes = 15, DisplaySeconds = 45, Language = "AR",
             Practices = [new("user-1", new Dictionary<string, string> { ["AR"] = "نص جديد", ["en"] = "Custom line\n'; DROP TABLE movement_settings; --" })]
         };
         Store.Save(preferences);
@@ -134,6 +139,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
         Assert.True(loaded.Enabled);
         Assert.Equal(15, loaded.IntervalMinutes);
         Assert.Equal(45, loaded.DisplaySeconds);
+        Assert.Equal("ar", loaded.Language);
         Assert.Equal("نص جديد", Assert.Single(loaded.Practices).GetText("ar"));
         Assert.Equal(preferences.Practices[0].GetText("en"), loaded.Practices[0].GetText("unknown"));
         loaded.Practices.Clear();
@@ -292,6 +298,7 @@ public sealed class MovementBreakRepositoryTests : IDisposable
             Enabled = true,
             IntervalMinutes = 47,
             DisplaySeconds = 85,
+            Language = "de",
             Practices =
             [
                 new("custom-one", new Dictionary<string, string> { ["fr"] = "Texte original", ["ar"] = "النص العربي" }),
@@ -307,12 +314,14 @@ public sealed class MovementBreakRepositoryTests : IDisposable
         Assert.True(staged.Enabled);
         Assert.Equal(47, staged.IntervalMinutes);
         Assert.Equal(85, staged.DisplaySeconds);
+        Assert.Equal("de", staged.Language);
         Assert.Equal(new[] { "custom-one", "custom-two" }, staged.Practices.Select(item => item.Id));
         Assert.Equal(new[] { "fr", "ar" }, staged.Practices[0].Texts.Keys);
         Assert.Equal("Texte original", staged.Practices[0].GetText("de"));
 
         Store.Save(staged);
         var restarted = Store.Load();
+        Assert.Equal("de", restarted.Language);
         Assert.Equal("Texte original", restarted.Practices[0].GetText("de"));
         Assert.Equal(new[] { "fr", "ar" }, restarted.Practices[0].Texts.Keys);
     }

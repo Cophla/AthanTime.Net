@@ -21,6 +21,7 @@ public sealed class PublishPayloadTests
             var files = new[]
             {
                 "Assets/Audio/adhan.ogg", "Assets/Audio/takbeer.ogg",
+                "Assets/Audio/alhamdu-lillah.ogg", "Assets/Audio/astaghfirullah.ogg", "licenses/ATHAN-THIRD-PARTY-NOTICES.md",
                 "NVorbis.dll", "SoundFlow.dll", "licenses/SOUNDFLOW-LICENSE.md", "licenses/SOUNDFLOW-THIRD-PARTY-NOTICES.txt",
                 "Adhan.dll", "licenses/ADHAN-LICENSE.txt",
                 "Data/locations.db", "Data/desktop-control.json", "Data/movement-breaks.json", "Microsoft.Data.Sqlite.dll",
@@ -40,7 +41,8 @@ public sealed class PublishPayloadTests
             {
                 $"{prefix}coreclr{suffix}", $"{prefix}hostfxr{suffix}", $"{prefix}e_sqlite3{suffix}",
                 $"libSkiaSharp{suffix}", $"libHarfBuzzSharp{suffix}", "licenses/SOUNDFLOW-THIRD-PARTY-NOTICES.txt",
-                "licenses/ADHAN-LICENSE.txt",
+                "licenses/ADHAN-LICENSE.txt", "licenses/ATHAN-THIRD-PARTY-NOTICES.md",
+                "Assets/Audio/alhamdu-lillah.ogg", "Assets/Audio/astaghfirullah.ogg",
                 "Data/desktop-control.json", "Data/movement-breaks.json", "README.txt"
             })
             {

@@ -8,6 +8,10 @@ namespace AthanTime.Net.ViewModels;
 public sealed partial class MainViewModel
 {
     private readonly TextAdhkarScheduler _textAdhkarScheduler;
+    private int _adhkarSecondsRemaining;
+
+    /// <summary>Displays the time until the current Adhkar popup closes.</summary>
+    public string AdhkarCountdown => $"{_adhkarSecondsRemaining / 60}:{_adhkarSecondsRemaining % 60:00}";
     private string _adhkarTextDraft = string.Empty;
     private string? _selectedAdhkarText;
     private SelectOption<AdhkarCategory>? _selectedAdhkarCategory;
@@ -107,6 +111,29 @@ public sealed partial class MainViewModel
     public string GeneralAdhkarReading => IsGeneralAdhkarExpanded
         ? _generalAdhkarReading ??= _bundledReading(AdhkarCategory.General) : string.Empty;
 
+    /// <summary>Selects the language of bundled readings without changing the interface language.</summary>
+    public LanguageOption SelectedAdhkarLanguage
+    {
+        get => Languages.FirstOrDefault(language => language.Code.Equals(_settings.TextAdhkar.Language,
+            StringComparison.OrdinalIgnoreCase)) ?? SelectedLanguage;
+        set
+        {
+            if (value is null || !Languages.Contains(value) || value.Code == _settings.TextAdhkar.Language) return;
+            _settings.TextAdhkar.Language = value.Code;
+            _clearBundledReadings();
+            _saveTextAdhkar(languageChanged: true);
+            _onPropertyChanged(nameof(SelectedAdhkarLanguage));
+            _onPropertyChanged(nameof(AdhkarReadingFlowDirection));
+            _onPropertyChanged(nameof(MorningAdhkarReading));
+            _onPropertyChanged(nameof(EveningAdhkarReading));
+            _onPropertyChanged(nameof(GeneralAdhkarReading));
+        }
+    }
+
+    /// <summary>Uses the bundled reading language for direction in the library.</summary>
+    public Avalonia.Media.FlowDirection AdhkarReadingFlowDirection => SelectedAdhkarLanguage.Code is "ar" or "ur"
+        ? Avalonia.Media.FlowDirection.RightToLeft : Avalonia.Media.FlowDirection.LeftToRight;
+
     private void _setBundledReadingExpanded(ref bool expanded, ref string? reading, bool value, string readingProperty,
         [System.Runtime.CompilerServices.CallerMemberName] string? property = null)
     {
@@ -119,7 +146,7 @@ public sealed partial class MainViewModel
         _morningAdhkarReading = _eveningAdhkarReading = _generalAdhkarReading = null;
 
     private string _bundledReading(AdhkarCategory category) =>
-        string.Join("\n\n", _defaultAdhkar.GetTexts(_settings.Language, category, includeReadingDetails: true));
+        string.Join("\n\n", _defaultAdhkar.GetTexts(SelectedAdhkarLanguage.Code, category, includeReadingDetails: true));
     public string AdhkarTextDraft { get => _adhkarTextDraft; set => _set(ref _adhkarTextDraft, value); }
     public string? SelectedAdhkarText
     {
@@ -204,27 +231,49 @@ public sealed partial class MainViewModel
     {
         var now = _timeProvider.GetUtcNow();
         var text = SelectedAdhkarText ?? AdhkarTexts.FirstOrDefault()
-            ?? _defaultAdhkar.GetTexts(_settings.Language, SelectedAdhkarCategory.Value).FirstOrDefault();
+            ?? _defaultAdhkar.GetTexts(SelectedAdhkarLanguage.Code, SelectedAdhkarCategory.Value).FirstOrDefault();
         if (string.IsNullOrWhiteSpace(text)) return;
-        _textAdhkarScheduler.Preview(text, _settings.TextAdhkar, now);
+        _textAdhkarScheduler.Preview(text, _settings.TextAdhkar, now, ReadingHighlightSpeed);
         _nextReminderUtc = null;
-        TextAdhkarChanged?.Invoke(this, text);
-        _logger.LogDebug("Tested text Adhkar popup");
+        _notifyTextAdhkarChanged(now);
     }
 
     /// <summary>Dismisses a reading early and waits the configured pause before continuing.</summary>
-    public void DismissTextAdhkar()
+    public void DismissTextAdhkar(bool interruptedByPrayer = false)
     {
-        _textAdhkarScheduler.Dismiss(_settings.TextAdhkar, _timeProvider.GetUtcNow());
+        var now = _timeProvider.GetUtcNow();
+        if (_textAdhkarScheduler.CurrentText is not null)
+            _logger.LogDebug("Closed text Adhkar reminder early ({Reason})",
+                interruptedByPrayer ? "prayer reminder" : "dismissed");
+        _textAdhkarScheduler.Dismiss(_settings.TextAdhkar, now);
         _nextReminderUtc = null;
-        TextAdhkarChanged?.Invoke(this, null);
+        _notifyTextAdhkarChanged(now);
     }
 
-    private void _saveTextAdhkar()
+    private void _notifyTextAdhkarChanged(DateTimeOffset now)
+    {
+        _refreshAdhkarCountdown(now);
+        if (_textAdhkarScheduler.HideAt is { } deadline)
+            _logger.LogDebug("Showing text Adhkar {Mode} for {DisplaySeconds} seconds",
+                _textAdhkarScheduler.IsPreview ? "preview" : "reminder", (deadline - now).TotalSeconds);
+        TextAdhkarChanged?.Invoke(this, _textAdhkarScheduler.CurrentText);
+    }
+
+    private void _refreshAdhkarCountdown(DateTimeOffset now)
+    {
+        var seconds = _textAdhkarScheduler.HideAt is { } deadline
+            ? Math.Max(0, (int)Math.Ceiling((deadline - now).TotalSeconds))
+            : 0;
+        if (_adhkarSecondsRemaining == seconds) return;
+        _adhkarSecondsRemaining = seconds;
+        _onPropertyChanged(nameof(AdhkarCountdown));
+    }
+
+    private void _saveTextAdhkar(bool languageChanged = false)
     {
         _invalidateAdhkarRotation();
         _textAdhkarScheduler.Reset();
-        TextAdhkarChanged?.Invoke(this, null);
+        _notifyTextAdhkarChanged(_timeProvider.GetUtcNow());
         _settingsService.Save(_settings);
         _onPropertyChanged(nameof(AdhkarTexts));
         _onPropertyChanged(nameof(PersonalizedAdhkarReadings));
@@ -232,7 +281,9 @@ public sealed partial class MainViewModel
         _onPropertyChanged(nameof(TextAdhkarEnabled));
         _onPropertyChanged(nameof(TextAdhkarDisplaySeconds));
         _onPropertyChanged(nameof(TextAdhkarPauseMinutes));
-        _logger.LogDebug("Saved text Adhkar preferences");
+        if (_settingsService.StatusKey == "SettingsSaveFailed") return;
+        if (languageChanged) _logger.LogInformation("Saved text Adhkar language {Language}", _settings.TextAdhkar.Language);
+        else _logger.LogDebug("Saved text Adhkar preferences");
     }
 
     private void _saveAdhkarTime(TimeSpan? value, bool isStart)
@@ -281,7 +332,7 @@ public sealed partial class MainViewModel
             var category = option.Value;
             if ((active & (1 << (int)category)) == 0) continue;
             var custom = schedules[category].Texts;
-            foreach (var text in custom.Count > 0 ? custom : _defaultAdhkar.GetTexts(_settings.Language, category))
+            foreach (var text in custom.Count > 0 ? custom : _defaultAdhkar.GetTexts(SelectedAdhkarLanguage.Code, category))
                 if (seen.Add(text)) texts.Add(text);
         }
         return _scheduledAdhkarTexts = texts;

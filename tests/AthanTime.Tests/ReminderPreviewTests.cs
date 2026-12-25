@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AthanTime.Net.Services;
 using AthanTime.Net.ViewModels;
 
@@ -56,7 +57,7 @@ public sealed class ReminderPreviewTests(UiTestHost ui, ViewModelHarness harness
     });
 
     [Fact]
-    public Task RecordingTestUsesSelectionPlaylistAndBundledFallbackWithoutSaving() => ui.RunAsync(async () =>
+    public Task RecordingTestUsesSelectionOrFirstEnabledRecordingWithoutSaving() => ui.RunAsync(async () =>
     {
         using var vm = harness.Create();
         var first = Path.Combine(Path.GetTempPath(), "first-test.ogg");
@@ -67,9 +68,9 @@ public sealed class ReminderPreviewTests(UiTestHost ui, ViewModelHarness harness
         await vm.TestAdhkarAudioAsync();
         vm.SelectedAdhkarFile = null;
         await vm.TestAdhkarAudioAsync();
-        harness.Settings.Value.Adhkar.AudioFiles.Clear();
+        harness.Settings.Value.Adhkar.DisabledAudioFiles.UnionWith([first, selected]);
         await vm.TestAdhkarAudioAsync();
-        Assert.Equal(new[] { selected, first, BundledAudio.Takbeer }, harness.Audio.Played);
+        Assert.Equal(new[] { selected, first }, harness.Audio.Played);
         Assert.Equal(saves, harness.Settings.Saves);
         Assert.False(vm.AdhkarEnabled);
     });
@@ -171,6 +172,17 @@ public sealed class ReminderPreviewTests(UiTestHost ui, ViewModelHarness harness
             Assert.Equal(1, alerts);
             Assert.Contains(BundledAudio.Takbeer, harness.Audio.Played);
             Assert.False(string.IsNullOrWhiteSpace(reading));
+            window.FindControl<TabControl>("AudioPages")!.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var playlist = window.FindControl<ListBox>("AdhkarSelector")!;
+            playlist.SelectedIndex = 0;
+            Assert.Equal("bundled:takbeer", vm.SelectedAdhkarFile);
+            var enabled = Assert.Single(playlist.GetVisualDescendants().OfType<CheckBox>(), box =>
+                Equals(box.Content, null) && Avalonia.Automation.AutomationProperties.GetName(box) == "takbeer.ogg");
+            Assert.True(enabled.IsChecked);
+            enabled.SetCurrentValue(CheckBox.IsCheckedProperty, false);
+            Assert.Contains("bundled:takbeer", harness.Settings.Value.Adhkar.DisabledAudioFiles);
             vm.DismissTextAdhkar();
             Assert.Null(reading);
         }

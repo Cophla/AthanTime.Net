@@ -36,9 +36,9 @@ public sealed class TimeZoneService(IDateTimeZoneProvider provider, ILogger<Time
     public string? GetSystemZoneId()
     {
         try { return _provider.GetSystemDefault().Id; }
-        catch (DateTimeZoneNotFoundException exception)
+        catch (DateTimeZoneNotFoundException)
         {
-            _logger.LogWarning(exception, "OS time zone could not be mapped to TZDB");
+            _logger.LogWarning("OS time zone could not be mapped to the bundled TZDB");
             return null;
         }
     }
@@ -47,7 +47,7 @@ public sealed class TimeZoneService(IDateTimeZoneProvider provider, ILogger<Time
     public DateTimeZone Find(string id)
     {
         if (_ids.TryGetValue(id, out var canonical)) return _provider[canonical];
-        _logger.LogWarning("Time zone {TimeZoneId} is missing from {Version}; UTC is used", id, Version);
+        _logger.LogWarning("Saved time zone is missing from {Version}; UTC is used", Version);
         return DateTimeZone.Utc;
     }
 

@@ -45,8 +45,9 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
     {
         var requests = 0;
         const string response = """[{"tag_name":"v3.0.0","draft":false,"prerelease":false}]""";
+        var diagnostics = new RecordingLogger<MainViewModel>();
         using var checker = _createChecker((_, _) => { requests++; return _respond(response); });
-        using (var vm = harness.Create(releaseChecker: checker))
+        using (var vm = harness.Create(releaseChecker: checker, viewLogger: diagnostics))
         {
             var notice = new TaskCompletionSource<PublishedUpdate>(TaskCreationOptions.RunContinuationsAsynchronously);
             vm.NewReleaseAvailable += (_, release) => notice.TrySetResult(release);
@@ -62,6 +63,8 @@ public sealed class ReleaseCheckerTests(UiTestHost ui, ViewModelHarness harness)
             Assert.Equal(harness.Clock.Now, harness.Settings.Value.LastUpdateCheckUtc);
             Assert.Equal("3.0.0", harness.Settings.Value.LastNotifiedUpdateVersion);
             Assert.Equal(1, requests);
+            Assert.Single(diagnostics.Entries, entry =>
+                entry.Message == "Completed automatic update check; update available: True");
         }
 
         using var restarted = harness.Create(releaseChecker: checker);

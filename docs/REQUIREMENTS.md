@@ -73,6 +73,11 @@ preserve existing published versions and binaries unless their exact change is c
   Center the city search placeholder and typed text vertically with space on both sides.
   Action buttons share the main window's green palette, rounded bordered shape,
   readable labels and hover/pressed/disabled states, with visible keyboard focus.
+- Settings have question-mark tooltips that open on hover, click, or keyboard
+  activation, with localized
+  explanations and examples. Settings → General opens an offline user guide
+  with localized section benefits, individual setting explanations, steps,
+  and app screenshots for everyday tasks.
 - Public links: use https://github.com/Cophla/AthanTime.Net for the project and https://github.com/Cophla/AthanTime.Net/releases for downloads, including betas. General settings opens these through the OS browser on explicit user action. About provides a concise localized feature summary and explicitly clickable, visibly underlined project/download URLs. About renders the version in a separate LTR block so RTL text cannot reorder it. About, support drafts and package metadata carry the same approved links.
 - Release identity: `Directory.Build.props` owns the semantic version. Current
   source preparation is **1.0.2-beta.17**. Beta builds show a translated Beta label in the
@@ -141,13 +146,26 @@ preserve existing published versions and binaries unless their exact change is c
   Tests preserve saved switches and prayer delivery history. Reading tests do not
   advance automatic rotation and dismissal starts a full pause. Reuse the existing
   audio adapter, themed popups and app clock on Windows/macOS/Linux.
-- Adhkar audio: multiple local recordings, sequential or random (repeats allowed),
+- Adhkar audio: one playlist for bundled Takbeer, Alhamdulillah and Astaghfirullah
+  and custom local recordings, independent of language. Show full, case-insensitively
+  unique filenames, keep built-in tracks in the list, and allow removing custom
+  tracks. Include missing built-in tracks on load. Each track is enabled by
+  default and has a saved switch for scheduled playback. Keep custom Adhkar
+  copies in the per-user `AdhkarAudio` folder and let users open it from Settings.
+  Confirm before deleting a custom copy, and remove its playlist entry only
+  after the copy is deleted or confirmed absent.
+  Remove confirmed missing tracks and retain entries when access fails.
+  Never overwrite or delete recordings during import, reset, or uninstall.
+  Playback is sequential or random (repeats allowed),
   intervals 1–1440 minutes. Prayer audio takes priority; busy/missed intervals are
   skipped, never queued. Keep decoding streamed and release idle audio resources.
 - Text Adhkar: read morning, evening, and general Adhkar from *Hisnul Muslim*
   on demand in Settings > Audio & Adhkar > Text Adhkar. General includes selected
   supplications and remembrances suitable throughout the day. Readings
-  show sourced Arabic and concise meanings in all eight languages. Each category can be enabled and scheduled independently
+  show the original Arabic or the selected language's meaning, one at a time.
+  The Adhkar language can be set separately from the interface language and
+  is included in settings backups. Custom readings retain their original text.
+  Each category can be enabled and scheduled independently
   using daily times in the selected city's clock. Equal times cover all day and
   an earlier end continues past midnight. Historical Travel settings carry forward
   as inactive data in profiles and backups. Merge eligible
@@ -225,18 +243,25 @@ preserve existing published versions and binaries unless their exact change is c
   activation separate; reopening must not apply settings or dispatch reminders.
   Tray, title-bar and taskbar icons use size-appropriate versions of the same green
   crescent/minaret motif; tiny details must not fragment at small display sizes.
-- Diagnostics/support: optional per-user `AthanTime/Logs`; disabling logging closes
+- Diagnostics/support: optional per-user `AthanTime/logs`. **Settings > General >
+  Open logs folder** opens the existing folder in the system file manager. On
+  Windows the usual path is `%APPDATA%\AthanTime\logs`. Disabling logging closes
   the sink and deletes only app-owned logs and their cleanup marker. Remove the directory only when empty.
   Log directory failures leave the app usable and show a localized message in
   General. Export includes only app-owned log files and skips linked files.
+  Preserve access to earlier uppercase `Logs` output through export and cleanup.
   Operation outcomes and failures go through the same setting-controlled sink
-  on all supported desktops. No routine event records raw searches, custom text
-  or user paths. Exception details may contain local information.
+  on all supported desktops. Routine events omit raw searches, custom text,
+  location identifiers, screen coordinates, and user paths. For handled
+  user-data and device failures, log the operation and error type instead of
+  raw exception text. Unexpected fatal diagnostics may contain local information.
   General controls the cleanup interval (0–30 days) and log retention (1–365 days).
   Both default to seven days. Zero disables automatic deletion. The first check runs
   with logging enabled and later checks resume from the last recorded UTC run,
   including a catch-up check if the app was closed when due. Automatic cleanup deletes
   app logs whose last write is strictly older than the retention period. Its schedule
+  covers the earlier uppercase log directory on case-sensitive systems.
+  Diagnostic logging reports how many expired files a cleanup removed. The schedule
   and preferences are local to the device. Manual cleanup failures stay visible, and
   automatic failures are reported through the logger. Debug verbosity changes at runtime, not via a
   separate user edition. Localized email drafts use the user's mail app and the
@@ -467,18 +492,21 @@ Create the user database on the first save. Load existing preferences at startup
 and preserve deliberately empty saved lists. Bound the list to 100 ideas and each instruction to 1,000 characters per
 language. Cache the bounded list in memory, use short-lived connections on load or
 edit, and perform no database queries, extra timers or network calls on ticks.
-Transactionally upgrade the early development database shape that lacks stored
-translation order, retaining its settings, custom text and original insertion
-order. Missing optional journal/WAL/shared-memory sidecars are normal and must not
+Transactionally upgrade existing movement databases to store the reminder
+language and retain settings, custom text and translation order. Missing
+optional journal/WAL/shared-memory sidecars are normal and must not
 be detected by deliberately throwing file-not-found exceptions.
 
+Let users choose a reminder language independently of the interface and editor
+languages. Until a choice is saved, show one instruction in the interface
+language. Use the saved choice for the list, previews and scheduled reminders.
 The editor adds/removes ideas and saves manually entered translations for a chosen
 language. Missing translations visibly fall back to English or the first available
 original in its stable saved order; arbitrary custom text is not translated
 automatically offline. Shared UI captions remain in `Data/ui-text.json`.
 
 Keep a dedicated movement transfer alongside the whole-app backup. The standalone
-portable movement JSON contains enabled state, interval, popup duration and every
+portable movement JSON contains enabled state, interval, popup duration, reminder language and every
 idea/translation in stable order; it does not contain runtime deadlines/history,
 prayer settings, audio, logs or the SQLite file itself. Export through an atomic
 same-directory temporary file and refuse active database/sidecar destinations.
@@ -515,10 +543,23 @@ See [movement-break help and design references](MOVEMENT-BREAKS.md).
   data. Apply only the selected scope. Device login registration, logging
   choices, update preferences, window position and reminder history stay local.
   Backups store recording paths and omit the recordings and logs themselves.
-- New text Adhkar settings show readings for five seconds. Preserve saved display
-  durations in both features. Settings > General controls the shared reading
-  word highlight pace for new popups on a scale from 2 to 20. The default of 8
-  gives each word one second. Follow the text's direction and advance across whitespace. Include
+  On another device, copy managed Adhkar recordings to its `AdhkarAudio`
+  folder first. Import reconnects matching filenames and preserves each
+  recording's playback switch. Reject incomplete section backups before confirmation.
+- New text Adhkar settings have a five-second minimum display time. A reading
+  stays open for the longer of that minimum and the time to highlight its words.
+  Size the popup to the reading and scroll longer text. Open it in the lower-right
+  work area of the monitor hosting the visible main window, or the primary monitor
+  when the main window is hidden or minimized. Include the native window frame
+  when positioning it.
+  Show a countdown, close at its deadline even if automatic scheduling is
+  paused, and allow Skip to close early and start the full pause.
+  Log reminder lifecycle changes at diagnostic level and successful saved
+  language selections at normal level. Omit reading text and screen coordinates.
+  Preserve saved display settings. Settings > General controls the shared word
+  highlight pace on a scale from 2 to 20. The default of 12 gives about 90 words
+  per minute. Keep the meaning of existing saved speeds. Follow the text's
+  direction and advance across whitespace. Include
   the speed in General and whole-app backups and preserve it when importing an older
   backup without the field. The popup's
   own short-lived timer controls the highlight and the existing app clock controls

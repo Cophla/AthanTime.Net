@@ -44,6 +44,20 @@ public sealed partial class MainViewModel
             _loadMovementDraft();
         }
     }
+    /// <summary>Selects instruction text for reminders independently of the editor and app language.</summary>
+    public LanguageOption SelectedMovementReminderLanguage
+    {
+        get => Languages.FirstOrDefault(language => language.Code.Equals(_movementPreferences.Language,
+            StringComparison.OrdinalIgnoreCase)) ?? SelectedLanguage;
+        set
+        {
+            if (!_movementLoaded || value is null || !Languages.Contains(value)
+                || value.Code == _movementPreferences.Language) return;
+            _movementPreferences.Language = value.Code;
+            _saveMovementBreaks(languageChanged: true);
+        }
+    }
+
     public Avalonia.Media.FlowDirection MovementInstructionDirection => MovementEditorLanguage.IsRightToLeft
         ? Avalonia.Media.FlowDirection.RightToLeft : Avalonia.Media.FlowDirection.LeftToRight;
     public bool MovementBreaksEnabled
@@ -85,7 +99,7 @@ public sealed partial class MainViewModel
         {
             _movementLoaded = false;
             _movementStorageFailed = true;
-            _logger.LogWarning(exception, "Movement preferences could not be loaded");
+            _logger.LogWarning("Movement preferences could not be loaded ({ErrorType})", exception.GetType().Name);
         }
         _resetMovementBreaks();
         _refreshMovementTexts();
@@ -104,7 +118,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception exception) when (_movementStorageException(exception))
         {
-            _logger.LogWarning(exception, "Movement reminder export failed");
+            _logger.LogWarning("Movement reminder export failed ({ErrorType})", exception.GetType().Name);
             return false;
         }
     }
@@ -120,7 +134,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception exception) when (_movementStorageException(exception))
         {
-            _logger.LogWarning(exception, "Movement reminder import was rejected");
+            _logger.LogWarning("Movement reminder import was rejected ({ErrorType})", exception.GetType().Name);
             return null;
         }
     }
@@ -145,7 +159,7 @@ public sealed partial class MainViewModel
             _movementStorageFailed = true;
             _resetMovementBreaks();
             _refreshMovementTexts();
-            _logger.LogWarning(exception, "Imported movement reminders could not be saved");
+            _logger.LogWarning("Imported movement reminders could not be saved ({ErrorType})", exception.GetType().Name);
             return false;
         }
     }
@@ -193,16 +207,20 @@ public sealed partial class MainViewModel
     {
         if (_movementStorageFailed || MovementBusy) return;
         var text = _movementPreferences.Practices.FirstOrDefault(item => item.Id == SelectedMovementPractice?.Value)
-            ?.GetText(_settings.Language) ?? _movementTexts.FirstOrDefault();
+            ?.GetText(SelectedMovementReminderLanguage.Code) ?? _movementTexts.FirstOrDefault();
         if (string.IsNullOrWhiteSpace(text)) return;
         _movementScheduler.Preview(text, _movementPreferences.DisplaySeconds, _timeProvider.GetUtcNow());
         _nextReminderUtc = null;
+        _logger.LogDebug("Showing movement break preview for {DisplaySeconds} seconds", MovementDisplaySeconds);
         MovementBreakChanged?.Invoke(this, text);
     }
 
     /// <summary>Closes the idea and starts the configured full pause.</summary>
-    public void DismissMovementBreak()
+    public void DismissMovementBreak(bool interruptedByReminder = false)
     {
+        if (_movementScheduler.CurrentText is not null)
+            _logger.LogDebug("Closed movement break early ({Reason})",
+                interruptedByReminder ? "higher-priority reminder" : "dismissed");
         _movementScheduler.Dismiss(_timeProvider.GetUtcNow(), MovementIntervalMinutes);
         _considerDeadline(_movementScheduler.NextDeadline);
         MovementBreakChanged?.Invoke(this, null);
@@ -211,6 +229,7 @@ public sealed partial class MainViewModel
     /// <summary>Closes the idea and postpones the next automatic reminder by five minutes.</summary>
     public void SnoozeMovementBreak()
     {
+        if (_movementScheduler.CurrentText is not null) _logger.LogDebug("Snoozed movement break for five minutes");
         _movementScheduler.Dismiss(_timeProvider.GetUtcNow(), 5);
         _nextReminderUtc = null;
         MovementBreakChanged?.Invoke(this, null);
@@ -220,7 +239,7 @@ public sealed partial class MainViewModel
     public void SetPrayerReminderVisible(bool visible)
     {
         _movementPrayerVisible = visible;
-        if (visible) DismissMovementBreak();
+        if (visible) DismissMovementBreak(interruptedByReminder: true);
     }
 
     private bool MovementBusy => _movementPrayerVisible || _movementPrayerRaisedThisTick
@@ -228,9 +247,17 @@ public sealed partial class MainViewModel
 
     private void _tickMovementBreaks(DateTimeOffset now)
     {
-        if (_movementScheduler.Tick(_movementPreferences, _movementTexts, now, MovementBusy,
-            NotificationsPaused || _movementStorageFailed))
-            MovementBreakChanged?.Invoke(this, _movementScheduler.CurrentText);
+        var blocked = MovementBusy;
+        var previousDeadline = _movementScheduler.NextDeadline;
+        if (!_movementScheduler.Tick(_movementPreferences, _movementTexts, now, blocked,
+            NotificationsPaused || _movementStorageFailed)) return;
+        var text = _movementScheduler.CurrentText;
+        if (text is not null)
+            _logger.LogDebug("Showing movement break reminder for {DisplaySeconds} seconds", MovementDisplaySeconds);
+        else
+            _logger.LogDebug("Movement break closed by scheduler ({Reason})", blocked ? "higher-priority reminder"
+                : now >= previousDeadline ? "expired" : "schedule inactive");
+        MovementBreakChanged?.Invoke(this, text);
     }
 
     private void _resetMovementBreaks()
@@ -249,13 +276,14 @@ public sealed partial class MainViewModel
 
     private void _refreshMovementTexts()
     {
-        _movementTexts = _movementPreferences.Practices.Select(item => item.GetText(_settings.Language)).ToArray();
+        var language = SelectedMovementReminderLanguage.Code;
+        _movementTexts = _movementPreferences.Practices.Select(item => item.GetText(language)).ToArray();
         var selectedId = _selectedMovementPractice?.Value;
         var previous = _movementPractices.ToDictionary(item => item.Value, StringComparer.OrdinalIgnoreCase);
         _movementPractices = _movementPreferences.Practices.Select(item =>
         {
             var option = previous.GetValueOrDefault(item.Id) ?? new SelectOption<string>(item.Id, "");
-            option.Translate(item.GetText(_settings.Language));
+            option.Translate(item.GetText(language));
             return option;
         }).ToArray();
         _selectedMovementPractice = _movementPractices.FirstOrDefault(item => item.Value == selectedId);
@@ -267,9 +295,10 @@ public sealed partial class MainViewModel
         _onPropertyChanged(nameof(MovementBreaksEnabled));
         _onPropertyChanged(nameof(MovementIntervalMinutes));
         _onPropertyChanged(nameof(MovementDisplaySeconds));
+        _onPropertyChanged(nameof(SelectedMovementReminderLanguage));
     }
 
-    private void _saveMovementBreaks()
+    private void _saveMovementBreaks(bool languageChanged = false)
     {
         // A failed initial load must never turn the fallback empty object into saved user data.
         if (!_movementLoaded) return;
@@ -277,13 +306,14 @@ public sealed partial class MainViewModel
         {
             _movementRepository.Save(_movementPreferences);
             _movementStorageFailed = false;
-            _logger.LogDebug("Saved movement preferences with {PracticeCount} ideas", _movementPreferences.Practices.Count);
+            if (languageChanged) _logger.LogInformation("Saved movement reminder language {Language}", _movementPreferences.Language);
+            else _logger.LogDebug("Saved movement preferences with {PracticeCount} ideas", _movementPreferences.Practices.Count);
         }
         catch (Exception exception) when (_movementStorageException(exception))
         {
             // Keep the visible edits retryable, but never run unsaved automatic reminders.
             _movementStorageFailed = true;
-            _logger.LogWarning(exception, "Movement preferences could not be saved");
+            _logger.LogWarning("Movement preferences could not be saved ({ErrorType})", exception.GetType().Name);
         }
         _resetMovementBreaks();
         _refreshMovementTexts();

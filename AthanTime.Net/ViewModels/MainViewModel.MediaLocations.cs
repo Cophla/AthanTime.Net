@@ -11,6 +11,7 @@ public sealed partial class MainViewModel
 {
     private readonly ManualLocationService _manualLocations;
     private readonly IAudioPlayer _audioPlayer;
+    private readonly AdhkarRecordingFolder? _adhkarFolder;
     private readonly AdhkarScheduler _adhkarScheduler;
     private DispatcherTimer? _searchTimer;
     private string _manualName = "";
@@ -322,7 +323,21 @@ public sealed partial class MainViewModel
     public string LocationError => _t(_locationErrorKey);
     public string AudioStatus => _t(_audioStatusKey);
     public IReadOnlyList<string> AdhkarFiles => _settings.Adhkar.AudioFiles;
-    public string? SelectedAdhkarFile { get => _selectedAdhkarFile; set => _set(ref _selectedAdhkarFile, value); }
+    /// <summary>Filename and scheduled playback switch for each recording.</summary>
+    public IReadOnlyList<AdhkarAudioRow> AdhkarAudioRows => AdhkarFiles
+        .Select(path => new AdhkarAudioRow(path, _settings.Adhkar.DisabledAudioFiles, _saveAdhkarSwitch)).ToArray();
+    public string? SelectedAdhkarFile
+    {
+        get => _selectedAdhkarFile;
+        set
+        {
+            _set(ref _selectedAdhkarFile, value);
+            _onPropertyChanged(nameof(CanRemoveAdhkarFile));
+        }
+    }
+
+    /// <summary>Only custom playlist entries can be removed.</summary>
+    public bool CanRemoveAdhkarFile => SelectedAdhkarFile is { } path && _adhkarFolder?.Owns(path) == true;
 
     public LocationInfo? SelectedSavedLocation
     {
@@ -426,25 +441,117 @@ public sealed partial class MainViewModel
         row.AudioEnabled = true;
     }
 
-    /// <summary>Adds unique local Ogg files in picker order without copying the recordings.</summary>
+    /// <summary>Copies unique local Vorbis recordings into the per-user Adhkar folder.</summary>
     public void AddAdhkarFiles(IEnumerable<string> paths)
     {
+        if (_adhkarFolder is null) return;
+        RefreshAdhkarRecordings();
+        var files = _settings.Adhkar.AudioFiles;
+        var names = files.Select(BundledAudio.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var previousCount = files.Count;
         foreach (var path in paths)
         {
-            if (!AudioPlayer.IsSupportedFile(path)) { _setAudioStatus("AudioFileError"); continue; }
-            if (!_settings.Adhkar.AudioFiles.Contains(path, StringComparer.OrdinalIgnoreCase))
-                _settings.Adhkar.AudioFiles.Add(path);
+            try
+            {
+                var name = BundledAudio.GetFileName(path);
+                if (names.Contains(name)) { _setAudioStatus("DuplicateAdhkarAudioName"); continue; }
+                files.Add(_adhkarFolder.Add(path));
+                names.Add(name);
+            }
+            catch (Exception exception) when (_isRecordingFailure(exception))
+            {
+                _reportAdhkarFolderError(exception);
+            }
         }
+        if (files.Count != previousCount) _saveAdhkar();
+    }
+
+    /// <summary>Gets or creates the folder for the desktop file manager.</summary>
+    public DirectoryInfo? OpenAdhkarFolder() => _adhkarFolder?.OpenFolder();
+
+    /// <summary>Migrates older recordings and drops files confirmed missing, retaining entries on access errors.</summary>
+    public void RefreshAdhkarRecordings()
+    {
+        if (_adhkarFolder is null || _settingsService.StatusKey is "SettingsRecovered" or "SettingsLoadFailed") return;
+        var settings = _settings.Adhkar;
+        var changed = false;
+        for (var index = settings.AudioFiles.Count - 1; index >= 0; index--)
+        {
+            var path = settings.AudioFiles[index];
+            if (BundledAudio.AdhkarFiles.Contains(path, StringComparer.OrdinalIgnoreCase)) continue;
+            try
+            {
+                if (!_adhkarFolder.Exists(path))
+                {
+                    settings.AudioFiles.RemoveAt(index);
+                    settings.DisabledAudioFiles.Remove(path);
+                    changed = true;
+                }
+                else if (!_adhkarFolder.Owns(path))
+                {
+                    var copy = _adhkarFolder.Add(path, migrating: true);
+                    settings.AudioFiles[index] = copy;
+                    if (settings.DisabledAudioFiles.Remove(path)) settings.DisabledAudioFiles.Add(copy);
+                    if (string.Equals(SelectedAdhkarFile, path, StringComparison.OrdinalIgnoreCase)) SelectedAdhkarFile = copy;
+                    changed = true;
+                }
+            }
+            catch (Exception exception) when (_isRecordingFailure(exception))
+            {
+                _reportAdhkarFolderError(exception);
+            }
+        }
+        if (!changed) return;
+        if (SelectedAdhkarFile is { } selected && !settings.AudioFiles.Contains(selected, StringComparer.OrdinalIgnoreCase))
+            SelectedAdhkarFile = null;
         _saveAdhkar();
     }
 
-    /// <summary>Removes an entry from the playlist without deleting the file.</summary>
-    public void RemoveAdhkarFile()
+    private bool _canPlayAdhkarFile(string path)
     {
-        if (SelectedAdhkarFile is null) return;
-        _settings.Adhkar.AudioFiles.RemoveAll(path => path.Equals(SelectedAdhkarFile, StringComparison.OrdinalIgnoreCase));
-        SelectedAdhkarFile = null;
+        if (_adhkarFolder is null || BundledAudio.AdhkarFiles.Contains(path, StringComparer.OrdinalIgnoreCase)) return true;
+        try
+        {
+            if (_adhkarFolder.Owns(path) && _adhkarFolder.Exists(path)) return true;
+            RefreshAdhkarRecordings();
+        }
+        catch (Exception exception) when (_isRecordingFailure(exception))
+        {
+            _reportAdhkarFolderError(exception);
+        }
+        return false;
+    }
+
+    private static bool _isRecordingFailure(Exception exception) => exception is IOException or UnauthorizedAccessException
+        or InvalidDataException or ArgumentException or NotSupportedException or OverflowException or System.Security.SecurityException;
+
+    private void _reportAdhkarFolderError(Exception exception)
+    {
+        if (_audioStatusKey == "AdhkarFolderError") return;
+        _logger.LogWarning("Could not access or import a custom Adhkar recording ({ErrorType})", exception.GetType().Name);
+        _setAudioStatus("AdhkarFolderError");
+    }
+
+    /// <summary>Deletes the confirmed managed recording and removes it from the playlist.</summary>
+    public bool RemoveAdhkarFile(string confirmedPath)
+    {
+        var files = _settings.Adhkar.AudioFiles;
+        var index = files.FindIndex(path => path.Equals(confirmedPath, StringComparison.Ordinal));
+        if (_adhkarFolder is null || index < 0) return false;
+        try
+        {
+            _adhkarFolder.Delete(confirmedPath);
+        }
+        catch (Exception exception) when (_isRecordingFailure(exception))
+        {
+            _reportAdhkarFolderError(exception);
+            return false;
+        }
+        files.RemoveAt(index);
+        _settings.Adhkar.DisabledAudioFiles.Remove(confirmedPath);
+        if (SelectedAdhkarFile == confirmedPath) SelectedAdhkarFile = null;
         _saveAdhkar();
+        return true;
     }
 
     /// <summary>Moves the selected recording one position earlier in sequential playback order.</summary>
@@ -464,7 +571,7 @@ public sealed partial class MainViewModel
         var daily = _calculate(DateOnly.FromDateTime(_locationNow()));
         var prayer = _findCurrentAndNext(daily, now).Next
             ?? _calculate(daily.Date.AddDays(1)).Times.First(time => time.Prayer == Prayer.Fajr);
-        DismissTextAdhkar();
+        DismissTextAdhkar(interruptedByPrayer: true);
         var audioPath = _getPrayerAudioPath(prayer.Prayer, PrayerAlertMoment.AtTime);
         PrayerDue?.Invoke(this, _createPrayerAlert(prayer, PrayerAlertMoment.AtTime, audioPath));
         if (audioPath is not null)
@@ -472,8 +579,15 @@ public sealed partial class MainViewModel
         _logger.LogDebug("Tested prayer reminder for {Prayer}", prayer.Prayer);
     }
 
-    /// <summary>Tests the selected recording, first playlist entry, or bundled Takbeer without changing the interval.</summary>
-    public Task TestAdhkarAudioAsync() => PreviewAudioAsync(SelectedAdhkarFile ?? AdhkarFiles.FirstOrDefault() ?? "bundled:takbeer");
+    /// <summary>Tests the selected recording or the first enabled entry without changing the interval.</summary>
+    public Task TestAdhkarAudioAsync() => _previewAdhkarAudioAsync(SelectedAdhkarFile
+        ?? AdhkarFiles.FirstOrDefault(path => !_settings.Adhkar.DisabledAudioFiles.Contains(path)));
+
+    /// <summary>Previews the selected Adhkar recording if its local file is available.</summary>
+    public Task PreviewAdhkarAudioAsync() => _previewAdhkarAudioAsync(SelectedAdhkarFile);
+
+    private Task _previewAdhkarAudioAsync(string? path) => path is not null && _canPlayAdhkarFile(path)
+        ? PreviewAudioAsync(path) : Task.CompletedTask;
 
     /// <summary>Previews a selected local file using the same player as scheduled audio.</summary>
     public Task PreviewAudioAsync(string? path) => string.IsNullOrWhiteSpace(path)
@@ -482,13 +596,13 @@ public sealed partial class MainViewModel
     /// <summary>Stops current audio, including when the app is accessed through the tray.</summary>
     public Task StopAudioAsync() => _audioPlayer.StopAsync();
 
-    private void _saveAdhkar()
+    private void _saveAdhkarSwitch() => _saveAdhkar(playlistChanged: false);
+
+    private void _saveAdhkar(bool playlistChanged = true)
     {
         _adhkarScheduler.Reset();
         _saveNotificationSettings();
-        // New list snapshots notify ItemsControls of edits; language changes never replace selections.
-        _settings.Adhkar.AudioFiles = _settings.Adhkar.AudioFiles.ToList();
-        _onPropertyChanged(nameof(AdhkarFiles));
+        if (playlistChanged) _onPropertyChanged(nameof(AdhkarAudioRows));
         _onPropertyChanged(nameof(AdhkarEnabled));
         _onPropertyChanged(nameof(AdhkarRandomOrder));
         _onPropertyChanged(nameof(AdhkarIntervalMinutes));
@@ -503,5 +617,22 @@ public sealed partial class MainViewModel
     {
         _audioStatusKey = key;
         _onPropertyChanged(nameof(AudioStatus));
+    }
+}
+
+/// <summary>One Adhkar recording and its scheduled playback preference.</summary>
+public sealed class AdhkarAudioRow(string path, HashSet<string> disabled, Action save)
+{
+    public string Path { get; } = path;
+    public string FileName { get; } = BundledAudio.GetFileName(path);
+
+    /// <summary>Includes the recording in scheduled playback.</summary>
+    public bool Enabled
+    {
+        get => !disabled.Contains(Path);
+        set
+        {
+            if (value ? disabled.Remove(Path) : disabled.Add(Path)) save();
+        }
     }
 }

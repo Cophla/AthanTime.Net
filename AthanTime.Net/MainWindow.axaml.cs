@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private bool _exitDialogOpen;
     private SupportService? _support;
     private FileLogSink? _fileLogs;
+    private readonly Func<DirectoryInfo, Task<bool>>? _openLogDirectory;
     private bool _emailBusy;
     private bool _settingsTransferBusy;
     private Window? _updateNotice;
@@ -59,6 +60,7 @@ public partial class MainWindow : Window
         ViewModel = viewModel;
         _logger = logger;
         DataContext = ViewModel;
+        Activated += (_, _) => ViewModel.RefreshAdhkarRecordings();
     }
 
     /// <summary>Creates a window with device-local position restoration and centered first-run fallback.</summary>
@@ -76,10 +78,11 @@ public partial class MainWindow : Window
     /// <summary>Creates the runtime window with device-local placement, log export and email draft services.</summary>
     public MainWindow(MainViewModel viewModel, ILogger<MainWindow> logger, SupportService support,
         FileLogSink fileLogs, WindowPositionService positions, UserProfileCleanup profileCleanup,
-        SingleInstanceGuard? instance = null) : this(viewModel, logger, positions)
+        SingleInstanceGuard? instance = null, Func<DirectoryInfo, Task<bool>>? openLogDirectory = null) : this(viewModel, logger, positions)
     {
         _support = support;
         _fileLogs = fileLogs;
+        _openLogDirectory = openLogDirectory;
         _profileCleanup = profileCleanup;
         _instance = instance;
     }
@@ -234,8 +237,7 @@ public partial class MainWindow : Window
         try
         {
             if (Width != placement.ClientSize.Width || Height != placement.ClientSize.Height || Position != placement.Position)
-                _logger.LogDebug("Fitting main window to work area: client {Size}, position {Position}, desktop scale {Scale}",
-                    placement.ClientSize, placement.Position, DesktopScaling);
+                _logger.LogDebug("Adjusted main window to fit the work area at desktop scale {Scale}", DesktopScaling);
             // On unusually small work areas only, lower the minimum; restore it when more space is available.
             MinWidth = placement.MinimumSize.Width;
             MinHeight = placement.MinimumSize.Height;
@@ -319,13 +321,13 @@ public partial class MainWindow : Window
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            _logger.LogWarning(exception, "Could not reset the current profile");
+            _logger.LogWarning("Could not reset the current profile ({ErrorType})", exception.GetType().Name);
         }
         if (restoreLogging)
         {
             try { _fileLogs!.SetEnabled(true); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            { _logger.LogWarning(exception, "Could not reopen the log after a reset failure"); }
+            { _logger.LogWarning("Could not reopen the log after a reset failure ({ErrorType})", exception.GetType().Name); }
         }
         return false;
     }
@@ -370,7 +372,13 @@ public partial class MainWindow : Window
     private void OnCancelSummerTime(object? sender, RoutedEventArgs args) => ViewModel.CancelSummerTimeChanges();
     private void OnRestoreAutomaticSummerTime(object? sender, RoutedEventArgs args) => ViewModel.RestoreAutomaticSummerTime();
     private void OnRemoveLocation(object? sender, RoutedEventArgs args) => ViewModel.RemoveSavedLocation();
-    private void OnRemoveAdhkar(object? sender, RoutedEventArgs args) => ViewModel.RemoveAdhkarFile();
+    private async void OnRemoveAdhkar(object? sender, RoutedEventArgs args)
+    {
+        if (!ViewModel.CanRemoveAdhkarFile || ViewModel.SelectedAdhkarFile is not { } path) return;
+        if (!await _confirmSettingsActionAsync("Remove", "DeleteAdhkarAudioConfirm", "Remove", BundledAudio.GetFileName(path))) return;
+        if (!ViewModel.RemoveAdhkarFile(path))
+            await _showInformationAsync(ViewModel["Remove"], ViewModel["DeleteAdhkarAudioError"]);
+    }
     private void OnMoveAdhkarUp(object? sender, RoutedEventArgs args) => ViewModel.MoveAdhkarUp();
     private void OnManagePersonalizedAdhkar(object? sender, RoutedEventArgs args)
     {
@@ -393,7 +401,7 @@ public partial class MainWindow : Window
     private void OnReloadMovementBreaks(object? sender, RoutedEventArgs args) => ViewModel.ReloadMovementBreaks();
     private async void OnPlayBundledAthan(object? sender, RoutedEventArgs args) =>
         await ViewModel.PreviewAudioAsync("bundled:adhan");
-    private async void OnPreviewAdhkar(object? sender, RoutedEventArgs args) => await ViewModel.PreviewAudioAsync(ViewModel.SelectedAdhkarFile);
+    private async void OnPreviewAdhkar(object? sender, RoutedEventArgs args) => await ViewModel.PreviewAdhkarAudioAsync();
     private async void OnPreviewPrayerAudio(object? sender, RoutedEventArgs args)
     {
         if (sender is Button { DataContext: PrayerNotificationRow row })
@@ -411,6 +419,21 @@ public partial class MainWindow : Window
     }
     private async void OnAddAdhkarFiles(object? sender, RoutedEventArgs args) => ViewModel.AddAdhkarFiles(await _pickAudioAsync(true));
 
+    private async void OnOpenAdhkarFolder(object? sender, RoutedEventArgs args)
+    {
+        ViewModel.RefreshAdhkarRecordings();
+        try
+        {
+            if (ViewModel.OpenAdhkarFolder() is { } folder && await Launcher.LaunchDirectoryInfoAsync(folder)) return;
+            _logger.LogWarning("The file manager did not accept the Adhkar folder request");
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning("Could not open the Adhkar folder ({ErrorType})", exception.GetType().Name);
+        }
+        await _showInformationAsync(ViewModel["OpenAdhkarFolder"], ViewModel["AdhkarFolderError"]);
+    }
+
     private async Task<IReadOnlyList<string>> _pickAudioAsync(bool multiple)
     {
         try
@@ -427,7 +450,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "The native audio picker failed");
+            _logger.LogError("The native audio picker failed ({ErrorType})", exception.GetType().Name);
             await _showInformationAsync(ViewModel["Audio"], ViewModel["AudioFileError"]);
             return [];
         }
@@ -482,9 +505,9 @@ public partial class MainWindow : Window
     /// <summary>Pauses or resumes all automatic reminders from the settings panel.</summary>
     private void OnToggleNotificationsPause(object? sender, RoutedEventArgs eventArgs) => ViewModel.ToggleNotificationsPause();
 
-    /// <summary>Shows concise localized usage guidance.</summary>
+    /// <summary>Opens the localized offline guide.</summary>
     private async void OnHelp(object? sender, RoutedEventArgs eventArgs) =>
-        await _showInformationAsync(ViewModel.HelpLabel, ViewModel.HelpText);
+        await new UserGuideWindow(ViewModel).ShowDialog(this);
 
     /// <summary>Shows application and version information.</summary>
     private async void OnAbout(object? sender, RoutedEventArgs eventArgs) =>
@@ -518,7 +541,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            _logger.LogWarning(exception, "Could not open project link {Url}", url);
+            _logger.LogWarning("Could not open a project link ({ErrorType})", exception.GetType().Name);
             await _showInformationAsync(ViewModel["ProjectPage"], ViewModel["BrowserOpenError"] + "\n\n" + url);
         }
     }
@@ -548,7 +571,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Settings export picker failed");
+            _logger.LogError("Settings export picker failed ({ErrorType})", exception.GetType().Name);
             await _showInformationAsync(ViewModel["ExportSettings"], ViewModel["SettingsExportFailed"]);
         }
         finally { _settingsTransferBusy = false; }
@@ -596,13 +619,14 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Settings import failed");
+            _logger.LogError("Settings import failed ({ErrorType})", exception.GetType().Name);
             await _showInformationAsync(ViewModel["ImportSettings"], ViewModel["SettingsImportFailed"]);
         }
         finally { _settingsTransferBusy = false; }
     }
 
-    private Task<bool> _confirmSettingsActionAsync(string titleKey, string messageKey, string confirmKey = "ImportSettings")
+    private Task<bool> _confirmSettingsActionAsync(string titleKey, string messageKey, string confirmKey = "ImportSettings",
+        string? detail = null)
     {
         var cancel = new Button { Content = ViewModel["Cancel"], MinWidth = 110 };
         var apply = new Button { Content = ViewModel[confirmKey], MinWidth = 110 };
@@ -611,6 +635,8 @@ public partial class MainWindow : Window
         buttons.Children.Add(cancel); buttons.Children.Add(apply);
         var panel = new StackPanel { Spacing = 22 };
         panel.Children.Add(new TextBlock { Text = ViewModel[messageKey], TextWrapping = TextWrapping.Wrap });
+        if (detail is not null)
+            panel.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, FlowDirection = FlowDirection.LeftToRight });
         panel.Children.Add(buttons);
         var dialog = new AppDialogWindow(ViewModel, panel)
         {
@@ -619,6 +645,27 @@ public partial class MainWindow : Window
         cancel.Click += (_, _) => dialog.Close(false);
         apply.Click += (_, _) => dialog.Close(true);
         return dialog.ShowDialog<bool>(this);
+    }
+
+    private async void OnOpenLogsFolder(object? sender, RoutedEventArgs args)
+    {
+        var title = ViewModel["OpenLogsFolder"];
+        try
+        {
+            if (_fileLogs?.GetLogDirectory() is not { } folder)
+            {
+                await _showInformationAsync(title, ViewModel["NoLogs"]);
+                return;
+            }
+            var opened = await (_openLogDirectory?.Invoke(folder) ?? Launcher.LaunchDirectoryInfoAsync(folder));
+            if (opened) return;
+            _logger.LogWarning("The file manager did not accept the log folder request");
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning("Could not open the log folder ({ErrorType})", exception.GetType().Name);
+        }
+        await _showInformationAsync(title, ViewModel["OpenLogsFolderError"]);
     }
 
     // mailto has no standard attachment field: export locally, then let the user review and attach the ZIP.
@@ -657,7 +704,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Diagnostic log export failed");
+            _logger.LogError("Diagnostic log export failed ({ErrorType})", exception.GetType().Name);
             await _showInformationAsync(ViewModel["EmailLogs"], ViewModel["ExportLogsError"]);
         }
         finally { _emailBusy = false; }
@@ -674,7 +721,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            _logger.LogWarning(exception, "Could not open the user's email application");
+            _logger.LogWarning("Could not open the user's email application ({ErrorType})", exception.GetType().Name);
             await _showInformationAsync(ViewModel["Feedback"], ViewModel["EmailError"]);
         }
     }

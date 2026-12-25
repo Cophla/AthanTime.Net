@@ -1,5 +1,7 @@
 # Athan Time
 
+[العربية](README.ar.md)
+
 Athan Time is an offline desktop app for prayer times, Athan reminders, and
 Adhkar on Windows, macOS, and Linux. It works without an account and keeps
 your settings on your computer.
@@ -13,23 +15,28 @@ your settings on your computer.
 - **Choose your reminders.** Set alerts before, at, or after Athan. Use the
   included recordings or your own Ogg Vorbis audio.
 - **Read Adhkar offline.** Set daily schedules for morning, evening, and general
-  Adhkar from *Hisnul Muslim*. Read the Arabic text with meanings in all eight
-  app languages, with optional word-by-word highlighting. Add your own readings
-  and set a separate daily schedule from the Personalized Adhkar panel.
+  Adhkar from *Hisnul Muslim*. Choose the original Arabic or a meaning in
+  one of the other seven app languages. Reminders stay open for your
+  reading pace and show a countdown with a **Skip** button. Add and schedule your
+  own readings from the Personalized Adhkar panel.
+- **Listen to Adhkar offline.** Use built-in recordings and add your own Ogg
+  Vorbis files to the same playlist under Audio & Adhkar.
 - **Take movement breaks.** Set optional reminders to step away from the screen
   and add your own ideas. [Movement break guide](docs/MOVEMENT-BREAKS.md)
 - **Make it yours.** Choose light or dark mode, start the app at sign-in, and
   back up or restore your settings from **Settings → General**.
 
 Available in English, Arabic, French, Spanish, Turkish, German, Indonesian, and Urdu.
+Open **Settings → General → User guide** for illustrated offline instructions,
+or use **?** next to a setting for an explanation and example in your language.
 
 ## Requirements and setup
 
 | System | What to download and open |
 | --- | --- |
 | Windows x64 | Run the Setup file, or extract the Portable ZIP and open the app. |
-| macOS 15 or later | Choose the Intel or Apple Silicon ZIP, extract it, and open **Athan Time.app**. |
-| Linux desktop | Choose the x64 or ARM64 ZIP, extract it, and run the included **Launch-Athan-Time.sh** launcher. |
+| macOS 15 or later | Choose the Intel or Apple Silicon DMG and drag **Athan Time.app** into Applications, or use the portable ZIP. |
+| Linux desktop | Choose the x64 or ARM64 DEB on Ubuntu or Debian, or extract the portable ZIP and run **Launch-Athan-Time.sh**. |
 
 Regular downloads include .NET. Downloads labeled **Runtime-Not-Included**
 require a separate .NET installation. Windows Setup opens Microsoft's
@@ -56,6 +63,9 @@ for offline city search and movement-break data. Building from source
 requires the .NET 11 SDK. [Build and packaging guide](docs/PACKAGING.md)
 
 ## Support and project links
+
+Use **Settings → General → Open logs folder** to find diagnostic files.
+On Windows, the folder is usually `%APPDATA%\AthanTime\logs`.
 
 Open **Settings → General → About** to see the app version, .NET runtime,
 operating system and app architecture. Include these details when reporting a problem.

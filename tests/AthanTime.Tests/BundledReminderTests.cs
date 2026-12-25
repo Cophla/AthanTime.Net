@@ -100,17 +100,21 @@ public sealed class BundledReminderTests(DefaultAdhkarRepository defaults, UiTes
                 meanings.EnumerateObject().Select(meaning => meaning.Name).Order(StringComparer.Ordinal));
             Assert.All(meanings.EnumerateObject(), meaning => Assert.False(string.IsNullOrWhiteSpace(meaning.Value.GetString())));
         }
-        Assert.Equal(15, morning.Intersect(evening, StringComparer.Ordinal).Count());
-        Assert.Contains("وَإِلَيْكَ النُّشُورُ", morning[4]);
-        Assert.Contains("وَإِلَيْكَ المَصِيرُ", evening[4]);
+        // Distinct Arabic variants can share the same translated meaning.
+        if (language == "ar") Assert.Equal(15, morning.Intersect(evening, StringComparer.Ordinal).Count());
+        if (language == "ar") Assert.Contains("وَإِلَيْكَ النُّشُورُ", morning[4]);
+        if (language == "ar") Assert.Contains("وَإِلَيْكَ المَصِيرُ", evening[4]);
         Assert.EndsWith("×3", morning[2]);
         Assert.EndsWith("×100", evening[17]);
-        Assert.Contains("أَعُوذُ بِكَلِمَاتِ اللَّهِ", evening[^2]);
-        Assert.Contains("أَسْتَغْفِرُ اللَّهَ العَظِيمَ", general[4]);
-        Assert.Contains("لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", general[7]);
-        Assert.Contains("وَعَافِنِي وَارْزُقْنِي", general[8]);
-        Assert.Equal(10, general.Distinct(StringComparer.Ordinal).Count());
-        Assert.Empty(general.Intersect(morning.Concat(evening), StringComparer.Ordinal));
+        if (language == "ar") Assert.Contains("أَعُوذُ بِكَلِمَاتِ اللَّهِ", evening[^2]);
+        if (language == "ar") Assert.Contains("أَسْتَغْفِرُ اللَّهَ العَظِيمَ", general[4]);
+        if (language == "ar") Assert.Contains("لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", general[7]);
+        if (language == "ar") Assert.Contains("وَعَافِنِي وَارْزُقْنِي", general[8]);
+        if (language == "ar")
+        {
+            Assert.Equal(10, general.Distinct(StringComparer.Ordinal).Count());
+            Assert.Empty(general.Intersect(morning.Concat(evening), StringComparer.Ordinal));
+        }
         Assert.Empty(defaults.GetTexts(language, AdhkarCategory.Travel));
         checkOrder("morning", morning);
         checkOrder("evening", evening);
@@ -124,8 +128,8 @@ public sealed class BundledReminderTests(DefaultAdhkarRepository defaults, UiTes
                 return value == period || (period != "any" && value == "daily");
             }).Select(entry =>
             {
-                var meaning = entry.GetProperty("meanings").GetProperty(language).GetString();
-                var text = entry.GetProperty("arabic").GetString() + "\n" + meaning;
+                var text = language == "ar" ? entry.GetProperty("arabic").GetString()
+                    : entry.GetProperty("meanings").GetProperty(language).GetString();
                 return entry.TryGetProperty("repeats", out var repeats) && repeats.GetInt32() > 1
                     ? text + FormattableString.Invariant($"\n×{repeats.GetInt32()}") : text;
             });

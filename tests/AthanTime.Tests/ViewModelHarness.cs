@@ -19,12 +19,14 @@ public sealed class ViewModelHarness(IPrayerConventionRepository conventions, IL
     /// <summary>Creates the screen without starting the clock; an optional controlled repository exercises search concurrency.</summary>
     public MainViewModel Create(ILocationRepository? locationRepository = null, IPrayerCalculator? calculator = null,
         IMovementBreakRepository? movementRepository = null, TimeZoneService? zoneService = null,
-        ReleaseChecker? releaseChecker = null) =>
+        ReleaseChecker? releaseChecker = null, ILogger<MainViewModel>? viewLogger = null,
+        AdhkarRecordingFolder? adhkarFolder = null) =>
         new(calculator ?? Calculator, conventions,
         locationRepository ?? locations, localization, hijri, Settings,
-        logger, zoneService is null ? manual : new ManualLocationService(zoneService), Audio, adhkar, Clock,
+        viewLogger ?? logger, zoneService is null ? manual : new ManualLocationService(zoneService), Audio, adhkar, Clock,
         textAdhkar, defaultAdhkar, loggingLevel, loginStartup, zoneService ?? timeZones,
-        movementRepository ?? new MemoryMovementRepository(), new MovementBreakScheduler(), releaseChecker);
+        movementRepository ?? new MemoryMovementRepository(), new MovementBreakScheduler(), releaseChecker,
+        adhkarFolder: adhkarFolder);
 }
 
 /// <summary>Isolates movement preferences from real profiles and counts database boundaries.</summary>

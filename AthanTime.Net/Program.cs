@@ -136,6 +136,7 @@ public partial class Program
                 // Defer window creation until Avalonia initializes its application and styles.
                 services.AddSingleton<Func<MainWindow>>(provider => provider.GetRequiredService<MainWindow>);
                 services.AddSingleton<MainViewModel>();
+                services.AddSingleton(new AdhkarRecordingFolder(appDataDirectory));
                 services.AddSingleton<IPrayerCalculator, PrayerCalculator>();
                 services.AddSingleton<IPrayerConventionRepository, PrayerConventionRepository>();
                 services.AddSingleton<ILocationRepository, LocationRepository>();
@@ -158,9 +159,10 @@ public partial class Program
                 services.AddSingleton<TextAdhkarScheduler>();
                 services.AddSingleton<MovementBreakScheduler>();
                 services.AddSingleton<DefaultAdhkarRepository>();
-                services.AddSingleton<IMovementBreakRepository>(_ => new MovementBreakRepository(
+                services.AddSingleton<IMovementBreakRepository>(provider => new MovementBreakRepository(
                     Path.Combine(appDataDirectory, "movement-reminders.db"),
-                    Path.Combine(AppContext.BaseDirectory, "Data", "movement-breaks.json")));
+                    Path.Combine(AppContext.BaseDirectory, "Data", "movement-breaks.json"),
+                    provider.GetRequiredService<ILogger<MovementBreakRepository>>()));
                 services.AddSingleton<LoggingLevelSwitch>();
                 services.AddSingleton<FileLogSink>(provider => new FileLogSink(appDataDirectory,
                     provider.GetRequiredService<TimeProvider>()));

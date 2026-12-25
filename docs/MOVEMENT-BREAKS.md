@@ -7,6 +7,9 @@ the behavior contract; [AGENTS.md](../AGENTS.md) owns engineering rules.
 ## Using reminders
 
 Open Settings > Movement breaks. Reminders are off until enabled.
+Choose **Reminder language** to show each instruction in one of the eight
+supported languages. The choice applies to the list, Test, and scheduled
+reminders. Until you choose one, movement instructions follow the app language.
 Choose the pause between breaks (30 minutes initially) and how long the reminder
 stays visible (20 seconds for new profiles). After closing a reminder or letting it expire,
 the full pause starts again. Done closes it; Snooze waits five minutes. Test lets
@@ -15,7 +18,7 @@ Restarting the app starts a new full pause. Testing or snoozing a test while
 automatic reminders are off never turns them on.
 
 The highlight moves one word at a time in the text's reading direction. The
-default gives each word one second, and the pace is adjustable in Settings >
+default is about 90 words per minute, and the pace is adjustable in Settings >
 General. The display duration controls when the popup closes.
 
 The ideas include simple prompts to stand, walk if comfortable, rest the eyes,
@@ -43,13 +46,14 @@ Instructions, translations and movement settings are stored offline in
 resolved through .NET special-folder APIs. This writable file is separate from the
 bundled read-only city database. On a fresh profile the app reads the bundled
 ideas at startup and creates the movement database when you first save changes.
-Saved movement settings and ideas load at subsequent startups.
-An early development database without stored translation order is upgraded
-automatically and transactionally, preserving its settings and custom ideas.
+Saved movement settings and ideas load at subsequent startups. Older
+databases are upgraded automatically, preserving settings, custom ideas,
+and translation order. The reminder language starts by following the app.
+Earlier app versions leave the upgraded database untouched and cannot load it.
 
 In Settings > General, select Movement breaks and use Export or Import settings
-to transfer the enabled state,
-timing and every idea/translation between supported Athan Time installations. The
+to transfer the enabled state, timing, reminder language, and every
+idea/translation between supported Athan Time installations. The
 file is a portable backup, not a copy of the SQLite database. It excludes runtime
 deadlines/history, prayer settings, audio and logs; review custom instructions before
 sharing. Import validates the file before asking whether to replace the current
@@ -62,6 +66,10 @@ Normal uninstall keeps these preferences. Choosing explicit current-user
 settings removal also removes the known movement database and SQLite sidecars, while
 keeping recordings, unknown files and other users' data. No settings are synced
 online.
+
+Logs record successful database upgrades and reminder language changes.
+Diagnostic logging also records when a reminder is shown, closed, or snoozed.
+The instruction text, database path, and per-tick activity are omitted.
 
 ## Design references
 

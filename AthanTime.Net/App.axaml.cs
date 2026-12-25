@@ -210,7 +210,8 @@ public partial class App : Application
         }));
         // Register after the first Opened/start-minimized handlers; an early duplicate is coalesced until now.
         _singleInstance?.RegisterActivationHandler(_queueWindowActivation,
-            exception => _logger.LogWarning(exception, "The single-instance activation channel is unavailable"));
+            exception => _logger.LogWarning("The single-instance activation channel is unavailable ({ErrorType})",
+                exception.GetType().Name));
         if (_reopenPending)
         {
             _reopenPending = false;
@@ -242,7 +243,7 @@ public partial class App : Application
                 _activationLifetime?.TryLeaveBackground();
                 _showWindow();
             }
-            catch (Exception exception) { _logger.LogError(exception, "The main window could not be restored"); }
+            catch (Exception exception) { _logger.LogError("The main window could not be restored ({ErrorType})", exception.GetType().Name); }
         });
 
     /// <summary>Restores and activates the main application window.</summary>
@@ -258,7 +259,7 @@ public partial class App : Application
     private void _showPrayerAlert(PrayerAlert alert)
     {
         if (_window is null) return;
-        _window.ViewModel.DismissTextAdhkar();
+        _window.ViewModel.DismissTextAdhkar(interruptedByPrayer: true);
         _notification?.Close();
         var notification = new PrayerNotificationWindow(_window.ViewModel, alert);
         _notification = notification;
@@ -284,8 +285,8 @@ public partial class App : Application
         _textAdhkarWindow = null;
         previous?.Close();
         if (text is null || _window is null) return;
-        _window.ViewModel.DismissMovementBreak();
-        var popup = new TextAdhkarWindow(_window.ViewModel, text);
+        _window.ViewModel.DismissMovementBreak(interruptedByReminder: true);
+        var popup = new TextAdhkarWindow(_window.ViewModel, text, _window, _logger);
         _textAdhkarWindow = popup;
         popup.Closed += (_, _) =>
         {
@@ -294,7 +295,6 @@ public partial class App : Application
             _window.ViewModel.DismissTextAdhkar();
         };
         popup.Show();
-        _logger.LogDebug("Displayed a text Adhkar reminder");
     }
 
     private void _showMovementBreak(string? text)
@@ -312,6 +312,5 @@ public partial class App : Application
             _window.ViewModel.DismissMovementBreak();
         };
         popup.Show();
-        _logger.LogDebug("Displayed a movement break reminder");
     }
 }

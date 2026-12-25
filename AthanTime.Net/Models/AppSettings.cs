@@ -3,7 +3,7 @@ namespace AthanTime.Net.Models;
 /// <summary>JSON preferences for calculations, per-location corrections and independent prayer/sunrise reminders.</summary>
 public sealed class AppSettings
 {
-    public const int DefaultReadingHighlightSpeed = 8;
+    public const int DefaultReadingHighlightSpeed = 12;
     public const int MinimumReadingHighlightSpeed = 2;
     public const int MaximumReadingHighlightSpeed = 20;
     public const int DefaultLogCleanupDays = 7;
@@ -21,7 +21,7 @@ public sealed class AppSettings
     public HighLatitudeRule HighLatitudeRule { get; set; } = HighLatitudeRule.AngleBased;
     public bool Use24HourClock { get; set; }
     public bool UseDarkMode { get; set; }
-    /// <summary>Highlight pace from 2 to 20. The default pace advances one word per second.</summary>
+    /// <summary>Highlight pace from 2 to 20. The default gives about 90 words per minute.</summary>
     public int ReadingHighlightSpeed { get; set; } = DefaultReadingHighlightSpeed;
     public bool StartMinimized { get; set; }
     public bool StartOnLogin { get; set; }
@@ -103,13 +103,18 @@ public sealed class AdhkarSettings
     public bool Enabled { get; set; }
     public bool RandomOrder { get; set; }
     public int IntervalMinutes { get; set; } = 30;
-    public List<string> AudioFiles { get; set; } = ["bundled:takbeer"];
+    public List<string> AudioFiles { get; set; } = [.. Services.BundledAudio.AdhkarFiles];
+
+    /// <summary>Playlist paths excluded from scheduled playback.</summary>
+    public HashSet<string> DisabledAudioFiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>Shows one text, closes it after the reading duration, then waits before the next text.</summary>
 public sealed class TextAdhkarSettings
 {
     public bool Enabled { get; set; }
+    /// <summary>Bundled reading language. Older profiles follow the app language until a choice is saved.</summary>
+    public string? Language { get; set; }
     public int DisplaySeconds { get; set; } = 5;
     public int PauseMinutes { get; set; } = 30;
     public Dictionary<AdhkarCategory, AdhkarCategorySettings> Categories { get; set; } = CreateCategories();

@@ -1,4 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:local="using:AthanTime.Net"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -14,36 +15,57 @@
       <DataTemplate x:Key="SummerRuleTemplate">
         <StackPanel Spacing="8" Margin="0,8">
           <TextBlock Name="RuleMonthLabel" Text="{Binding [SummerMonth]}" Classes="caption" />
-          <ComboBox Name="RuleMonthInput" ItemsSource="{Binding Months}" SelectedItem="{Binding SelectedMonth}" HorizontalAlignment="Stretch">
-            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-          </ComboBox>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <ComboBox Name="RuleMonthInput" ItemsSource="{Binding Months}" SelectedItem="{Binding SelectedMonth}" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerRule]}" />
+          </Grid>
           <TextBlock Name="RuleChooseDayLabel" Text="{Binding [SummerChooseDay]}" Classes="caption" />
-          <ComboBox Name="RuleKindInput" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" HorizontalAlignment="Stretch">
-            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-          </ComboBox>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <ComboBox Name="RuleKindInput" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerRule]}" />
+          </Grid>
           <StackPanel Spacing="8" IsVisible="{Binding IsWeekday}">
             <TextBlock Text="{Binding [SummerWeekOccurrence]}" Classes="caption" />
-            <ComboBox Name="RuleOccurrenceInput" ItemsSource="{Binding Occurrences}" SelectedItem="{Binding SelectedOccurrence}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-            </ComboBox>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <ComboBox Name="RuleOccurrenceInput" ItemsSource="{Binding Occurrences}" SelectedItem="{Binding SelectedOccurrence}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+              <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerRule]}" />
+            </Grid>
             <TextBlock Text="{Binding [SummerWeekday]}" Classes="caption" />
-            <ComboBox Name="RuleWeekdayInput" ItemsSource="{Binding Weekdays}" SelectedItem="{Binding SelectedWeekday}" HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-            </ComboBox>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <ComboBox Name="RuleWeekdayInput" ItemsSource="{Binding Weekdays}" SelectedItem="{Binding SelectedWeekday}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+              <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerRule]}" />
+            </Grid>
           </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding IsCalendarDay}">
             <TextBlock Text="{Binding [SummerDayOfMonth]}" Classes="caption" />
-            <NumericUpDown Name="RuleDayInput" Minimum="1" Maximum="31" Value="{Binding Day}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <NumericUpDown Name="RuleDayInput" Minimum="1" Maximum="31" Value="{Binding Day}" />
+              <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerRule]}" />
+            </Grid>
           </StackPanel>
           <TextBlock Text="{Binding [SummerLocalTime]}" Classes="caption" />
           <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
             <StackPanel Spacing="4">
               <TextBlock Text="{Binding [SummerHour]}" />
-              <NumericUpDown Name="RuleHourInput" Minimum="0" Maximum="23" FormatString="00" Value="{Binding Hour}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <NumericUpDown Name="RuleHourInput" Minimum="0" Maximum="23" FormatString="00" Value="{Binding Hour}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerTimeOfDay]}" />
+              </Grid>
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="4">
               <TextBlock Text="{Binding [SummerMinute]}" />
-              <NumericUpDown Name="RuleMinuteInput" Minimum="0" Maximum="59" FormatString="00" Value="{Binding Minute}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <NumericUpDown Name="RuleMinuteInput" Minimum="0" Maximum="59" FormatString="00" Value="{Binding Minute}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerTimeOfDay]}" />
+              </Grid>
             </StackPanel>
           </Grid>
         </StackPanel>
@@ -119,9 +141,12 @@
             <TextBlock Text="{Binding LocationName}" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Right" />
             <TextBlock Text="{Binding CurrentClock}" Foreground="{DynamicResource HeaderMutedBrush}" FontSize="12" HorizontalAlignment="Right" />
           </StackPanel>
-          <ComboBox Width="155" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
-            <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding NativeName}" /></DataTemplate></ComboBox.ItemTemplate>
-          </ComboBox>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <ComboBox Width="155" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
+              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding NativeName}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipLanguage]}" />
+          </Grid>
         </StackPanel>
       </Grid>
     </Border>
@@ -130,7 +155,10 @@
       <StackPanel Spacing="4">
       <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
         <Button Classes="nav" Content="{Binding PauseButtonLabel}" Click="OnToggleNotificationsPause" Margin="4" />
-        <CheckBox Content="{Binding NotificationsLabel}" IsChecked="{Binding NotificationsEnabled}" Margin="8,4" VerticalAlignment="Center" />
+        <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+          <CheckBox Content="{Binding NotificationsLabel}" IsChecked="{Binding NotificationsEnabled}" Margin="8,4" VerticalAlignment="Center" />
+          <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipNotifications]}" />
+        </Grid>
         <Button Classes="nav" Content="{Binding [PlayBundledAthan]}" Click="OnPlayBundledAthan" Margin="4" />
         <Button Classes="nav" Content="{Binding [StopAudio]}" Click="OnStopAudio" Margin="4" />
       </WrapPanel>
@@ -226,18 +254,25 @@
           <TabItem Header="{Binding [General]}">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <StackPanel Margin="20" Spacing="18" MaxWidth="700" HorizontalAlignment="Stretch">
+          <WrapPanel>
+            <Button Name="UserGuideButton" Classes="nav" Content="{Binding [UserGuide]}" Click="OnHelp" Margin="0,0,8,0" />
+            <Button Classes="nav" Content="{Binding AboutLabel}" Click="OnAbout" />
+          </WrapPanel>
           <Border Classes="card">
             <StackPanel Spacing="10">
               <TextBlock Classes="section" Text="{Binding [SettingsTransfer]}" />
               <TextBlock Text="{Binding [SettingsAllBackupHelp]}" Classes="caption" />
-              <ComboBox Name="SettingsBackupScope" SelectedIndex="0" HorizontalAlignment="Stretch">
-                <ComboBoxItem Tag="All" Content="{Binding [SettingsAllBackup]}" />
-                <ComboBoxItem Tag="General" Content="{Binding [General]}" />
-                <ComboBoxItem Tag="Location" Content="{Binding [Location]}" />
-                <ComboBoxItem Tag="PrayerClock" Content="{Binding [PrayerClock]}" />
-                <ComboBoxItem Tag="AudioAdhkar" Content="{Binding [AudioAdhkar]}" />
-                <ComboBoxItem Tag="MovementBreaks" Content="{Binding [MovementBreaks]}" />
-              </ComboBox>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <ComboBox Name="SettingsBackupScope" SelectedIndex="0" HorizontalAlignment="Stretch">
+                  <ComboBoxItem Tag="All" Content="{Binding [SettingsAllBackup]}" />
+                  <ComboBoxItem Tag="General" Content="{Binding [General]}" />
+                  <ComboBoxItem Tag="Location" Content="{Binding [Location]}" />
+                  <ComboBoxItem Tag="PrayerClock" Content="{Binding [PrayerClock]}" />
+                  <ComboBoxItem Tag="AudioAdhkar" Content="{Binding [AudioAdhkar]}" />
+                  <ComboBoxItem Tag="MovementBreaks" Content="{Binding [MovementBreaks]}" />
+                </ComboBox>
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipBackup]}" />
+              </Grid>
               <WrapPanel>
                 <Button Name="ExportSettingsButton" Content="{Binding [ExportSettings]}" Click="OnExportSettings" Margin="0,4,8,4" />
                 <Button Name="ImportSettingsButton" Content="{Binding [ImportSettings]}" Click="OnImportSettings" Margin="0,4,8,4" />
@@ -247,40 +282,69 @@
           </Border>
           <Border Classes="card"><StackPanel Spacing="10">
               <TextBlock Text="{Binding [ReadingHighlightSpeed]}" />
-              <NumericUpDown Name="ReadingHighlightSpeedInput" Value="{Binding ReadingHighlightSpeed}" Minimum="2" Maximum="20"
-                             ShowButtonSpinner="True" Width="140" HorizontalAlignment="Left"
-                             AutomationProperties.Name="{Binding [ReadingHighlightSpeed]}" />
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <NumericUpDown Name="ReadingHighlightSpeedInput" Value="{Binding ReadingHighlightSpeed}" Minimum="2" Maximum="20"
+                               ShowButtonSpinner="True" Width="140" HorizontalAlignment="Left"
+                               AutomationProperties.Name="{Binding [ReadingHighlightSpeed]}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipHighlight]}" />
+              </Grid>
               <TextBlock Text="{Binding [ReadingHighlightSpeedHelp]}" Classes="caption" />
-              <CheckBox Content="{Binding DarkModeLabel}" IsChecked="{Binding UseDarkMode}" />
-              <CheckBox Content="{Binding [EnableLogging]}" IsChecked="{Binding LoggingEnabled}" />
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding DarkModeLabel}" IsChecked="{Binding UseDarkMode}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipTheme]}" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding [EnableLogging]}" IsChecked="{Binding LoggingEnabled}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipLogs]}" />
+              </Grid>
               <TextBlock Text="{Binding LoggingError}" Classes="caption" />
-              <StackPanel Spacing="6" IsEnabled="{Binding LoggingEnabled}">
+              <StackPanel Spacing="6">
                 <TextBlock Text="{Binding [LogCleanupIntervalDays]}" />
-                <NumericUpDown Name="LogCleanupIntervalInput" Value="{Binding LogCleanupIntervalDays}" Minimum="0" Maximum="30"
-                               Width="140" HorizontalAlignment="Left" FlowDirection="LeftToRight"
-                               AutomationProperties.Name="{Binding [LogCleanupIntervalDays]}" />
+                <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                  <NumericUpDown Name="LogCleanupIntervalInput" Value="{Binding LogCleanupIntervalDays}" Minimum="0" Maximum="30"
+                                 IsEnabled="{Binding LoggingEnabled}"
+                                 Width="140" HorizontalAlignment="Left" FlowDirection="LeftToRight"
+                                 AutomationProperties.Name="{Binding [LogCleanupIntervalDays]}" />
+                  <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipLogCleanup]}" />
+                </Grid>
                 <TextBlock Text="{Binding [LogCleanupHelp]}" Classes="caption" />
                 <TextBlock Text="{Binding [LogRetentionDays]}" />
-                <NumericUpDown Name="LogRetentionInput" Value="{Binding LogRetentionDays}" Minimum="1" Maximum="365"
-                               Width="140" HorizontalAlignment="Left" FlowDirection="LeftToRight"
-                               AutomationProperties.Name="{Binding [LogRetentionDays]}" />
+                <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                  <NumericUpDown Name="LogRetentionInput" Value="{Binding LogRetentionDays}" Minimum="1" Maximum="365"
+                                 IsEnabled="{Binding LoggingEnabled}"
+                                 Width="140" HorizontalAlignment="Left" FlowDirection="LeftToRight"
+                                 AutomationProperties.Name="{Binding [LogRetentionDays]}" />
+                  <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipLogRetention]}" />
+                </Grid>
               </StackPanel>
-              <CheckBox Content="{Binding [DebugLogging]}" IsChecked="{Binding DebugLoggingEnabled}" IsEnabled="{Binding LoggingEnabled}" />
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding [DebugLogging]}" IsChecked="{Binding DebugLoggingEnabled}" IsEnabled="{Binding LoggingEnabled}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipDebugLogs]}" />
+              </Grid>
+              <Button Name="OpenLogsFolderButton" Content="{Binding [OpenLogsFolder]}" Click="OnOpenLogsFolder" />
               <Button Name="EmailLogsButton" Content="{Binding [EmailLogs]}" Click="OnEmailLogs" />
-              <CheckBox Content="{Binding CloseToTrayLabel}" IsChecked="{Binding CloseToTray}" />
-              <CheckBox Content="{Binding [StartMinimized]}" IsChecked="{Binding StartMinimized}" />
-              <CheckBox Content="{Binding [StartOnLogin]}" IsChecked="{Binding StartOnLogin}" />
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding CloseToTrayLabel}" IsChecked="{Binding CloseToTray}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipTray]}" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding [StartMinimized]}" IsChecked="{Binding StartMinimized}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipMinimize]}" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding [StartOnLogin]}" IsChecked="{Binding StartOnLogin}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipLogin]}" />
+              </Grid>
               <TextBlock Text="{Binding LoginStartupError}" Classes="caption" />
               <TextBlock Name="SettingsStatusText" Text="{Binding SettingsStatus}" TextWrapping="Wrap" />
-              <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,5,0,0">
-                <Button Classes="nav" Content="{Binding HelpLabel}" Click="OnHelp" HorizontalContentAlignment="Center" />
-                <Button Grid.Column="1" Classes="nav" Content="{Binding AboutLabel}" Click="OnAbout" HorizontalContentAlignment="Center" />
-              </Grid>
               <WrapPanel Margin="0,5">
                 <Button Name="ProjectPageButton" Content="{Binding [ProjectPage]}" Click="OnOpenProjectPage" Margin="0,4,8,4" />
                 <Button Name="ReleasesPageButton" Content="{Binding [ReleasesPage]}" Click="OnOpenReleasesPage" Margin="0,4,8,4" />
               </WrapPanel>
-              <CheckBox Name="NotifyAboutUpdatesInput" Content="{Binding [NotifyAboutUpdates]}" IsChecked="{Binding NotifyAboutUpdates}" />
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Name="NotifyAboutUpdatesInput" Content="{Binding [NotifyAboutUpdates]}" IsChecked="{Binding NotifyAboutUpdates}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipUpdates]}" />
+              </Grid>
               <TextBlock Classes="caption" Text="{Binding [UpdateCheckHelp]}" TextWrapping="Wrap" />
               <WrapPanel>
                 <Button Name="CheckForUpdatesButton" Content="{Binding [CheckForUpdates]}" Click="OnCheckForUpdates"
@@ -317,8 +381,11 @@
                 <TextBlock Text="{Binding [PickTimeZoneByCity]}" TextWrapping="Wrap" />
                 <Button Content="{Binding [Cancel]}" Click="OnCancelPickTimeZone" />
               </StackPanel>
-              <TextBox Name="LocationSearchInput" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                       PlaceholderText="{Binding SearchPlaceLabel}" PlaceholderForeground="{DynamicResource MutedTextBrush}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Name="LocationSearchInput" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         PlaceholderText="{Binding SearchPlaceLabel}" PlaceholderForeground="{DynamicResource MutedTextBrush}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSearch]}" />
+              </Grid>
               <ScrollViewer MaxHeight="240"><ItemsControl ItemsSource="{Binding SearchResults}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
@@ -339,25 +406,40 @@
                 <StackPanel Spacing="8" Margin="0,10">
                   <TextBlock Text="{Binding [CoordinateHelp]}" Classes="caption" />
                   <TextBlock Text="{Binding [LocationName]}" />
-                  <TextBox Name="ManualLocationNameInput" Text="{Binding ManualName}" MaxLength="100" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBox Name="ManualLocationNameInput" Text="{Binding ManualName}" MaxLength="100" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipPlaceName]}" />
+                  </Grid>
                   <TextBlock Text="{Binding [Latitude]}" />
-                  <NumericUpDown Name="ManualLatitudeInput" Classes="coordinate" Minimum="-90" Maximum="90" Increment="0.0001" FormatString="0.####" Value="{Binding ManualLatitude}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <NumericUpDown Name="ManualLatitudeInput" Classes="coordinate" Minimum="-90" Maximum="90" Increment="0.0001" FormatString="0.####" Value="{Binding ManualLatitude}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipLatitude]}" />
+                  </Grid>
                   <TextBlock Text="{Binding [Longitude]}" />
-                  <NumericUpDown Name="ManualLongitudeInput" Classes="coordinate" Minimum="-180" Maximum="180" Increment="0.0001" FormatString="0.####" Value="{Binding ManualLongitude}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <NumericUpDown Name="ManualLongitudeInput" Classes="coordinate" Minimum="-180" Maximum="180" Increment="0.0001" FormatString="0.####" Value="{Binding ManualLongitude}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipLongitude]}" />
+                  </Grid>
                   <TextBlock Text="{Binding ManualTimeZoneLabel}" TextWrapping="Wrap" />
                   <WrapPanel>
                     <Button Content="{Binding [UseComputerTimeZone]}" Click="OnUseComputerTimeZone" Margin="0,0,8,8" />
                     <Button Name="PickTimeZoneByCityButton" Content="{Binding [PickTimeZoneByCityButton]}" Click="OnPickTimeZoneByCity" Margin="0,0,8,8" />
                   </WrapPanel>
                   <Expander Name="AdvancedTimeZoneEditor" Header="{Binding [AdvancedTimeZone]}">
-                    <AutoCompleteBox Name="ManualTimeZoneInput" ItemsSource="{Binding TimeZones}"
-                                     IsVisible="{Binding #AdvancedTimeZoneEditor.IsExpanded}"
-                                     Text="{Binding ManualTimeZone, Mode=TwoWay}" FilterMode="ContainsOrdinal"
-                                     MinimumPrefixLength="0" FlowDirection="LeftToRight"
-                                     AutomationProperties.Name="{Binding [TimeZone]}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <AutoCompleteBox Name="ManualTimeZoneInput" ItemsSource="{Binding TimeZones}"
+                                       IsVisible="{Binding #AdvancedTimeZoneEditor.IsExpanded}"
+                                       Text="{Binding ManualTimeZone, Mode=TwoWay}" FilterMode="ContainsOrdinal"
+                                       MinimumPrefixLength="0" FlowDirection="LeftToRight"
+                                       AutomationProperties.Name="{Binding [TimeZone]}" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipZone]}" />
+                    </Grid>
                   </Expander>
                   <TextBlock Text="{Binding [CountryCode]}" />
-                  <TextBox Name="ManualCountryInput" Text="{Binding ManualCountry}" MaxLength="2" FlowDirection="LeftToRight" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBox Name="ManualCountryInput" Text="{Binding ManualCountry}" MaxLength="2" FlowDirection="LeftToRight" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipCountry]}" />
+                  </Grid>
                   <TextBlock Text="{Binding LocationError}" Foreground="{DynamicResource AccentTextBrush}" />
                   <Button Content="{Binding [SaveLocation]}" Click="OnAddLocation"
                           IsEnabled="{Binding !IsPickingManualTimeZone}" HorizontalAlignment="Stretch" />
@@ -365,9 +447,12 @@
               </Expander>
               <Expander Header="{Binding [SavedLocations]}">
                 <StackPanel Spacing="8" Margin="0,10">
-                  <ComboBox Name="SavedLocationSelector" ItemsSource="{Binding SavedLocations}" SelectedItem="{Binding SelectedSavedLocation}">
-                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding City}" /></DataTemplate></ComboBox.ItemTemplate>
-                  </ComboBox>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <ComboBox Name="SavedLocationSelector" ItemsSource="{Binding SavedLocations}" SelectedItem="{Binding SelectedSavedLocation}">
+                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding City}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSavedPlaces]}" />
+                  </Grid>
                   <Button Content="{Binding [Remove]}" Click="OnRemoveLocation" />
                 </StackPanel>
               </Expander>
@@ -388,36 +473,60 @@
             <ScrollViewer HorizontalScrollBarVisibility="Disabled">
               <StackPanel Margin="20" Spacing="18" MaxWidth="700" HorizontalAlignment="Stretch">
           <Border Classes="card"><StackPanel Spacing="10">
-              <CheckBox Content="{Binding AutomaticConventionLabel}" IsChecked="{Binding UseAutomaticConvention}" />
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding AutomaticConventionLabel}" IsChecked="{Binding UseAutomaticConvention}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipConvention]}" />
+              </Grid>
               <TextBlock Classes="caption" Text="{Binding ConventionLabel}" Margin="0,3,0,0" />
               <TextBlock Text="{Binding ConventionDescription}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
               <TextBlock Classes="caption" Text="{Binding MethodLabel}" />
-              <ComboBox Name="MethodSelector" ItemsSource="{Binding MethodOptions}" SelectedItem="{Binding SelectedMethodOption}">
-                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-              </ComboBox>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <ComboBox Name="MethodSelector" ItemsSource="{Binding MethodOptions}" SelectedItem="{Binding SelectedMethodOption}">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipMethod]}" />
+              </Grid>
               <TextBlock Classes="caption" Text="{Binding AsrLabel}" Margin="0,5,0,0" />
-              <ComboBox Name="AsrSelector" ItemsSource="{Binding AsrOptions}" SelectedItem="{Binding SelectedAsr}">
-                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-              </ComboBox>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <ComboBox Name="AsrSelector" ItemsSource="{Binding AsrOptions}" SelectedItem="{Binding SelectedAsr}">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipAsr]}" />
+              </Grid>
               <TextBlock Classes="caption" Text="{Binding HighLatitudeLabel}" Margin="0,5,0,0" />
-              <ComboBox Name="HighLatitudeSelector" ItemsSource="{Binding HighLatitudeOptions}" SelectedItem="{Binding SelectedHighLatitude}">
-                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-              </ComboBox>
-              <CheckBox Content="{Binding ClockLabel}" IsChecked="{Binding Use24HourClock}" Margin="0,7,0,0" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <ComboBox Name="HighLatitudeSelector" ItemsSource="{Binding HighLatitudeOptions}" SelectedItem="{Binding SelectedHighLatitude}">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipHighLatitude]}" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding ClockLabel}" IsChecked="{Binding Use24HourClock}" Margin="0,7,0,0" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipClock]}" />
+              </Grid>
               <Expander Header="{Binding [SummerTimeTitle]}" IsExpanded="True">
                 <StackPanel Spacing="8" Margin="12">
                   <TextBlock Text="{Binding [SummerDraftHelp]}" Classes="caption" />
                   <TextBlock Text="{Binding ActiveSummerTimeDescription}" TextWrapping="Wrap" FontWeight="SemiBold" />
                   <TextBlock Text="{Binding [SummerTimeMode]}" Classes="caption" />
-                  <ComboBox Name="SummerTimeModeInput" ItemsSource="{Binding SummerTimeModes}" SelectedItem="{Binding SelectedSummerTimeMode}" HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <CheckBox Name="SummerTimeInput" IsChecked="{Binding SummerTimeEnabled}" IsEnabled="{Binding ForceSummerTime}">
-                    <TextBlock Text="{Binding [SummerTimeEnabled]}" />
-                  </CheckBox>
-                  <Grid ColumnDefinitions="*,120" ColumnSpacing="8">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <ComboBox Name="SummerTimeModeInput" ItemsSource="{Binding SummerTimeModes}" SelectedItem="{Binding SelectedSummerTimeMode}" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerMode]}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                    <CheckBox Name="SummerTimeInput" IsChecked="{Binding SummerTimeEnabled}" IsEnabled="{Binding ForceSummerTime}">
+                      <TextBlock Text="{Binding [SummerTimeEnabled]}" />
+                    </CheckBox>
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerForced]}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,152" ColumnSpacing="8">
                     <TextBlock Text="{Binding [SummerTimeMinutes]}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                    <NumericUpDown Name="SummerTimeMinutesInput" Grid.Column="1" Minimum="-180" Maximum="180" Value="{Binding SummerTimeMinutes}" IsEnabled="{Binding ManualSummerTime}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Column="1">
+                      <NumericUpDown Name="SummerTimeMinutesInput" Minimum="-180" Maximum="180" Value="{Binding SummerTimeMinutes}" IsEnabled="{Binding ManualSummerTime}" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipSummerOffset]}" />
+                    </Grid>
                   </Grid>
                   <TextBlock Text="{Binding SummerTimeRules}" TextWrapping="Wrap" />
                   <TextBlock Name="SummerTimeErrorText" Text="{Binding SummerTimeError}" Foreground="{DynamicResource ErrorTextBrush}" />
@@ -445,30 +554,57 @@
                   </WrapPanel>
                 </StackPanel>
               </Expander>
-              <CheckBox Content="{Binding NotificationsLabel}" IsChecked="{Binding NotificationsEnabled}" />
-              <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="8" Margin="0,4,0,4">
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding NotificationsLabel}" IsChecked="{Binding NotificationsEnabled}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipNotifications]}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,152,Auto" ColumnSpacing="8" Margin="0,4,0,4">
                 <TextBlock Text="{Binding [NotificationPauseMinutes]}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <NumericUpDown Grid.Column="1" Minimum="1" Maximum="1440" Value="{Binding NotificationPauseMinutes}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Column="1">
+                  <NumericUpDown Minimum="1" Maximum="1440" Value="{Binding NotificationPauseMinutes}" />
+                  <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipPause]}" />
+                </Grid>
                 <Button Grid.Column="2" Content="{Binding PauseButtonLabel}" Click="OnToggleNotificationsPause" MinWidth="110" />
               </Grid>
               <TextBlock Text="{Binding [LocationAdjustmentsHelp]}" Classes="caption" />
               <Expander Header="{Binding AdjustmentsLabel}" Margin="0,5,0,0">
-                <Grid Margin="0,10,0,0" ColumnDefinitions="*,112" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                <Grid Margin="0,10,0,0" ColumnDefinitions="*,144" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                       RowSpacing="6">
                   <TextBlock Text="{Binding PrayerRows[0].Name}" VerticalAlignment="Center" />
-                  <NumericUpDown Name="FajrAdjustmentInput" Grid.Column="1" Minimum="-60" Maximum="60" Value="{Binding FajrAdjustment}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Column="1">
+                    <NumericUpDown Name="FajrAdjustmentInput" Minimum="-60" Maximum="60" Value="{Binding FajrAdjustment}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipPrayerOffset]}" />
+                  </Grid>
                   <TextBlock Grid.Row="1" Text="{Binding PrayerRows[1].Name}" VerticalAlignment="Center" />
-                  <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="-60" Maximum="60" Value="{Binding SunriseAdjustment}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Row="1" Grid.Column="1">
+                    <NumericUpDown Minimum="-60" Maximum="60" Value="{Binding SunriseAdjustment}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipPrayerOffset]}" />
+                  </Grid>
                   <TextBlock Grid.Row="2" Text="{Binding PrayerRows[2].Name}" VerticalAlignment="Center" />
-                  <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="-60" Maximum="60" Value="{Binding DhuhrAdjustment}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Row="2" Grid.Column="1">
+                    <NumericUpDown Minimum="-60" Maximum="60" Value="{Binding DhuhrAdjustment}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipPrayerOffset]}" />
+                  </Grid>
                   <TextBlock Grid.Row="3" Text="{Binding PrayerRows[3].Name}" VerticalAlignment="Center" />
-                  <NumericUpDown Grid.Row="3" Grid.Column="1" Minimum="-60" Maximum="60" Value="{Binding AsrAdjustment}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Row="3" Grid.Column="1">
+                    <NumericUpDown Minimum="-60" Maximum="60" Value="{Binding AsrAdjustment}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipPrayerOffset]}" />
+                  </Grid>
                   <TextBlock Grid.Row="4" Text="{Binding PrayerRows[4].Name}" VerticalAlignment="Center" />
-                  <NumericUpDown Grid.Row="4" Grid.Column="1" Minimum="-60" Maximum="60" Value="{Binding MaghribAdjustment}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Row="4" Grid.Column="1">
+                    <NumericUpDown Minimum="-60" Maximum="60" Value="{Binding MaghribAdjustment}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipPrayerOffset]}" />
+                  </Grid>
                   <TextBlock Grid.Row="5" Text="{Binding PrayerRows[5].Name}" VerticalAlignment="Center" />
-                  <NumericUpDown Grid.Row="5" Grid.Column="1" Minimum="-60" Maximum="60" Value="{Binding IshaAdjustment}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Row="5" Grid.Column="1">
+                    <NumericUpDown Minimum="-60" Maximum="60" Value="{Binding IshaAdjustment}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipPrayerOffset]}" />
+                  </Grid>
                   <TextBlock Grid.Row="6" Text="{Binding HijriAdjustmentLabel}" VerticalAlignment="Center" />
-                  <NumericUpDown Grid.Row="6" Grid.Column="1" Minimum="-2" Maximum="2" Value="{Binding HijriAdjustment}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Row="6" Grid.Column="1">
+                    <NumericUpDown Minimum="-2" Maximum="2" Value="{Binding HijriAdjustment}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipHijri]}" />
+                  </Grid>
                 </Grid>
               </Expander>
             </StackPanel></Border>
@@ -482,10 +618,16 @@
             <StackPanel Spacing="12">
               <TextBlock Classes="section" Text="{Binding [Audio]}" />
               <TextBlock Text="{Binding [OggOnly]}" Classes="caption" />
-              <CheckBox Content="{Binding [PrayerAudioSwitch]}" IsChecked="{Binding PrayerAudioEnabled}" />
+              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                <CheckBox Content="{Binding [PrayerAudioSwitch]}" IsChecked="{Binding PrayerAudioEnabled}" />
+                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipPrayerAudio]}" />
+              </Grid>
               <TextBlock Text="{Binding [Volume]}" />
-              <Grid ColumnDefinitions="110,16,*">
-                <NumericUpDown Minimum="0" Maximum="100" Value="{Binding AudioVolume}" />
+              <Grid ColumnDefinitions="142,16,*">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <NumericUpDown Minimum="0" Maximum="100" Value="{Binding AudioVolume}" />
+                  <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipVolume]}" />
+                </Grid>
                 <Button Grid.Column="2" Content="{Binding [StopAudio]}" Click="OnStopAudio" />
               </Grid>
               <TextBlock Text="{Binding AudioStatus}" TextWrapping="Wrap" />
@@ -495,7 +637,10 @@
                     <TextBlock Classes="section" Text="{Binding [NotificationSettings]}" />
                     <Button Name="TestPrayerReminderButton" Content="{Binding [Test]}" Click="OnTestPrayerReminder" HorizontalAlignment="Left" />
                     <TextBlock Text="{Binding [NotificationTimingHelp]}" Classes="caption" TextWrapping="Wrap" />
-                    <CheckBox Name="NotificationMasterSwitch" Content="{Binding NotificationsLabel}" IsChecked="{Binding NotificationsEnabled}" />
+                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <CheckBox Name="NotificationMasterSwitch" Content="{Binding NotificationsLabel}" IsChecked="{Binding NotificationsEnabled}" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipNotifications]}" />
+                    </Grid>
                     <TextBlock Text="{Binding [AudioHelp]}" Classes="caption" />
                     <ItemsControl ItemsSource="{Binding NotificationRows}">
                       <ItemsControl.ItemTemplate>
@@ -504,29 +649,47 @@
                             <StackPanel Margin="0,12" Spacing="8">
                               <Border BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                                 <StackPanel Spacing="8">
-                                  <CheckBox Name="BeforePrayerSwitch" Content="{Binding BeforeLabel}" IsChecked="{Binding NotifyBefore}" />
-                                  <Grid ColumnDefinitions="*,110" ColumnSpacing="12">
+                                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                                    <CheckBox Name="BeforePrayerSwitch" Content="{Binding BeforeLabel}" IsChecked="{Binding NotifyBefore}" />
+                                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipBefore]}" />
+                                  </Grid>
+                                  <Grid ColumnDefinitions="*,142" ColumnSpacing="12">
                                     <TextBlock Text="{Binding $parent[Window].DataContext[BeforeMinutes]}" VerticalAlignment="Center" />
-                                    <NumericUpDown Name="BeforePrayerMinutesInput" Grid.Column="1" Minimum="1" Maximum="180" Value="{Binding MinutesBefore}" IsEnabled="{Binding NotifyBefore}" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Column="1">
+                                      <NumericUpDown Name="BeforePrayerMinutesInput" Minimum="1" Maximum="180" Value="{Binding MinutesBefore}" IsEnabled="{Binding NotifyBefore}" />
+                                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipBefore]}" />
+                                    </Grid>
                                   </Grid>
                                 </StackPanel>
                               </Border>
                               <Border BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                                 <StackPanel Spacing="8">
-                                  <CheckBox Name="AtPrayerSwitch" Content="{Binding AtTimeLabel}" IsChecked="{Binding NotifyAtTime}" />
+                                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                                    <CheckBox Name="AtPrayerSwitch" Content="{Binding AtTimeLabel}" IsChecked="{Binding NotifyAtTime}" />
+                                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipAtTime]}" />
+                                  </Grid>
                                   <TextBlock Text="{Binding AtTimeDescription}" Classes="caption" TextWrapping="Wrap" />
                                 </StackPanel>
                               </Border>
                               <Border BorderBrush="{DynamicResource TabBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                                 <StackPanel Spacing="8">
-                                  <CheckBox Name="AfterPrayerSwitch" Content="{Binding AfterLabel}" IsChecked="{Binding NotifyAfter}" />
-                                  <Grid ColumnDefinitions="*,110" ColumnSpacing="12">
+                                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                                    <CheckBox Name="AfterPrayerSwitch" Content="{Binding AfterLabel}" IsChecked="{Binding NotifyAfter}" />
+                                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipAfter]}" />
+                                  </Grid>
+                                  <Grid ColumnDefinitions="*,142" ColumnSpacing="12">
                                     <TextBlock Text="{Binding $parent[Window].DataContext[AfterMinutes]}" VerticalAlignment="Center" />
-                                    <NumericUpDown Name="AfterPrayerMinutesInput" Grid.Column="1" Minimum="1" Maximum="180" Value="{Binding MinutesAfter}" IsEnabled="{Binding NotifyAfter}" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Grid.Column="1">
+                                      <NumericUpDown Name="AfterPrayerMinutesInput" Minimum="1" Maximum="180" Value="{Binding MinutesAfter}" IsEnabled="{Binding NotifyAfter}" />
+                                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipAfter]}" />
+                                    </Grid>
                                   </Grid>
                                 </StackPanel>
                               </Border>
-                              <CheckBox Content="{Binding $parent[Window].DataContext[AudioEnabled]}" IsChecked="{Binding AudioEnabled}" />
+                              <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                                <CheckBox Content="{Binding $parent[Window].DataContext[AudioEnabled]}" IsChecked="{Binding AudioEnabled}" />
+                                <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipRowAudio]}" />
+                              </Grid>
                               <TextBlock Text="{Binding AudioFileName}" ToolTip.Tip="{Binding AudioPath}" FlowDirection="LeftToRight" />
                               <WrapPanel>
                                 <Button Margin="0,4,8,4" Content="{Binding $parent[Window].DataContext[ChooseAudio]}" Click="OnChoosePrayerAudio" />
@@ -544,32 +707,64 @@
                   <StackPanel Spacing="10" Margin="0,12">
                     <TextBlock Text="{Binding [PlaylistHelp]}" Classes="caption" />
                     <Button Name="TestAdhkarAudioButton" Content="{Binding [Test]}" Click="OnTestAdhkarAudio" HorizontalAlignment="Left" />
-                    <CheckBox Content="{Binding [EnableAdhkar]}" IsChecked="{Binding AdhkarEnabled}" />
-                    <CheckBox Content="{Binding [RandomOrder]}" IsChecked="{Binding AdhkarRandomOrder}" />
+                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <CheckBox Content="{Binding [EnableAdhkar]}" IsChecked="{Binding AdhkarEnabled}" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipAudioIntervalEnabled]}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <CheckBox Content="{Binding [RandomOrder]}" IsChecked="{Binding AdhkarRandomOrder}" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipAudioShuffle]}" />
+                    </Grid>
                     <TextBlock Text="{Binding [IntervalMinutes]}" />
-                    <NumericUpDown Width="120" HorizontalAlignment="Left" Minimum="1" Maximum="1440" Value="{Binding AdhkarIntervalMinutes}" />
-                    <Button Content="{Binding [AddAudioFiles]}" Click="OnAddAdhkarFiles" />
-                    <ListBox Name="AdhkarSelector" ItemsSource="{Binding AdhkarFiles}" SelectedItem="{Binding SelectedAdhkarFile}" MinHeight="100" MaxHeight="240" FlowDirection="LeftToRight">
-                      <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ListBox.ItemTemplate>
+                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <NumericUpDown Width="120" HorizontalAlignment="Left" Minimum="1" Maximum="1440" Value="{Binding AdhkarIntervalMinutes}" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipAudioInterval]}" />
+                    </Grid>
+                    <WrapPanel>
+                      <Button Margin="0,4,8,4" Content="{Binding [AddAudioFiles]}" Click="OnAddAdhkarFiles" />
+                      <Button Margin="0,4,8,4" Content="{Binding [OpenAdhkarFolder]}" Click="OnOpenAdhkarFolder" />
+                    </WrapPanel>
+                    <ListBox Name="AdhkarSelector" ItemsSource="{Binding AdhkarAudioRows}" SelectedValue="{Binding SelectedAdhkarFile, Mode=TwoWay}"
+                             SelectedValueBinding="{Binding Path}" MinHeight="100" MaxHeight="240" FlowDirection="LeftToRight">
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <CheckBox IsChecked="{Binding Enabled, Mode=TwoWay}" AutomationProperties.Name="{Binding FileName}" />
+                            <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" />
+                            <local:SettingHelp Explanation="{Binding $parent[Window].DataContext[TipPlaylist]}"
+                                               FlowDirection="{Binding $parent[Window].DataContext.FlowDirection}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
                     </ListBox>
                     <WrapPanel>
                       <Button Margin="0,4,8,4" Content="{Binding [Preview]}" Click="OnPreviewAdhkar" />
                       <Button Margin="0,4,8,4" Content="{Binding [MoveUp]}" Click="OnMoveAdhkarUp" />
-                      <Button Margin="0,4,8,4" Content="{Binding [Remove]}" Click="OnRemoveAdhkar" />
+                      <Button Name="RemoveAdhkarAudioButton" Margin="0,4,8,4" Content="{Binding [Remove]}" IsEnabled="{Binding CanRemoveAdhkarFile}" Click="OnRemoveAdhkar" />
                     </WrapPanel>
                   </StackPanel>
                 </TabItem>
                 <TabItem Header="{Binding [TextAdhkar]}">
                   <StackPanel Spacing="10" Margin="0,12">
                     <TextBlock Text="{Binding [BundledAdhkarCaption]}" Classes="caption" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding [AdhkarLanguage]}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <ComboBox Name="AdhkarLanguageSelector" ItemsSource="{Binding Languages}"
+                                SelectedItem="{Binding SelectedAdhkarLanguage}" AutomationProperties.Name="{Binding [AdhkarLanguage]}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate><TextBlock Text="{Binding NativeName}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipTextLanguage]}" />
+                    </Grid>
                     <Expander Name="MorningAdhkarSection" Header="{Binding [MorningAdhkar]}" IsExpanded="{Binding IsMorningAdhkarExpanded}">
-                      <TextBlock Text="{Binding MorningAdhkarReading}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding MorningAdhkarReading}" FlowDirection="{Binding AdhkarReadingFlowDirection}" TextWrapping="Wrap" />
                     </Expander>
                     <Expander Name="EveningAdhkarSection" Header="{Binding [EveningAdhkar]}" IsExpanded="{Binding IsEveningAdhkarExpanded}">
-                      <TextBlock Text="{Binding EveningAdhkarReading}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding EveningAdhkarReading}" FlowDirection="{Binding AdhkarReadingFlowDirection}" TextWrapping="Wrap" />
                     </Expander>
                     <Expander Name="GeneralAdhkarSection" Header="{Binding [GeneralAdhkar]}" IsExpanded="{Binding IsGeneralAdhkarExpanded}">
-                      <TextBlock Text="{Binding GeneralAdhkarReading}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding GeneralAdhkarReading}" FlowDirection="{Binding AdhkarReadingFlowDirection}" TextWrapping="Wrap" />
                     </Expander>
                     <Expander Name="PersonalizedAdhkarSection" Header="{Binding [PersonalizedAdhkar]}" IsExpanded="{Binding IsPersonalizedAdhkarExpanded}">
                       <StackPanel Spacing="10">
@@ -582,42 +777,69 @@
                         </ItemsControl>
                       </StackPanel>
                     </Expander>
-                    <CheckBox Content="{Binding [EnableTextAdhkar]}" IsChecked="{Binding TextAdhkarEnabled}" />
+                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <CheckBox Content="{Binding [EnableTextAdhkar]}" IsChecked="{Binding TextAdhkarEnabled}" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipTextEnabled]}" />
+                    </Grid>
                     <TextBlock Text="{Binding [TextAdhkarHelp]}" Classes="caption" />
                     <TextBlock Text="{Binding [DisplaySeconds]}" />
-                    <NumericUpDown Minimum="5" Maximum="600" Value="{Binding TextAdhkarDisplaySeconds}" Width="120" HorizontalAlignment="Left" />
+                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <NumericUpDown Minimum="5" Maximum="600" Value="{Binding TextAdhkarDisplaySeconds}" Width="120" HorizontalAlignment="Left" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipTextDuration]}" />
+                    </Grid>
                     <TextBlock Text="{Binding [PauseMinutes]}" />
-                    <NumericUpDown Minimum="1" Maximum="1440" Value="{Binding TextAdhkarPauseMinutes}" Width="120" HorizontalAlignment="Left" />
+                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <NumericUpDown Minimum="1" Maximum="1440" Value="{Binding TextAdhkarPauseMinutes}" Width="120" HorizontalAlignment="Left" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipTextPause]}" />
+                    </Grid>
                     <TextBlock Text="{Binding [AdhkarCategory]}" />
-                    <ComboBox Name="AdhkarCategorySelector" ItemsSource="{Binding AdhkarCategories}"
-                              SelectedItem="{Binding SelectedAdhkarCategory}" HorizontalAlignment="Stretch"
-                              AutomationProperties.Name="{Binding [AdhkarCategory]}">
-                      <ComboBox.ItemTemplate>
-                        <DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate>
-                      </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <CheckBox Content="{Binding [AdhkarCategoryEnabled]}" IsChecked="{Binding AdhkarCategoryEnabled}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <ComboBox Name="AdhkarCategorySelector" ItemsSource="{Binding AdhkarCategories}"
+                                SelectedItem="{Binding SelectedAdhkarCategory}" HorizontalAlignment="Stretch"
+                                AutomationProperties.Name="{Binding [AdhkarCategory]}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipCategory]}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                      <CheckBox Content="{Binding [AdhkarCategoryEnabled]}" IsChecked="{Binding AdhkarCategoryEnabled}" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipCategoryEnabled]}" />
+                    </Grid>
                     <WrapPanel IsEnabled="{Binding AdhkarCategoryEnabled}">
                       <StackPanel Spacing="4" Margin="0,0,12,4">
                         <TextBlock Text="{Binding [AdhkarScheduleStart]}" />
-                        <TimePicker Name="AdhkarStartPicker" SelectedTime="{Binding AdhkarStartTime}" ClockIdentifier="24HourClock"
-                                    FlowDirection="LeftToRight" AutomationProperties.Name="{Binding [AdhkarScheduleStart]}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                          <TimePicker Name="AdhkarStartPicker" SelectedTime="{Binding AdhkarStartTime}" ClockIdentifier="24HourClock"
+                                      FlowDirection="LeftToRight" AutomationProperties.Name="{Binding [AdhkarScheduleStart]}" />
+                          <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipScheduleStart]}" />
+                        </Grid>
                       </StackPanel>
                       <StackPanel Spacing="4" Margin="0,0,12,4">
                         <TextBlock Text="{Binding [AdhkarScheduleEnd]}" />
-                        <TimePicker Name="AdhkarEndPicker" SelectedTime="{Binding AdhkarEndTime}" ClockIdentifier="24HourClock"
-                                    FlowDirection="LeftToRight" AutomationProperties.Name="{Binding [AdhkarScheduleEnd]}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                          <TimePicker Name="AdhkarEndPicker" SelectedTime="{Binding AdhkarEndTime}" ClockIdentifier="24HourClock"
+                                      FlowDirection="LeftToRight" AutomationProperties.Name="{Binding [AdhkarScheduleEnd]}" />
+                          <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipScheduleEnd]}" />
+                        </Grid>
                       </StackPanel>
                     </WrapPanel>
                     <TextBlock Text="{Binding [AdhkarScheduleHelp]}" Classes="caption" TextWrapping="Wrap" />
                     <TextBlock Name="PersonalizedAdhkarHelp" Text="{Binding [PersonalizedAdhkarHelp]}" Classes="caption"
                                TextWrapping="Wrap" IsVisible="{Binding IsPersonalizedAdhkarSelected}" />
                     <Button Name="TestTextAdhkarButton" Content="{Binding [Test]}" Click="OnTestTextAdhkar" HorizontalAlignment="Left" />
-                    <ListBox Name="TextAdhkarSelector" ItemsSource="{Binding AdhkarTexts}" SelectedItem="{Binding SelectedAdhkarText}" MinHeight="100" MaxHeight="180">
-                      <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ListBox.ItemTemplate>
-                    </ListBox>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <ListBox Name="TextAdhkarSelector" ItemsSource="{Binding AdhkarTexts}" SelectedItem="{Binding SelectedAdhkarText}" MinHeight="100" MaxHeight="180">
+                        <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ListBox.ItemTemplate>
+                      </ListBox>
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipCustomText]}" />
+                    </Grid>
                     <TextBlock Text="{Binding [TextToRead]}" />
-                    <TextBox Text="{Binding AdhkarTextDraft}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="180" MaxLength="5000" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <TextBox Text="{Binding AdhkarTextDraft}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" MaxHeight="180" MaxLength="5000" />
+                      <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipCustomText]}" />
+                    </Grid>
                     <WrapPanel>
                       <Button Margin="0,4,8,4" Content="{Binding [AddText]}" Click="OnAddAdhkarText" />
                       <Button Margin="0,4,8,4" Content="{Binding [UpdateText]}" Click="OnUpdateAdhkarText" />
@@ -637,23 +859,50 @@
                 <Border Classes="card"><StackPanel Spacing="10">
                   <TextBlock Classes="section" Text="{Binding [MovementBreaks]}" />
                   <TextBlock Classes="caption" Text="{Binding [MovementBreaksHelp]}" />
-                  <CheckBox Name="MovementEnabledCheckBox" IsEnabled="{Binding MovementSettingsLoaded}" Content="{Binding [MovementBreaksEnabled]}" IsChecked="{Binding MovementBreaksEnabled}" />
+                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                    <CheckBox Name="MovementEnabledCheckBox" IsEnabled="{Binding MovementSettingsLoaded}" Content="{Binding [MovementBreaksEnabled]}" IsChecked="{Binding MovementBreaksEnabled}" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipMovementEnabled]}" />
+                  </Grid>
                   <TextBlock Text="{Binding [MovementIntervalMinutes]}" />
-                  <NumericUpDown Name="MovementIntervalInput" IsEnabled="{Binding MovementSettingsLoaded}" Minimum="1" Maximum="1440" Value="{Binding MovementIntervalMinutes}" Width="140" HorizontalAlignment="Left" />
+                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                    <NumericUpDown Name="MovementIntervalInput" IsEnabled="{Binding MovementSettingsLoaded}" Minimum="1" Maximum="1440" Value="{Binding MovementIntervalMinutes}" Width="140" HorizontalAlignment="Left" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipMovementInterval]}" />
+                  </Grid>
                   <TextBlock Text="{Binding [MovementDisplaySeconds]}" />
-                  <NumericUpDown Name="MovementDurationInput" IsEnabled="{Binding MovementSettingsLoaded}" Minimum="5" Maximum="600" Value="{Binding MovementDisplaySeconds}" Width="140" HorizontalAlignment="Left" />
+                  <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6" HorizontalAlignment="Left">
+                    <NumericUpDown Name="MovementDurationInput" IsEnabled="{Binding MovementSettingsLoaded}" Minimum="5" Maximum="600" Value="{Binding MovementDisplaySeconds}" Width="140" HorizontalAlignment="Left" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipMovementDuration]}" />
+                  </Grid>
+                  <TextBlock Text="{Binding [MovementReminderLanguage]}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <ComboBox Name="MovementReminderLanguageSelector" IsEnabled="{Binding MovementSettingsLoaded}"
+                              ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedMovementReminderLanguage}"
+                              AutomationProperties.Name="{Binding [MovementReminderLanguage]}">
+                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding NativeName}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipMovementLanguage]}" />
+                  </Grid>
                   <Button Name="MovementTestButton" IsEnabled="{Binding MovementSettingsLoaded}" Content="{Binding [MovementTest]}" Click="OnTestMovementBreak" HorizontalAlignment="Left" />
                   <TextBlock Classes="caption" Text="{Binding [MovementSafety]}" />
                   <TextBlock Classes="section" Text="{Binding [MovementPracticeList]}" />
-                  <ListBox Name="MovementPracticeSelector" IsEnabled="{Binding MovementSettingsLoaded}" ItemsSource="{Binding MovementPractices}" SelectedItem="{Binding SelectedMovementPractice}" MinHeight="90" MaxHeight="160">
-                    <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate></ListBox.ItemTemplate>
-                  </ListBox>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <ListBox Name="MovementPracticeSelector" IsEnabled="{Binding MovementSettingsLoaded}" ItemsSource="{Binding MovementPractices}" SelectedItem="{Binding SelectedMovementPractice}" MinHeight="90" MaxHeight="160">
+                      <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipMovementPractice]}" />
+                  </Grid>
                   <TextBlock Text="{Binding [MovementTranslationLanguage]}" />
-                  <ComboBox Name="MovementLanguageSelector" IsEnabled="{Binding MovementSettingsLoaded}" ItemsSource="{Binding Languages}" SelectedItem="{Binding MovementEditorLanguage}">
-                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding NativeName}" /></DataTemplate></ComboBox.ItemTemplate>
-                  </ComboBox>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <ComboBox Name="MovementLanguageSelector" IsEnabled="{Binding MovementSettingsLoaded}" ItemsSource="{Binding Languages}" SelectedItem="{Binding MovementEditorLanguage}">
+                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding NativeName}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipMovementEditorLanguage]}" />
+                  </Grid>
                   <TextBlock Text="{Binding [MovementPracticeText]}" />
-                  <TextBox Name="MovementInstructionInput" IsEnabled="{Binding MovementSettingsLoaded}" Text="{Binding MovementTextDraft}" FlowDirection="{Binding MovementInstructionDirection}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="160" MaxLength="1000" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBox Name="MovementInstructionInput" IsEnabled="{Binding MovementSettingsLoaded}" Text="{Binding MovementTextDraft}" FlowDirection="{Binding MovementInstructionDirection}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="160" MaxLength="1000" />
+                    <local:SettingHelp Grid.Column="1" Explanation="{Binding $parent[Window].DataContext[TipMovementText]}" />
+                  </Grid>
                   <WrapPanel>
                     <Button Name="MovementAddButton" IsEnabled="{Binding MovementSettingsLoaded}" Margin="0,4,8,4" Content="{Binding [MovementAdd]}" Click="OnAddMovementPractice" />
                     <Button Name="MovementUpdateButton" IsEnabled="{Binding MovementSettingsLoaded}" Margin="0,4,8,4" Content="{Binding [MovementUpdate]}" Click="OnUpdateMovementPractice" />

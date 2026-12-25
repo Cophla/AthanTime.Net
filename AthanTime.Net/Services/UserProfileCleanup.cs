@@ -54,7 +54,7 @@ public sealed class UserProfileCleanup(string directory, ILoginStartupService lo
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException
             or InvalidOperationException)
         {
-            logger.LogWarning(exception, "Current-user settings cleanup failed; retry after closing the app and checking access");
+            logger.LogWarning("Current-user settings cleanup failed; retry after closing the app and checking access ({ErrorType})", exception.GetType().Name);
             return exception is UnauthorizedAccessException or System.Security.SecurityException
                 ? UserProfileCleanupResult.AccessDenied : UserProfileCleanupResult.Failed;
         }

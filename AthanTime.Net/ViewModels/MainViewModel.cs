@@ -184,7 +184,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         IMovementBreakRepository movementRepository,
         MovementBreakScheduler movementScheduler,
         ReleaseChecker? releaseChecker = null,
-        Lazy<AppSettings>? startupSettings = null)
+        Lazy<AppSettings>? startupSettings = null,
+        AdhkarRecordingFolder? adhkarFolder = null)
     {
         _prayerCalculator = prayerCalculator;
         _prayerConventionRepository = prayerConventionRepository;
@@ -195,6 +196,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _logger = logger;
         _manualLocations = manualLocations;
         _audioPlayer = audioPlayer;
+        _adhkarFolder = adhkarFolder;
         _adhkarScheduler = adhkarScheduler;
         _timeProvider = timeProvider;
         _releaseChecker = releaseChecker;
@@ -225,8 +227,10 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _selectedDate = DateOnly.FromDateTime(_locationNow());
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => Tick();
+        RefreshAdhkarRecordings();
         _refreshAll();
-        _logger.LogInformation("Main view initialized for {LocationId} in {Language}", _location.Id, _settings.Language);
+        _logger.LogInformation("Main view initialized; city confirmation required: {ConfirmationRequired}",
+            _settings.LocationNeedsConfirmation);
     }
 
     /// <summary>Raised when a bound property changes.</summary>
@@ -370,7 +374,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                 or InvalidOperationException or PlatformNotSupportedException or System.Security.SecurityException)
             {
-                _logger.LogError(exception, "Could not change start-on-login registration");
+                _logger.LogError("Could not change start-on-login registration ({ErrorType})", exception.GetType().Name);
                 _loginStartupError = true;
                 _onPropertyChanged(nameof(StartOnLogin));
                 _onPropertyChanged(nameof(LoginStartupError));
@@ -499,7 +503,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _adhkarScheduler.Reset();
         _textAdhkarScheduler.Reset();
         _resetMovementBreaks();
-        TextAdhkarChanged?.Invoke(this, null);
+        _notifyTextAdhkarChanged(_timeProvider.GetUtcNow());
         if (NotificationsPaused)
         {
             _ = _audioPlayer.StopAsync();
@@ -685,7 +689,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _settingsActionStatusKey = "SettingsImportFailed";
         _onPropertyChanged(nameof(SettingsStatus));
         _onPropertyChanged(nameof(HasSettingsStatus));
-        _logger.LogWarning("Settings import has an unknown location {LocationId}; active preferences unchanged", imported.LocationId);
+        _logger.LogWarning("Settings import references a location that could not be resolved");
         return false;
     }
 
@@ -724,7 +728,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception exception) when (_movementStorageException(exception))
         {
-            _logger.LogWarning(exception, "Could not save or restore the movement portion of the settings backup");
+            _logger.LogWarning("Could not save or restore the movement portion of the settings backup ({ErrorType})", exception.GetType().Name);
             return false;
         }
 
@@ -755,6 +759,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
     private void _refreshImportedSettings(AppSettings imported)
     {
         _settings = imported;
+        RefreshAdhkarRecordings();
         _selectedAdhkarFile = null;
         _selectedAdhkarText = null;
         _adhkarTextDraft = "";
@@ -773,7 +778,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _invalidateAdhkarRotation();
         _adhkarScheduler.Reset();
         _textAdhkarScheduler.Reset();
-        TextAdhkarChanged?.Invoke(this, null);
+        _notifyTextAdhkarChanged(_timeProvider.GetUtcNow());
         NotificationsPausedChanged?.Invoke(this, EventArgs.Empty);
         _resetMovementBreaks();
         _refreshMovementTexts();
@@ -785,7 +790,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_settingsService.StatusKey.Length == 0) _settingsActionStatusKey = "SettingsImported";
         _onPropertyChanged(nameof(SettingsStatus));
         _onPropertyChanged(nameof(HasSettingsStatus));
-        _logger.LogInformation("User imported settings for {LocationId}; device startup/logging preferences retained", _location.Id);
+        _logger.LogInformation("Imported settings; device startup and logging preferences retained");
     }
 
     private void _onSettingsStatusChanged(object? sender, EventArgs args)
@@ -817,7 +822,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _selectedDate = DateOnly.FromDateTime(_locationNow());
         SearchText = "";
         _saveAndRefresh();
-        _logger.LogInformation("Selected location {LocationId} with method {MethodId}", _location.Id, _settings.MethodId);
+        _logger.LogInformation("Changed prayer location; calculation method: {MethodId}", _settings.MethodId);
     }
 
     /// <summary>Moves the displayed schedule to the previous local date.</summary>
@@ -876,7 +881,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _adhkarScheduler.Reset();
             _textAdhkarScheduler.Reset();
             _resetMovementBreaks();
-            TextAdhkarChanged?.Invoke(this, null);
+            _notifyTextAdhkarChanged(nowUtc);
             _logger.LogDebug("Reminder clocks restarted after UTC clock gap {Gap}", nowUtc - previousUtc);
         }
         _lastTickUtc = nowUtc;
@@ -889,8 +894,8 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _lastSummerTimeMinutes = summerMinutes;
             if (activeChanged) _onPropertyChanged(nameof(ActiveSummerTimeEnabled));
             _onPropertyChanged(nameof(ActiveSummerTimeDescription));
-            _logger.LogDebug("Seasonal status for {Zone} on {Date}: active {Active}, automatic {Automatic}",
-                _timeZone.Id, _selectedDate, summerMinutes != 0, SummerTime.Automatic);
+            _logger.LogDebug("Seasonal clock adjustment changed; active: {Active}; automatic: {Automatic}",
+                summerMinutes != 0, SummerTime.Automatic);
         }
         // A draft can cross a different seasonal boundary from the committed clock.
         var previewEnabled = SummerTimeEnabled;
@@ -906,7 +911,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _reminderNotBeforeUtc = nowUtc;
             _settingsService.Save(_settings);
             _adhkarScheduler.Reset();
-            _textAdhkarScheduler.Reset();
+            if (_textAdhkarScheduler.CurrentText is null) _textAdhkarScheduler.Reset();
             _resetMovementBreaks();
             _onPropertyChanged(nameof(NotificationsPaused));
             _onPropertyChanged(nameof(PauseButtonLabel));
@@ -929,6 +934,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             && !IsCheckingForUpdates && (_settings.LastUpdateCheckUtc is not { } last || nowUtc - last >= TimeSpan.FromDays(1)))
             _ = _checkForUpdatesAsync(automatic: true);
         // The display clock also covers late timer callbacks and wall-clock jumps.
+        // Finish an open reading even when automatic reminders cannot open another one.
+        if (_textAdhkarScheduler.Expire(_settings.TextAdhkar, nowUtc))
+        {
+            _logger.LogDebug("Text Adhkar countdown ended");
+            _nextReminderUtc = null;
+            _notifyTextAdhkarChanged(nowUtc);
+        }
+        else _refreshAdhkarCountdown(nowUtc);
         if (_nextReminderUtc > nowUtc && !(_movementScheduler.CurrentText is not null && MovementBusy)) return;
         _nextReminderUtc = null;
         _processReminders(nowUtc, localNow, locationToday);
@@ -937,17 +950,14 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void _processReminders(DateTimeOffset nowUtc, DateTime localNow, DateOnly locationToday)
     {
-        // Explicit text tests expire even while automatic reminders are paused or disabled.
-        var textPreview = _textAdhkarScheduler.IsPreview;
-        if (textPreview && _textAdhkarScheduler.Tick(_settings.TextAdhkar, nowUtc, []))
-            TextAdhkarChanged?.Invoke(this, _textAdhkarScheduler.CurrentText);
         if (NotificationsPaused) { _tickMovementBreaks(nowUtc); return; }
         _checkPrayerAlert(locationToday, nowUtc);
         var file = _adhkarScheduler.TakeDue(_settings.Adhkar, nowUtc, _audioPlayer.IsBusy);
-        if (file is not null) _ = _audioPlayer.PlayWhenIdleAsync(BundledAudio.Resolve(file), _settings.AudioVolume);
-        if (!textPreview && TextAdhkarEnabled
-            && _textAdhkarScheduler.Tick(_settings.TextAdhkar, nowUtc, _getScheduledAdhkarTexts(localNow)))
-            TextAdhkarChanged?.Invoke(this, _textAdhkarScheduler.CurrentText);
+        if (file is not null && _canPlayAdhkarFile(file))
+            _ = _audioPlayer.PlayWhenIdleAsync(BundledAudio.Resolve(file), _settings.AudioVolume);
+        if (!_textAdhkarScheduler.IsPreview && TextAdhkarEnabled
+            && _textAdhkarScheduler.Tick(_settings.TextAdhkar, nowUtc, _getScheduledAdhkarTexts(localNow), ReadingHighlightSpeed))
+            _notifyTextAdhkarChanged(nowUtc);
         _tickMovementBreaks(nowUtc);
     }
 
@@ -956,7 +966,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         _considerDeadline(_settings.NotificationsPausedUntilUtc);
         if (_movementScheduler.CurrentText is not null || (!NotificationsPaused && _movementPreferences.Enabled))
             _considerDeadline(_movementScheduler.NextDeadline);
-        if (_textAdhkarScheduler.IsPreview || (!NotificationsPaused && TextAdhkarEnabled))
+        if (_textAdhkarScheduler.CurrentText is not null || (!NotificationsPaused && TextAdhkarEnabled))
             _considerDeadline(_textAdhkarScheduler.NextDeadline);
         if (!NotificationsPaused)
         {
@@ -1236,9 +1246,9 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         if (audioPath is not null)
             _ = _audioPlayer.PlayAsync(audioPath, _settings.AudioVolume);
         _movementPrayerRaisedThisTick = true;
-        DismissMovementBreak();
+        DismissMovementBreak(interruptedByReminder: true);
         PrayerDue?.Invoke(this, alert);
-        _logger.LogInformation("Raised {Moment} reminder for {Prayer} at {LocationId}", moment, prayer.Prayer, _location.Id);
+        _logger.LogInformation("Raised {Moment} reminder for {Prayer}", moment, prayer.Prayer);
     }
 
     private string? _getPrayerAudioPath(Prayer prayer, PrayerAlertMoment moment)
@@ -1309,7 +1319,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "Offline location search failed");
+                _logger.LogError("Offline location search failed ({ErrorType})", exception.GetType().Name);
             }
         }
     }

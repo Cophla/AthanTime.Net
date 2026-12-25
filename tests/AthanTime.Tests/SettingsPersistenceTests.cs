@@ -10,6 +10,22 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("athan-settings-tests-").FullName;
 
+    [Fact]
+    public void MissingBackupDiagnosticsDescribeTheErrorWithoutThePath()
+    {
+        var diagnostics = new RecordingLogger<SettingsService>();
+        var store = new SettingsService(diagnostics, manual, Path.Combine(_directory, "settings.json"));
+        const string privateName = "private-settings-backup.json";
+
+        Assert.Null(store.ReadBackup(new AppSettings(), "All", Path.Combine(_directory, privateName)));
+
+        var failure = Assert.Single(diagnostics.Entries);
+        Assert.Equal(LogLevel.Warning, failure.Level);
+        Assert.Contains("FileNotFoundException", failure.Message);
+        Assert.DoesNotContain(privateName, failure.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(failure.Exception);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -192,7 +208,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
         var path = Path.Combine(_directory, "reading.json");
         var settings = store.Load();
-        Assert.Equal(8, settings.ReadingHighlightSpeed);
+        Assert.Equal(12, settings.ReadingHighlightSpeed);
         settings.ReadingHighlightSpeed = 24;
         store.Save(settings);
         settings = store.Load();
@@ -255,6 +271,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var settings = store.Load();
         Assert.Equal(5, settings.TextAdhkar.DisplaySeconds);
         settings.StartOnLogin = true;
+        settings.TextAdhkar.Language = "FR";
         settings.TextAdhkar.Categories[AdhkarCategory.General].Texts = ["My text"];
         settings.TextAdhkar.Categories[AdhkarCategory.Personalized] = new()
         {
@@ -267,11 +284,13 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         var movement = new MovementBreakPreferences
         {
             Enabled = true,
+            Language = "fr",
             Practices = [new("custom", new Dictionary<string, string> { ["fr"] = "Bouger", ["en"] = "Move" })]
         };
         Assert.True(store.ExportBackup(settings, movement, "All", backup));
         var restored = Assert.IsType<SettingsBackup>(store.ReadBackup(new(), "All", backup));
         Assert.False(restored.Settings.StartOnLogin);
+        Assert.Equal("fr", restored.Settings.TextAdhkar.Language);
         Assert.Equal("My text", Assert.Single(restored.Settings.TextAdhkar.Categories[AdhkarCategory.General].Texts));
         var personalized = restored.Settings.TextAdhkar.Categories[AdhkarCategory.Personalized];
         Assert.True(personalized.Enabled);
@@ -284,9 +303,64 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         Assert.Equal(new TimeOnly(1, 30), travel.End);
         Assert.Equal("My travel reading", Assert.Single(travel.Texts));
         Assert.Equal(20, restored.Movement!.DisplaySeconds);
+        Assert.Equal("fr", restored.Movement.Language);
         Assert.Equal("Bouger", Assert.Single(restored.Movement.Practices).GetText("fr"));
         File.WriteAllText(backup, JsonSerializer.Serialize(settings));
         Assert.Null(Assert.IsType<SettingsBackup>(store.ReadBackup(new(), "All", backup)).Movement);
+    }
+
+    /// <summary>Restores copied recordings, their order, and disabled switches across OS-specific paths.</summary>
+    [Theory]
+    [InlineData("All", @"C:\old\AthanTime\AdhkarAudio\voice.ogg")]
+    [InlineData("AudioAdhkar", "/old/AthanTime/AdhkarAudio/voice.ogg")]
+    [InlineData("Adhkar", "/old/AthanTime/Adhkar/voice.ogg")]
+    public void BackupReconnectsManagedRecordingsFromAnotherProfile(string section, string previousPath)
+    {
+        var profile = Path.Combine(_directory, "profile");
+        var store = new SettingsService(logger, manual, Path.Combine(profile, "settings.json"));
+        var folder = new AdhkarRecordingFolder(profile).OpenFolder();
+        var localPath = Path.Combine(folder.FullName, "voice.ogg");
+        File.Copy(BundledAudio.Takbeer, localPath);
+        var settings = store.Load();
+        settings.Adhkar.Enabled = true;
+        settings.Adhkar.RandomOrder = true;
+        settings.Adhkar.IntervalMinutes = 19;
+        settings.Adhkar.AudioFiles.Insert(0, previousPath);
+        settings.Adhkar.DisabledAudioFiles.UnionWith([previousPath, "bundled:takbeer"]);
+        var backup = Path.Combine(_directory, "backup.json");
+
+        Assert.True(store.ExportBackup(settings, section == "All" ? new MovementBreakPreferences() : null, section, backup));
+        var current = store.Load();
+        var restored = Assert.IsType<SettingsBackup>(store.ReadBackup(current, section, backup)).Settings.Adhkar;
+        Assert.Equal([localPath, .. BundledAudio.AdhkarFiles], restored.AudioFiles);
+        Assert.Equal(2, restored.DisabledAudioFiles.Count);
+        Assert.Contains(localPath, restored.DisabledAudioFiles);
+        Assert.Contains("bundled:takbeer", restored.DisabledAudioFiles);
+        Assert.True(restored.Enabled);
+        Assert.True(restored.RandomOrder);
+        Assert.Equal(19, restored.IntervalMinutes);
+        Assert.Equal(BundledAudio.AdhkarFiles, current.Adhkar.AudioFiles);
+        Assert.Equal(localPath, Assert.Single(Directory.GetFiles(folder.FullName)));
+    }
+
+    /// <summary>Rejects truncated versioned backups before they can reset current preferences.</summary>
+    [Theory]
+    [InlineData("General", "UseDarkMode", "null")]
+    [InlineData("AudioAdhkar", "Adhkar", "{}")]
+    [InlineData("AudioAdhkar", "Adhkar", "{\"Enabled\":true,\"RandomOrder\":false,\"IntervalMinutes\":30,\"AudioFiles\":null}")]
+    [InlineData("AudioAdhkar", "TextAdhkar", "{\"Enabled\":true,\"DisplaySeconds\":5,\"PauseMinutes\":30}")]
+    public void VersionedBackupRejectsMissingPreferences(string section, string property, string replacement)
+    {
+        var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
+        var settings = store.Load();
+        var backup = Path.Combine(_directory, "backup.json");
+        Assert.True(store.ExportBackup(settings, null, section, backup));
+        var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(backup))!;
+        document["Values"]![property] = System.Text.Json.Nodes.JsonNode.Parse(replacement);
+        File.WriteAllText(backup, document.ToJsonString());
+
+        Assert.Null(store.ReadBackup(settings, section, backup));
+        Assert.Equal("SettingsImportFailed", store.StatusKey);
     }
 
     [Fact]
@@ -328,8 +402,27 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         settings.Adhkar.AudioFiles = ["BUNDLED:ALHAMDULILLAH", "bundled:takbeer", custom];
         // Write a legacy profile directly so Load exercises its normal compatibility path.
         File.WriteAllText(path, JsonSerializer.Serialize(settings));
-        Assert.Equal(new[] { "bundled:takbeer", custom }, store.Load().Adhkar.AudioFiles);
-        Assert.Equal(new[] { "bundled:takbeer" }, new AdhkarSettings().AudioFiles);
+        Assert.Equal(["bundled:takbeer", custom, "bundled:alhamdu-lillah", "bundled:astaghfirullah"],
+            store.Load().Adhkar.AudioFiles);
+        Assert.Equal(BundledAudio.AdhkarFiles, new AdhkarSettings().AudioFiles);
+    }
+
+    /// <summary>Built-ins are restored, same-name files are deduplicated, and switches survive a reload.</summary>
+    [Fact]
+    public void AdhkarPlaylistKeepsUniqueFilenamesAndDisabledPreferences()
+    {
+        var store = new SettingsService(logger, manual, Path.Combine(_directory, "settings.json"));
+        var settings = store.Load();
+        var custom = Path.Combine(_directory, "first", "reader.ogg");
+        settings.Adhkar.AudioFiles = [@"C:\recordings\TAKBEER.OGG", custom, "/other/READER.ogg"];
+        settings.Adhkar.DisabledAudioFiles.UnionWith([custom, "BUNDLED:TAKBEER", "/missing.ogg"]);
+        store.Save(settings);
+
+        var restored = store.Load().Adhkar;
+        Assert.Equal([custom, .. BundledAudio.AdhkarFiles], restored.AudioFiles);
+        Assert.Equal(2, restored.DisabledAudioFiles.Count);
+        Assert.Contains(custom, restored.DisabledAudioFiles);
+        Assert.Contains("bundled:takbeer", restored.DisabledAudioFiles, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Saving any combination of switches retains each separate before/after duration.</summary>
@@ -438,7 +531,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         Assert.Equal(17, loaded.PrayerNotifications[Prayer.Sunrise].MinutesBefore);
         Assert.True(loaded.Adhkar.RandomOrder);
         Assert.Equal(13, loaded.Adhkar.IntervalMinutes);
-        Assert.Equal(settings.Adhkar.AudioFiles, loaded.Adhkar.AudioFiles);
+        Assert.Equal(settings.Adhkar.AudioFiles.Concat(BundledAudio.AdhkarFiles), loaded.Adhkar.AudioFiles);
         Assert.True(loaded.TextAdhkar.Enabled);
         Assert.Equal(45, loaded.TextAdhkar.DisplaySeconds);
         Assert.Equal(12, loaded.TextAdhkar.PauseMinutes);
@@ -471,7 +564,7 @@ public sealed class SettingsPersistenceTests(ILogger<SettingsService> logger, Ma
         Assert.Equal(6, loaded.PrayerNotifications.Count);
         Assert.Equal(100, loaded.AudioVolume);
         Assert.Equal(1, loaded.Adhkar.IntervalMinutes);
-        Assert.Single(loaded.Adhkar.AudioFiles);
+        Assert.Equal(["A.mp3", .. BundledAudio.AdhkarFiles], loaded.Adhkar.AudioFiles);
         Assert.Equal(180, loaded.PrayerNotifications[Prayer.Sunrise].MinutesBefore);
         Assert.Equal(1, loaded.PrayerNotifications[Prayer.Sunrise].MinutesAfter);
         Assert.Equal(5, loaded.MinuteAdjustments[Prayer.Maghrib]);

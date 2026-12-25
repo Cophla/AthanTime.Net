@@ -21,6 +21,7 @@ try
               dotnet run tools/Deploy.cs -- plan
               dotnet run tools/Deploy.cs -- build
               dotnet run tools/Deploy.cs -- build-target <rid>
+              dotnet run tools/Deploy.cs -- collect <github-run-id>
               dotnet run tools/Deploy.cs -- release <release-notes.md>
               dotnet run tools/Deploy.cs -- prepare <release-notes.md>
               dotnet run tools/Deploy.cs -- publish <release-notes.md>
@@ -41,6 +42,9 @@ try
         .Select(format => InstallerPlan.Create(format, rid, version, host))).ToArray();
     var requiredPackages = portable.Concat(new[] { "native", "native-no-runtime" }
         .Select(format => InstallerPlan.Create(format, "win-x64", version, BuildHost.Windows))).ToArray();
+    var crossPlatformPackages = requiredPackages.Concat(runtimes.Where(rid => rid != "win-x64")
+        .Select(rid => InstallerPlan.Create("native", rid, version,
+            rid.StartsWith("linux-", StringComparison.Ordinal) ? BuildHost.Linux : BuildHost.MacOS))).ToArray();
     var matchingPrefix = host switch { BuildHost.Windows => "win-", BuildHost.Linux => "linux-", _ => "osx-" };
     var native = runtimes.Where(rid => rid.StartsWith(matchingPrefix, StringComparison.Ordinal))
         .Select(rid => InstallerPlan.Create("native", rid, version, host)).ToList();
@@ -57,6 +61,9 @@ try
             break;
         case ["build-target", var rid] when runtimes.Contains(rid):
             _build(portable.Concat(native).Where(plan => plan.Runtime == rid));
+            break;
+        case ["collect", var runId] when long.TryParse(runId, out var id) && id > 0:
+            _collect(runId, version, crossPlatformPackages);
             break;
         case ["release" or "prepare" or "publish", var notes]:
             var notesText = File.ReadAllText(notes);
@@ -78,7 +85,7 @@ try
                 Console.WriteLine(Path.GetFullPath(candidate.Folder));
             }
             else
-                _publish(requiredPackages, version, notesText, commit, tree);
+                _publish(crossPlatformPackages, version, notesText, commit, tree);
             break;
         default:
             throw new ArgumentException("Use --help for supported commands.");
@@ -144,7 +151,8 @@ static (string Folder, List<string> Packages, Dictionary<string, string> Hashes)
         ("osx-x64", BuildHost.MacOS), ("osx-arm64", BuildHost.MacOS) })
     {
         var native = InstallerPlan.Create("native", rid, version, host);
-        if (File.Exists(Path.Combine("artifacts", "packages", native.FileName)))
+        if (!packages.Any(path => Path.GetFileName(path) == native.FileName)
+            && File.Exists(Path.Combine("artifacts", "packages", native.FileName)))
             packages.Add(_verifyPackage(native));
     }
     var hashes = _checkReceipts(packages, tree);
@@ -175,6 +183,35 @@ static (string Folder, List<string> Packages, Dictionary<string, string> Hashes)
     packages.Add(checksums);
     hashes.Add("SHA256SUMS.txt", _sha256(checksums));
     return (folder, packages, hashes);
+}
+
+void _collect(string runId, string version, InstallerPlan[] plans)
+{
+    if (_run("git", ["status", "--porcelain"], capture: true).Length != 0)
+        throw new InvalidOperationException("Collect from a clean checkout of the approved release commit.");
+    var tree = _run("git", ["rev-parse", "HEAD^{tree}"], capture: true);
+    using var run = JsonDocument.Parse(_run("gh", ["run", "view", runId, "-R", _REPOSITORY,
+        "--json", "conclusion,workflowName"], capture: true));
+    if (run.RootElement.GetProperty("conclusion").GetString() != "success"
+        || run.RootElement.GetProperty("workflowName").GetString() != "Desktop release validation")
+        throw new InvalidOperationException("Choose a successful Desktop release validation run.");
+    var download = Directory.CreateTempSubdirectory("athan-release-");
+    try
+    {
+        _run("gh", ["run", "download", runId, "-R", _REPOSITORY, "--pattern", $"AthanTime-{version}-*",
+            "--dir", download.FullName]);
+        var files = plans.Select(plan => Directory.EnumerateFiles(download.FullName, plan.FileName, SearchOption.AllDirectories)
+            .Single()).ToArray();
+        _checkReceipts(files, tree);
+        var packages = Directory.CreateDirectory(Path.Combine("artifacts", "packages"));
+        foreach (var file in files)
+        {
+            var destination = Path.Combine(packages.FullName, Path.GetFileName(file));
+            File.Copy(file, destination, overwrite: true);
+            File.Copy(file + ".build", destination + ".build", overwrite: true);
+        }
+    }
+    finally { download.Delete(recursive: true); }
 }
 
 static Dictionary<string, string> _checkReceipts(IEnumerable<string> packages, string tree)

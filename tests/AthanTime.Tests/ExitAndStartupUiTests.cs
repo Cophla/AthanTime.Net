@@ -18,6 +18,36 @@ public sealed class ExitAndStartupUiTests(UiTestHost ui, ViewModelHarness harnes
     SupportService support, ILogger<SettingsService> settingsLogger, ManualLocationService manual,
     ILogger<UserProfileCleanup> cleanupLogger)
 {
+    [Fact]
+    public Task SettingsButtonOpensThePerUserLogsFolder() => ui.Run(() =>
+    {
+        var root = Directory.CreateTempSubdirectory("athan-open-logs-ui-");
+        try
+        {
+            using var vm = harness.Create();
+            using var sink = new FileLogSink(root.FullName);
+            sink.SetEnabled(true);
+            var positions = new WindowPositionService(positionLogger, Path.Combine(root.FullName, "window-position.json"));
+            var cleanup = new UserProfileCleanup(root.FullName, new FakeLoginStartupService(), cleanupLogger);
+            var opened = new List<string>();
+            var window = new MainWindow(vm, logger, support, sink, positions, cleanup,
+                openLogDirectory: folder => { opened.Add(folder.FullName); return Task.FromResult(true); }) { ForceClose = true };
+            try
+            {
+                window.Show();
+                window.FindControl<TabControl>("MainPages")!.SelectedIndex = 1;
+                Dispatcher.UIThread.RunJobs();
+                var button = Assert.IsType<Button>(window.FindControl<Button>("OpenLogsFolderButton"));
+                Assert.True(button.IsEffectivelyVisible);
+                Assert.Equal(vm["OpenLogsFolder"], button.Content);
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(Path.Combine(root.FullName, "logs"), Assert.Single(opened));
+            }
+            finally { window.Close(); }
+        }
+        finally { root.Delete(recursive: true); }
+    });
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, true)]

@@ -63,6 +63,7 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
                 lock (_gate)
                 {
                     if (_disposed || generation != Volatile.Read(ref _generation) || (!interrupt && _busy)) return;
+                    var stage = "releasing previous playback";
                     try
                     {
                         _releasePlayback();
@@ -72,10 +73,12 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
                             _report("AudioFileError");
                             return;
                         }
+                        stage = "opening the recording";
                         var provider = new VorbisAudioProvider(path);
                         _provider = provider;
                         try
                         {
+                            stage = "initializing the output device";
                             _engine = new MiniAudioEngine();
                             _device = _engine.InitializePlaybackDevice(null, provider.Format);
                             _player = new SoundPlayer(_engine, provider.Format, provider);
@@ -85,6 +88,7 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
                         _player.PlaybackEnded += _onEnded;
                         _device.MasterMixer.AddComponent(_player);
                         _busy = true;
+                        stage = "starting playback";
                         _player.Play();
                         _device.Start();
                         _report("AudioPlaying");
@@ -93,7 +97,7 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
                     catch (Exception exception)
                     {
                         _releasePlayback();
-                        _logger.LogError(exception, "Ogg Vorbis playback failed; check the recording and output device");
+                        _logger.LogError("Ogg Vorbis playback failed while {Stage} ({ErrorType})", stage, exception.GetType().Name);
                         _report("AudioError");
                     }
                 }
@@ -111,9 +115,10 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
             lock (_gate)
             {
                 if (_disposed) return;
+                var wasPlaying = _busy;
                 _releasePlayback();
                 _report("AudioStopped");
-                _logger.LogDebug("Audio stopped");
+                if (wasPlaying) _logger.LogDebug("Audio stopped");
             }
         });
     }
@@ -126,7 +131,8 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
             if (!ReferenceEquals(sender, _player)) return;
             var error = _provider?.Error;
             _releasePlayback();
-            if (error is not null) _logger.LogError(error, "Ogg Vorbis decoding failed during playback");
+            if (error is null) _logger.LogDebug("Local Ogg playback finished");
+            else _logger.LogError("Ogg Vorbis decoding failed during playback ({ErrorType})", error.GetType().Name);
             _report(error is null ? "AudioStopped" : "AudioError");
         }
     });
@@ -156,19 +162,19 @@ public sealed class AudioPlayer(ILogger<AudioPlayer> logger) : IAudioPlayer, IDi
         _provider = null;
         _busy = false;
         try { device?.Stop(); }
-        catch (Exception exception) { _logger.LogWarning(exception, "Audio device stop failed"); }
+        catch (Exception exception) { _logger.LogWarning("Audio device stop failed ({ErrorType})", exception.GetType().Name); }
         if (player is not null)
         {
             player.PlaybackEnded -= _onEnded;
             try { device?.MasterMixer.RemoveComponent(player); }
-            catch (Exception exception) { _logger.LogWarning(exception, "Audio mixer cleanup failed"); }
+            catch (Exception exception) { _logger.LogWarning("Audio mixer cleanup failed ({ErrorType})", exception.GetType().Name); }
             try { player.Dispose(); }
-            catch (Exception exception) { _logger.LogWarning(exception, "Audio player cleanup failed"); }
+            catch (Exception exception) { _logger.LogWarning("Audio player cleanup failed ({ErrorType})", exception.GetType().Name); }
         }
         try { device?.Dispose(); }
-        catch (Exception exception) { _logger.LogWarning(exception, "Audio device cleanup failed"); }
+        catch (Exception exception) { _logger.LogWarning("Audio device cleanup failed ({ErrorType})", exception.GetType().Name); }
         try { engine?.Dispose(); }
-        catch (Exception exception) { _logger.LogWarning(exception, "Audio engine cleanup failed"); }
+        catch (Exception exception) { _logger.LogWarning("Audio engine cleanup failed ({ErrorType})", exception.GetType().Name); }
     }
 }
 
@@ -267,13 +273,23 @@ public static class BundledAudio
     public static string Takbeer => Path.Combine(AppContext.BaseDirectory, "Assets", "Audio", "takbeer.ogg");
 
     /// <summary>The bundled Adhkar playlist; user recordings can be added separately.</summary>
-    public static IReadOnlyList<string> AdhkarFiles => ["bundled:takbeer"];
+    public static IReadOnlyList<string> AdhkarFiles { get; } = Array.AsReadOnly(new[]
+    {
+        "bundled:takbeer", "bundled:alhamdu-lillah", "bundled:astaghfirullah"
+    });
+
+    /// <summary>Gets the filename across Windows and Unix paths, including imported paths.</summary>
+    public static string GetFileName(string path) => Path.GetFileName(Resolve(path).Replace('\\', '/'));
 
     /// <summary>Maps a stable bundled identifier to its installation-local Ogg file.</summary>
     public static string Resolve(string path)
     {
         if (path.Equals("bundled:adhan", StringComparison.OrdinalIgnoreCase)) return Athan;
         if (path.Equals("bundled:takbeer", StringComparison.OrdinalIgnoreCase)) return Takbeer;
+        if (path.Equals("bundled:alhamdu-lillah", StringComparison.OrdinalIgnoreCase))
+            return Path.Combine(AppContext.BaseDirectory, "Assets", "Audio", "alhamdu-lillah.ogg");
+        if (path.Equals("bundled:astaghfirullah", StringComparison.OrdinalIgnoreCase))
+            return Path.Combine(AppContext.BaseDirectory, "Assets", "Audio", "astaghfirullah.ogg");
         return path;
     }
 }

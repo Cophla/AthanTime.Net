@@ -12,7 +12,7 @@
   "startMinimized": false,
   "startOnLogin": false,
   "closeToTray": true,
-  "readingHighlightSpeed": 8,
+  "readingHighlightSpeed": 12,
   "notificationsEnabled": true,
   "prayerAudioEnabled": true,
   "notificationPauseMinutes": 60,
@@ -36,6 +36,6 @@
   "summerTimeOverrides": {},
   "savedLocations": [],
   "audioVolume": 80,
-  "adhkar": { "enabled": false, "randomOrder": false, "intervalMinutes": 30, "audioFiles": ["bundled:takbeer"] },
+  "adhkar": { "enabled": false, "randomOrder": false, "intervalMinutes": 30, "audioFiles": ["bundled:takbeer", "bundled:alhamdu-lillah", "bundled:astaghfirullah"] },
   "textAdhkar": { "enabled": false, "displaySeconds": 5, "pauseMinutes": 30 }
 }

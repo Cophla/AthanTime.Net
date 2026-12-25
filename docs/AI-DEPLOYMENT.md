@@ -56,6 +56,12 @@ same notes file. It verifies and stages the existing packages without rebuilding
 
 ## Publish to GitHub (optional)
 
+Run the **Desktop release validation** workflow on the approved source. After
+all five jobs succeed, run `dotnet run tools/Deploy.cs -- collect <run-id>`
+from the matching local checkout. Collection verifies every package's source
+tree and checksum before copying the artifacts. GitHub publication requires
+both Windows setups, both Linux DEBs, both macOS DMGs and all ten portable ZIPs.
+
 1. Push the approved source to GitHub main without rewriting history. The
    script requires the GitHub tree to match the clean local checkout, even
    when the two commit IDs differ. Check `gh auth status` locally and use an

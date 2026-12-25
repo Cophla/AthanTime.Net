@@ -148,7 +148,7 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
         }
         catch (Exception exception) when (_isStorageFailure(exception))
         {
-            _logger.LogError(exception, "User settings could not be saved");
+            _logger.LogError("User settings could not be saved ({ErrorType})", exception.GetType().Name);
             _setStatus("SettingsSaveFailed", profile: true);
         }
     }
@@ -198,7 +198,7 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
         }
         catch (Exception exception) when (_isStorageFailure(exception) || exception is InvalidDataException or InvalidOperationException)
         {
-            _logger.LogWarning(exception, "Could not export settings backup for {Section}", section);
+            _logger.LogWarning("Could not export settings backup for {Section} ({ErrorType})", section, exception.GetType().Name);
             _setStatus("SettingsExportFailed");
             return false;
         }
@@ -226,6 +226,7 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
             section = document.Section;
 
             var values = document.Values;
+            if (!legacy) _validateBackupAudio(values);
             MovementBreakPreferences? movement = null;
             if (section == "All")
             {
@@ -263,12 +264,15 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
             if (imported.SchemaVersion > _CURRENT_SCHEMA_VERSION) throw new JsonException("Unsupported settings version.");
             if (section == "All" && !values.Any(pair => pair.Key.Equals(nameof(AppSettings.ReadingHighlightSpeed), StringComparison.OrdinalIgnoreCase)))
                 imported.ReadingHighlightSpeed = current.ReadingHighlightSpeed;
+            imported = _normalize(imported);
+            if (section is "All" or "AudioAdhkar" or "Adhkar")
+                _restoreAdhkarPaths(imported.Adhkar);
             _setStatus("");
-            return new SettingsBackup(_normalize(imported), movement, section);
+            return new SettingsBackup(imported, movement, section);
         }
         catch (Exception exception) when (_isStorageFailure(exception) || exception is InvalidDataException or InvalidOperationException)
         {
-            _logger.LogWarning(exception, "Could not read settings backup for {Section}", section);
+            _logger.LogWarning("Could not read settings backup for {Section} ({ErrorType})", section, exception.GetType().Name);
             _setStatus("SettingsImportFailed");
             return null;
         }
@@ -279,7 +283,38 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
 
     // Backups created before the speed setting keep the device's current reading pace.
     private static bool _hasRequiredBackupKeys(JsonObject values, IEnumerable<string> keys) =>
-        keys.All(key => key == nameof(AppSettings.ReadingHighlightSpeed) || values.ContainsKey(key));
+        keys.All(key => (key == nameof(AppSettings.ReadingHighlightSpeed) && !values.ContainsKey(key))
+            || values[key] is not null);
+
+    private static void _validateBackupAudio(JsonObject values)
+    {
+        // Older envelopes can omit per-track switches and use the original text list.
+        if (values.TryGetPropertyValue(nameof(AppSettings.Adhkar), out var playlist)
+            && (playlist is not JsonObject audio || !_hasRequiredBackupKeys(audio,
+                [nameof(AdhkarSettings.Enabled), nameof(AdhkarSettings.RandomOrder),
+                    nameof(AdhkarSettings.IntervalMinutes), nameof(AdhkarSettings.AudioFiles)])))
+            throw new JsonException("The backup is missing Adhkar playlist settings.");
+
+        if (values.TryGetPropertyValue(nameof(AppSettings.TextAdhkar), out var readings)
+            && (readings is not JsonObject text || !_hasRequiredBackupKeys(text,
+                [nameof(TextAdhkarSettings.Enabled), nameof(TextAdhkarSettings.DisplaySeconds), nameof(TextAdhkarSettings.PauseMinutes)])
+                || (text[nameof(TextAdhkarSettings.Categories)] is not JsonObject && text["texts"] is not JsonArray)))
+            throw new JsonException("The backup is missing text Adhkar settings.");
+    }
+
+    private void _restoreAdhkarPaths(AdhkarSettings settings)
+    {
+        var folder = new AdhkarRecordingFolder(Path.GetDirectoryName(_path)!);
+        for (var index = 0; index < settings.AudioFiles.Count; index++)
+        {
+            var path = settings.AudioFiles[index];
+            if (BundledAudio.AdhkarFiles.Contains(path, StringComparer.OrdinalIgnoreCase)) continue;
+            var localPath = folder.ResolveBackupPath(path);
+            if (localPath == path) continue;
+            settings.AudioFiles[index] = localPath;
+            if (settings.DisabledAudioFiles.Remove(path)) settings.DisabledAudioFiles.Add(localPath);
+        }
+    }
 
     private sealed record BackupDocument(string Format, int Version, string Section, JsonObject Values, MovementBreakPreferences? Movement);
 
@@ -308,7 +343,8 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
     }
 
     private void _logReadFailure(string path, Exception exception) =>
-        _logger.LogWarning(exception, "Could not read {ProfileFile}", path == _path ? "the user settings file" : "the user settings backup");
+        _logger.LogWarning("Could not read {ProfileFile} ({ErrorType})",
+            path == _path ? "the user settings file" : "the user settings backup", exception.GetType().Name);
 
     private static void _validateImportDocument(string json)
     {
@@ -410,17 +446,14 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
             _normalizeRule(preference.End);
         }
         settings.TextAdhkar ??= new();
+        settings.TextAdhkar.Language = LocalizationService.Languages.FirstOrDefault(language =>
+            language.Code.Equals(settings.TextAdhkar.Language, StringComparison.OrdinalIgnoreCase))?.Code;
         settings.TextAdhkar.DisplaySeconds = Math.Clamp(settings.TextAdhkar.DisplaySeconds, 5, 600);
         settings.TextAdhkar.PauseMinutes = Math.Clamp(settings.TextAdhkar.PauseMinutes, 1, 1440);
         _normalizeAdhkarCategories(settings.TextAdhkar, upgrading);
         settings.Adhkar ??= new();
         settings.Adhkar.IntervalMinutes = Math.Clamp(settings.Adhkar.IntervalMinutes, 1, 1440);
-        settings.Adhkar.AudioFiles = (settings.Adhkar.AudioFiles ?? [])
-            .Where(path => !string.IsNullOrWhiteSpace(path)
-                && !path.Equals("bundled:alhamdulillah", StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (upgrading && !settings.Adhkar.Enabled && settings.Adhkar.AudioFiles.Count == 0)
-            settings.Adhkar.AudioFiles = BundledAudio.AdhkarFiles.ToList();
+        _normalizeAdhkarAudio(settings.Adhkar);
         settings.SavedLocations ??= [];
         if (settings.SavedLocations.Count > 0)
         {
@@ -461,6 +494,23 @@ public sealed class SettingsService(ILogger<SettingsService> logger, ManualLocat
         settings.RecentPrayerAlerts = (settings.RecentPrayerAlerts ?? [])
             .Where(key => !string.IsNullOrWhiteSpace(key)).Distinct(StringComparer.OrdinalIgnoreCase).TakeLast(128).ToList();
         return settings;
+    }
+
+    private static void _normalizeAdhkarAudio(AdhkarSettings settings)
+    {
+        var builtIn = BundledAudio.AdhkarFiles;
+        var builtInNames = builtIn.Select(BundledAudio.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Reserve installed filenames and keep the first saved custom file with each other filename.
+        settings.AudioFiles = (settings.AudioFiles ?? [])
+            .Where(path => !string.IsNullOrWhiteSpace(path)
+                && !path.Equals("bundled:alhamdulillah", StringComparison.OrdinalIgnoreCase)
+                && (builtIn.Contains(path, StringComparer.OrdinalIgnoreCase)
+                    || !builtInNames.Contains(BundledAudio.GetFileName(path))))
+            .Concat(builtIn)
+            .DistinctBy(BundledAudio.GetFileName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        settings.DisabledAudioFiles = new(settings.DisabledAudioFiles ?? [], StringComparer.OrdinalIgnoreCase);
+        settings.DisabledAudioFiles.IntersectWith(settings.AudioFiles);
     }
 
     private static void _normalizeAdhkarCategories(TextAdhkarSettings settings, bool upgrading)

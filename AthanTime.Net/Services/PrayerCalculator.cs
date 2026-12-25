@@ -77,11 +77,9 @@ public sealed class PrayerCalculator(ILogger<PrayerCalculator> logger, TimeZoneS
         var qibla = new Qibla(coordinates);
 
         _logger.LogDebug(
-            "Calculated {Method} prayer times for {LocationId} on {Date} using {TimeZoneId}",
+            "Calculated {Method} prayer times for {Date}",
             method.Id,
-            location.Id,
-            date,
-            location.TimeZoneId);
+            date);
 
         return new DailyPrayerTimes(date, times, midnight, qibla.Direction, calculated.DaylightDuration);
     }

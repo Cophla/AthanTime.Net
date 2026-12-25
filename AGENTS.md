@@ -84,8 +84,19 @@ serialized names, framework bindings, interface contracts, and existing callers.
   setters, and bounded caches. Keep database work and large allocations off
   ticks. Preserve reminder history, skip missed reminders after clock jumps,
   and keep Test actions independent of the automatic rotation. Stream Ogg
-  Vorbis through the existing audio adapter. Keep Personalized Adhkar in the
-  shared editor, clock, and backup flow. See [audio and Adhkar](docs/AUDIO.md),
+  Vorbis through the existing audio adapter. Keep one Adhkar audio playlist
+  across languages, keep filenames unique and preserve per-track switches in
+  settings and backups. Ship provenance and license notices for bundled audio.
+  Keep custom Adhkar audio in the per-user `AdhkarAudio` folder. Require
+  confirmation to delete a copy, and preserve recordings during reset and
+  uninstall. Distinguish missing recordings from access failures.
+  Reconnect managed recordings copied separately before importing backups
+  across devices or operating systems.
+  Keep Personalized Adhkar in the
+  shared editor, clock, and backup flow. Preserve the independent bundled
+  Adhkar and movement reminder languages. Leave custom readings as entered and
+  retain stored movement translations. Keep the highlight and
+  dismissal deadline on the same reading pace. See [audio and Adhkar](docs/AUDIO.md),
   [movement breaks](docs/MOVEMENT-BREAKS.md), and the
   [reminder lifecycle](docs/REQUIREMENTS.md#reminder-lifecycle).
 - **UI and localization.** Use the shared theme and base window. Keep all
@@ -96,6 +107,9 @@ serialized names, framework bindings, interface contracts, and existing callers.
   align coordinate values left, and keep multiline editors top-aligned.
   Use the C# localization extension indexer for code and retain
   the instance indexer and notifications for Avalonia.
+  Keep setting help and the offline user guide localized with example values.
+  Explain what each settings section does and when its options are useful.
+  Refresh affected guide screenshots from a test profile when layouts change.
 - **Desktop lifecycle.** Preserve per-user Release single-instance activation
   across sessions, the Debug bypass, tray and macOS Dock restoration, and
   opt-in login startup. Keep login minimization to the first opening and fit
@@ -149,6 +163,12 @@ licenses, provenance, and generated assets when affected. Update files whose
 behavior or instructions changed. Review the final diff and preserve unrelated
 work. Refresh affected assets and packages as applicable. Follow [verification](#verification)
 and report actual checks, platform limits, and remaining work.
+
+For every change, check whether it affects setting tooltips, translated text,
+or the [in-app user guide](docs/USER-GUIDE.md). Update affected tooltips and
+examples, keep translation keys in sync across all eight languages, and revise
+guide explanations and steps to match the app. Refresh affected screenshots
+from a test profile when the displayed UI changes.
 
 ## Verification
 

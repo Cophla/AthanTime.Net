@@ -177,7 +177,7 @@ public sealed class ApplicationStartupTests(UiTestHost ui)
             saved.StartOnLogin = false;
             settings.Save(saved);
             Assert.True(File.Exists(Path.Combine(directory, "settings.json")));
-            Assert.False(Directory.Exists(Path.Combine(directory, "Logs")));
+            Assert.False(Directory.Exists(Path.Combine(directory, "logs")));
             Assert.IsType<AudioPlayer>(host.Services.GetRequiredService<IAudioPlayer>());
             var support = host.Services.GetRequiredService<SupportService>();
             Assert.StartsWith("mailto:athantimedotnet@gmail.com?", support.CreateDraft(SupportMessage.Suggestion, "en").OriginalString,

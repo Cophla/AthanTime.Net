@@ -318,6 +318,8 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                     _assertAppearance(main, reading, vm);
                     Assert.False(reading.ShowActivated);
                     Assert.False(reading.ShowInTaskbar);
+                    Assert.Contains(reading.GetVisualDescendants().OfType<TextBlock>(),
+                        text => text.Text == vm["AdhkarClosesIn"]);
                     Assert.Contains(reading.GetVisualDescendants().OfType<TextBlock>(), text =>
                         text.Text == "سبحان الله" && text.FlowDirection == FlowDirection.RightToLeft);
                     vm.UseDarkMode = !dark;
@@ -334,7 +336,7 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                     await exit;
                     Assert.True(main.IsVisible);
                     _click(prayer, vm.OkLabel);
-                    _click(reading, vm.OkLabel);
+                    _click(reading, vm["SkipAdhkar"]);
                     Assert.False(prayer.IsVisible);
                     Assert.False(reading.IsVisible);
                 }
@@ -362,7 +364,7 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
             {
                 vm.SelectedLanguage = language; vm.UseDarkMode = dark;
                 Dispatcher.UIThread.RunJobs(); main.UpdateLayout();
-                foreach (var caption in new[] { vm.HelpLabel, vm.AboutLabel })
+                foreach (var caption in new[] { vm["UserGuide"], vm.AboutLabel })
                 {
                     Assert.Equal(vm["ProjectPage"], main.FindControl<Button>("ProjectPageButton")!.Content);
                     Assert.Equal(vm["ReleasesPage"], main.FindControl<Button>("ReleasesPageButton")!.Content);
@@ -379,8 +381,9 @@ public sealed class WindowAppearanceTests(UiTestHost ui, ViewModelHarness harnes
                         Assert.Equal(new[] { App.ProjectUrl, App.ReleasesUrl },
                             links.Select(link => Assert.IsType<TextBlock>(link.Content).Text));
                     }
-                    _capture(dialog, caption == vm.HelpLabel ? "help" : "about", language.Code, dark);
-                    _click(dialog, vm.OkLabel);
+                    var isGuide = caption == vm["UserGuide"];
+                    _capture(dialog, isGuide ? "guide" : "about", language.Code, dark);
+                    _click(dialog, isGuide ? vm["GuideClose"] : vm.OkLabel);
                     Assert.False(dialog.IsVisible);
                 }
             }

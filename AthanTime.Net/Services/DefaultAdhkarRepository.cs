@@ -22,7 +22,7 @@ public sealed class DefaultAdhkarRepository(ILogger<DefaultAdhkarRepository> log
         return entries;
     }
 
-    /// <summary>Returns the Arabic recitations and selected meanings for one category in source order.</summary>
+    /// <summary>Returns one language per reading in source order. Arabic uses the original recitation.</summary>
     public IEnumerable<string> GetTexts(string language, AdhkarCategory category, bool includeReadingDetails = false)
     {
         var period = category switch
@@ -36,8 +36,8 @@ public sealed class DefaultAdhkarRepository(ILogger<DefaultAdhkarRepository> log
         foreach (var entry in _entries.Value)
         {
             if (entry.Period != period && !(period != "any" && entry.Period == "daily")) continue;
-            var meaning = entry.Meanings.GetValueOrDefault(language) ?? entry.Meanings["en"];
-            var text = entry.Arabic + "\n" + meaning;
+            var text = language.Equals("ar", StringComparison.OrdinalIgnoreCase)
+                ? entry.Arabic : entry.Meanings.GetValueOrDefault(language) ?? entry.Meanings["en"];
             if (entry.Repeats > 1) text += FormattableString.Invariant($"\n×{entry.Repeats}");
             if (includeReadingDetails) text += "\n" + entry.Source;
             yield return text;

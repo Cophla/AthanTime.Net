@@ -221,6 +221,37 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
     });
 
     [Fact]
+    public Task ReminderLanguageIsIndependentAndAppliesToPreviewAndScheduledIdeas() => ui.Run(() =>
+    {
+        harness.Settings.Value.NotificationsEnabled = false;
+        var repository = _enabledRepository();
+        var logger = new RecordingLogger<MainViewModel>();
+        using var vm = harness.Create(movementRepository: repository, viewLogger: logger);
+        var editor = vm.MovementEditorLanguage;
+        vm.SelectedMovementReminderLanguage = vm.Languages.Single(language => language.Code == "ar");
+        Assert.Equal("ar", repository.Value.Language);
+        Assert.Equal(editor, vm.MovementEditorLanguage);
+        vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "fr");
+        Assert.Equal("ar", vm.SelectedMovementReminderLanguage.Code);
+        var expected = repository.Value.Practices[0].Texts["ar"];
+        Assert.Equal(expected, vm.MovementPractices[0].Label);
+        Assert.Equal("Stand comfortably.", vm.MovementPractices[1].Label);
+        string? current = null;
+        vm.MovementBreakChanged += (_, text) => current = text;
+        vm.SelectedMovementPractice = vm.MovementPractices[0];
+        vm.TestMovementBreak();
+        Assert.Equal(expected, current);
+        vm.DismissMovementBreak();
+        vm.Tick();
+        _advanceTime(vm, 60);
+        Assert.Equal(expected, current);
+        Assert.Single(logger.Entries, entry => entry.Message == "Saved movement reminder language ar");
+        Assert.Single(logger.Entries, entry => entry.Message.StartsWith("Showing movement break preview", StringComparison.Ordinal));
+        Assert.Single(logger.Entries, entry => entry.Message.StartsWith("Showing movement break reminder", StringComparison.Ordinal));
+        Assert.DoesNotContain(logger.Entries, entry => entry.Message.Contains(expected, StringComparison.Ordinal));
+    });
+
+    [Fact]
     public Task PauseImportAndDisposalClearPreviewWithoutChangingMovementPreferences() => ui.Run(() =>
     {
         harness.Settings.Value.NotificationsEnabled = false;
@@ -488,6 +519,9 @@ public sealed class MovementBreakTests(UiTestHost ui, ViewModelHarness harness)
                 Assert.Equal(1000, main.FindControl<TextBox>("MovementInstructionInput")!.MaxLength);
                 Assert.NotNull(main.FindControl<ListBox>("MovementPracticeSelector"));
                 Assert.NotNull(main.FindControl<ComboBox>("MovementLanguageSelector"));
+                var reminderLanguage = main.FindControl<ComboBox>("MovementReminderLanguageSelector")!;
+                Assert.Equal(vm["MovementReminderLanguage"], Avalonia.Automation.AutomationProperties.GetName(reminderLanguage));
+                Assert.Equal(language, reminderLanguage.SelectedItem);
                 // Editor direction follows the chosen instruction language, independently of UI direction.
                 vm.MovementEditorLanguage = vm.Languages.Single(item => item.Code == (language.IsRightToLeft ? "en" : "ar"));
                 Dispatcher.UIThread.RunJobs();

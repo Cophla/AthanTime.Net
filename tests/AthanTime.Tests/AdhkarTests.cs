@@ -15,6 +15,305 @@ namespace AthanTime.Tests;
 [Collection("UI")]
 public sealed class TextAdhkarTests(UiTestHost ui, ViewModelHarness harness, TextAdhkarScheduler timer)
 {
+    /// <summary>Legacy copies retain switches, and missing files alone leave the playlist.</summary>
+    [Fact]
+    public Task CustomRecordingsMigrateAndMissingCopiesAreRemoved() => ui.Run(() =>
+    {
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            var profile = temp.CreateSubdirectory("profile");
+            var source = Path.Combine(profile.CreateSubdirectory("Adhkar").FullName, "custom.ogg");
+            File.Copy(BundledAudio.Takbeer, source);
+            var folder = new AdhkarRecordingFolder(profile.FullName);
+            Assert.Equal(Path.Combine(profile.FullName, "AdhkarAudio"), folder.DirectoryPath);
+            var copy = folder.Add(source);
+            harness.Settings.Value.Adhkar.AudioFiles.Add(source);
+            harness.Settings.Value.Adhkar.DisabledAudioFiles.Add(source);
+            using var vm = harness.Create(adhkarFolder: folder);
+            Assert.Contains(copy, vm.AdhkarFiles);
+            Assert.Contains(copy, harness.Settings.Value.Adhkar.DisabledAudioFiles);
+            Assert.DoesNotContain(source, vm.AdhkarFiles);
+
+            var renamedFolder = folder.DirectoryPath + ".moved";
+            Directory.Move(folder.DirectoryPath, renamedFolder);
+            File.WriteAllText(folder.DirectoryPath, "Folder path is temporarily occupied");
+            vm.RefreshAdhkarRecordings();
+            Assert.Contains(copy, vm.AdhkarFiles);
+            File.Delete(folder.DirectoryPath);
+            Directory.Move(renamedFolder, folder.DirectoryPath);
+
+            File.Delete(copy);
+            vm.RefreshAdhkarRecordings();
+            Assert.Equal(BundledAudio.AdhkarFiles, vm.AdhkarFiles);
+            Assert.Empty(harness.Settings.Value.Adhkar.DisabledAudioFiles);
+            Assert.True(File.Exists(source));
+        }
+        finally { temp.Delete(recursive: true); }
+    });
+
+    /// <summary>Custom imports reject bad audio and case-insensitive duplicate names without overwriting files.</summary>
+    [Fact]
+    public void RecordingFolderCopiesValidAudioAndLeavesNoPartialFiles()
+    {
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            var folder = new AdhkarRecordingFolder(Path.Combine(temp.FullName, "profile"));
+            var source = Path.Combine(temp.CreateSubdirectory("first").FullName, "custom.ogg");
+            File.Copy(BundledAudio.Takbeer, source);
+            var copy = folder.Add(source);
+            Assert.Equal(Path.Combine(folder.DirectoryPath, "custom.ogg"), copy);
+            Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(copy));
+
+            var duplicate = Path.Combine(temp.CreateSubdirectory("second").FullName, "CUSTOM.ogg");
+            File.Copy(BundledAudio.Athan, duplicate);
+            Assert.Throws<IOException>(() => folder.Add(duplicate));
+            var invalid = Path.Combine(temp.FullName, "invalid.ogg");
+            File.WriteAllText(invalid, "not an Ogg Vorbis recording");
+            Assert.ThrowsAny<Exception>(() => folder.Add(invalid));
+            Assert.Equal(copy, Assert.Single(Directory.GetFiles(folder.DirectoryPath)));
+            Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(copy));
+            Assert.Throws<InvalidDataException>(() => folder.Delete(source));
+            Assert.True(File.Exists(source));
+        }
+        finally { temp.Delete(recursive: true); }
+    }
+
+    /// <summary>One playlist supports custom removal, per-file switches and previews in any language.</summary>
+    [Fact]
+    public Task RecordingsHaveIndependentSwitchesAndOnlyCustomFilesCanBeRemoved() => ui.RunAsync(async () =>
+    {
+        var custom = Path.GetFullPath("custom-recording.ogg");
+        harness.Settings.Value.Adhkar.AudioFiles = [custom, .. BundledAudio.AdhkarFiles];
+        using var vm = harness.Create();
+        vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "ar");
+        vm.SelectedAdhkarLanguage = vm.Languages.Single(language => language.Code == "fr");
+        Assert.Equal(["custom-recording.ogg", "takbeer.ogg", "alhamdu-lillah.ogg", "astaghfirullah.ogg"],
+            vm.AdhkarAudioRows.Select(row => row.FileName));
+        Assert.All(vm.AdhkarAudioRows, row => Assert.True(row.Enabled));
+
+        const string recording = "bundled:astaghfirullah";
+        vm.AdhkarAudioRows.Single(row => row.Path == recording).Enabled = false;
+        vm.AdhkarAudioRows.Single(row => row.Path == custom).Enabled = false;
+        vm.SelectedAdhkarFile = recording;
+        Assert.False(vm.RemoveAdhkarFile(recording));
+        Assert.Contains(recording, vm.AdhkarFiles);
+        Assert.Contains(recording, harness.Settings.Value.Adhkar.DisabledAudioFiles);
+        await vm.TestAdhkarAudioAsync();
+        Assert.Equal(BundledAudio.Resolve(recording), Assert.Single(harness.Audio.Played));
+
+        vm.SelectedAdhkarFile = custom;
+        Assert.False(vm.RemoveAdhkarFile(custom));
+        Assert.Contains(custom, vm.AdhkarFiles);
+    });
+
+    /// <summary>Cancel preserves the recording; confirmation deletes the app copy and its saved switch.</summary>
+    [Fact]
+    public Task RemoveRecordingPromptsBeforeDeleting() => ui.Run(() =>
+    {
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            var original = Path.Combine(temp.FullName, "custom.ogg");
+            File.Copy(BundledAudio.Takbeer, original);
+            var folder = new AdhkarRecordingFolder(temp.FullName);
+            var copy = folder.Add(original);
+            harness.Settings.Value.Adhkar.AudioFiles.Add(copy);
+            harness.Settings.Value.Adhkar.DisabledAudioFiles.Add(copy);
+            using var vm = harness.Create(adhkarFolder: folder);
+            var window = new MainWindow(vm, Microsoft.Extensions.Logging.Abstractions.NullLogger<MainWindow>.Instance)
+                { ForceClose = true };
+            try
+            {
+                window.Show();
+                window.FindControl<TabControl>("MainPages")!.SelectedIndex = 1;
+                window.FindControl<TabControl>("SettingsPages")!.SelectedIndex = 3;
+                window.FindControl<TabControl>("AudioPages")!.SelectedIndex = 1;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                vm.SelectedAdhkarFile = copy;
+                var remove = window.FindControl<Button>("RemoveAdhkarAudioButton")!;
+                remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.True(File.Exists(copy));
+                Assert.Single(window.OwnedWindows).Close(false);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Contains(copy, vm.AdhkarFiles);
+                Assert.True(File.Exists(copy));
+
+                remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Single(window.OwnedWindows).Close(true);
+                Dispatcher.UIThread.RunJobs();
+                Assert.DoesNotContain(copy, vm.AdhkarFiles);
+                Assert.DoesNotContain(copy, harness.Settings.Value.Adhkar.DisabledAudioFiles);
+                Assert.False(File.Exists(copy));
+                Assert.True(File.Exists(original));
+            }
+            finally { window.Close(); }
+        }
+        finally { temp.Delete(recursive: true); }
+    });
+
+    [Fact]
+    public Task CountdownDiagnosticsRecordEventsWithoutReadingText() => ui.Run(() =>
+    {
+        harness.Settings.Value.NotificationsEnabled = false;
+        var logger = new RecordingLogger<MainViewModel>();
+        using var vm = harness.Create(viewLogger: logger);
+        vm.SelectedAdhkarLanguage = vm.Languages.Single(language => language.Code == "fr");
+        vm.TextAdhkarDisplaySeconds = 5;
+        const string privateText = "Personal reading for testing";
+        vm.SelectedAdhkarText = privateText;
+        vm.Tick();
+        vm.TestTextAdhkar();
+        _advanceSeconds(vm, 7);
+        vm.TestTextAdhkar();
+        vm.DismissTextAdhkar(interruptedByPrayer: true);
+
+        Assert.Single(logger.Entries, entry => entry.Message == "Saved text Adhkar language fr");
+        Assert.Equal(2, logger.Entries.Count(entry => entry.Message.StartsWith("Showing text Adhkar preview", StringComparison.Ordinal)));
+        Assert.Single(logger.Entries, entry => entry.Message == "Text Adhkar countdown ended");
+        Assert.Single(logger.Entries, entry => entry.Message == "Closed text Adhkar reminder early (prayer reminder)");
+        Assert.DoesNotContain(logger.Entries, entry => entry.Message.Contains(privateText, StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public Task BundledReadingLanguageIsIndependentOfTheInterfaceAndAppliesToPreview() => ui.Run(() =>
+    {
+        using var vm = harness.Create();
+        vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "en");
+        vm.IsGeneralAdhkarExpanded = true;
+        var original = vm.GeneralAdhkarReading;
+        vm.SelectedAdhkarLanguage = vm.Languages.Single(language => language.Code == "fr");
+        var french = vm.GeneralAdhkarReading;
+        Assert.NotEqual(original, french);
+        Assert.Equal("en", vm.SelectedLanguage.Code);
+        Assert.Equal("fr", harness.Settings.Value.TextAdhkar.Language);
+        Assert.DoesNotMatch("[\u0600-\u06ff]", french);
+
+        vm.SelectedLanguage = vm.Languages.Single(language => language.Code == "ar");
+        Assert.Equal(french, vm.GeneralAdhkarReading);
+        Assert.Equal(FlowDirection.LeftToRight, vm.AdhkarReadingFlowDirection);
+        string? reading = null;
+        vm.TextAdhkarChanged += (_, text) => reading = text;
+        vm.TestTextAdhkar();
+        Assert.NotNull(reading);
+        Assert.StartsWith(reading, french, StringComparison.Ordinal);
+    });
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(60)]
+    public Task VisibleReadingClosesAtZeroEvenWhenAutomaticSchedulingIsPaused(int pauseSeconds) => ui.Run(() =>
+    {
+        using var vm = harness.Create();
+        vm.TextAdhkarEnabled = true;
+        vm.TextAdhkarDisplaySeconds = 5;
+        vm.TextAdhkarPauseMinutes = 1;
+        harness.Settings.Value.NotificationsEnabled = false;
+        harness.Settings.Value.TextAdhkar.Categories[AdhkarCategory.General].Texts = ["Short reading"];
+        TextAdhkarWindow? popup = null;
+        vm.TextAdhkarChanged += (_, text) =>
+        {
+            popup?.Close();
+            popup = text is null ? null : new TextAdhkarWindow(vm, text);
+            popup?.Show();
+        };
+        try
+        {
+            vm.Tick();
+            _advanceSeconds(vm, 60);
+            var shown = Assert.IsType<TextAdhkarWindow>(popup);
+            harness.Settings.Value.NotificationsPausedUntilUtc = harness.Clock.Now.AddSeconds(pauseSeconds);
+            _advanceSeconds(vm, 4);
+            Assert.True(shown.IsVisible);
+            Assert.Equal("0:01", vm.AdhkarCountdown);
+            _advanceSeconds(vm, 1);
+            Assert.False(shown.IsVisible);
+            Assert.Null(popup);
+            Assert.Equal("0:00", vm.AdhkarCountdown);
+        }
+        finally { popup?.Close(); }
+    });
+
+    [Fact]
+    public Task ReadingWindowGrowsForLongerTextAndKeepsItsControlsOnScreen() => ui.Run(() =>
+    {
+        using var vm = harness.Create();
+        var shortWindow = new TextAdhkarWindow(vm, "Short reading");
+        var longWindow = new TextAdhkarWindow(vm, string.Join(' ', Enumerable.Repeat("A longer reading.", 500)));
+        shortWindow.Show();
+        longWindow.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(longWindow.Bounds.Height > shortWindow.Bounds.Height);
+            Assert.InRange(longWindow.Bounds.Height, longWindow.MinHeight, longWindow.MaxHeight);
+            Assert.Contains(longWindow.GetVisualDescendants().OfType<Button>(), button =>
+                button.Name == "SkipAdhkarButton" && button.IsVisible);
+            var screen = Assert.IsType<Avalonia.Platform.Screen>(longWindow.Screens.Primary, exactMatch: false);
+            var scale = longWindow.DesktopScaling;
+            var frame = PixelSize.FromSize(longWindow.FrameSize ?? longWindow.ClientSize, scale);
+            var area = screen.WorkingArea;
+            var margin = (int)Math.Ceiling(20 * scale);
+            Assert.Equal(area.Right - frame.Width - margin, longWindow.Position.X);
+            Assert.Equal(area.Bottom - frame.Height - margin, longWindow.Position.Y);
+        }
+        finally { longWindow.Close(); shortWindow.Close(); }
+    });
+
+    [Theory]
+    [InlineData(false, 8, 5, 12)]
+    [InlineData(false, 16, 10, 10)]
+    [InlineData(true, 8, 5, 12)]
+    [InlineData(true, 16, 10, 10)]
+    public void ReadingDeadlineUsesTheLongerOfMinimumAndWordDuration(bool preview, int speed, int minimum, int duration)
+    {
+        var now = new DateTimeOffset(2026, 9, 26, 10, 0, 0, TimeSpan.Zero);
+        var settings = new TextAdhkarSettings { Enabled = true, PauseMinutes = 1, DisplaySeconds = minimum };
+        const string text = " One two\tthree four five six seven eight nine ten eleven\n  twelve ";
+        string[] texts = [text];
+        if (preview) timer.Preview(text, settings, now, speed);
+        else
+        {
+            Assert.False(timer.Tick(settings, now, texts, speed));
+            now = now.AddMinutes(1);
+            Assert.True(timer.Tick(settings, now, texts, speed));
+        }
+        Assert.False(timer.Tick(settings, now.AddSeconds(duration).AddTicks(-1), texts, speed));
+        Assert.Equal(text, timer.CurrentText);
+        Assert.True(timer.Tick(settings, now.AddSeconds(duration), texts, speed));
+        Assert.Null(timer.CurrentText);
+    }
+
+    [Fact]
+    public Task ReadingPopupCountsDownAndCanBeSkippedEarly() => ui.Run(() =>
+    {
+        using var vm = harness.Create();
+        vm.ReadingHighlightSpeed = 8;
+        vm.TextAdhkarDisplaySeconds = 5;
+        const string text = "One two three four five six seven eight";
+        vm.SelectedAdhkarText = text;
+        vm.TestTextAdhkar();
+        var popup = new TextAdhkarWindow(vm, text);
+        popup.Closed += (_, _) => vm.DismissTextAdhkar();
+        popup.Show();
+        try
+        {
+            var countdown = popup.GetVisualDescendants().OfType<TextBlock>().Single(node => node.Name == "AdhkarCountdown");
+            var skip = popup.GetVisualDescendants().OfType<Button>().Single(node => node.Name == "SkipAdhkarButton");
+            Assert.Equal("0:08", countdown.Text);
+            Assert.Equal(vm["SkipAdhkar"], skip.Content);
+            _advanceSeconds(vm, 2);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("0:06", countdown.Text);
+            skip.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.False(popup.IsVisible);
+            Assert.Equal("0:00", vm.AdhkarCountdown);
+        }
+        finally { if (popup.IsVisible) popup.Close(); }
+    });
+
     [Fact]
     public void Scheduler_ShowsClosesWaitsAndAdvancesWithoutCatchup()
     {
@@ -259,7 +558,7 @@ public sealed class TextAdhkarTests(UiTestHost ui, ViewModelHarness harness, Tex
             accent.ClearSelection();
             Assert.Equal(width, accent.TextLayout.Width, 1);
             // Step the open popup without sleeping or depending on dispatcher timing.
-            accent.GetType().GetMethod("Advance", System.Reflection.BindingFlags.Instance |
+            accent.GetType().GetMethod("_advance", System.Reflection.BindingFlags.Instance |
                 System.Reflection.BindingFlags.NonPublic)!.Invoke(accent, null);
             Assert.Equal(secondWord, accent.SelectedText);
             popup.Close();
@@ -390,6 +689,24 @@ public sealed class TextAdhkarTests(UiTestHost ui, ViewModelHarness harness, Tex
 /// <summary>Checks interval semantics, no overlap and no catch-up storms after suspension.</summary>
 public sealed class AdhkarSchedulerTests(AdhkarScheduler timer)
 {
+    /// <summary>Disabled tracks are skipped in both playback orders and an unchecked list has no deadline.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ScheduledPlaybackOnlyUsesEnabledFiles(bool randomOrder)
+    {
+        var settings = new AdhkarSettings { Enabled = true, RandomOrder = randomOrder, IntervalMinutes = 1,
+            AudioFiles = ["disabled.ogg", "enabled.ogg"], DisabledAudioFiles = ["disabled.ogg"] };
+        Assert.Null(timer.TakeDue(settings, _start, false));
+        Assert.Equal("enabled.ogg", timer.TakeDue(settings, _start.AddMinutes(1), false));
+        settings.DisabledAudioFiles.Add("enabled.ogg");
+        timer.Reset();
+        Assert.Null(timer.TakeDue(settings, _start.AddMinutes(2), false));
+        settings.DisabledAudioFiles.Remove("enabled.ogg");
+        Assert.Null(timer.TakeDue(settings, _start.AddMinutes(3), false));
+        Assert.Equal("enabled.ogg", timer.TakeDue(settings, _start.AddMinutes(4), false));
+    }
+
     private static readonly DateTimeOffset _start = new(2026, 9, 26, 0, 0, 0, TimeSpan.Zero);
 
     [Fact]

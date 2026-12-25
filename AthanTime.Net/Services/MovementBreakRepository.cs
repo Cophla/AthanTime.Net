@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 
 namespace AthanTime.Net.Services;
 
@@ -26,6 +27,8 @@ public sealed class MovementBreakPreferences
     public int IntervalMinutes { get; set; } = 30;
     /// <summary>Seconds a suggestion stays visible, bounded to 5–600 when stored.</summary>
     public int DisplaySeconds { get; set; } = 20;
+    /// <summary>Language for reminders. A missing choice follows the interface language.</summary>
+    public string? Language { get; set; }
     /// <summary>Ordered suggestions, with up to 100 records and eight language versions each.</summary>
     public List<MovementPractice> Practices { get; set; } = [];
 }
@@ -46,9 +49,10 @@ public interface IMovementBreakRepository
 }
 
 /// <summary>Uses short-lived, unpooled connections; no SQL or file handle remains active between edits.</summary>
-public sealed class MovementBreakRepository(string databasePath, string seedPath) : IMovementBreakRepository
+public sealed class MovementBreakRepository(string databasePath, string seedPath,
+    ILogger<MovementBreakRepository>? logger = null) : IMovementBreakRepository
 {
-    private const int _SCHEMA_VERSION = 1;
+    private const int _SCHEMA_VERSION = 2;
     private const int _TRANSFER_SCHEMA_VERSION = 1;
     private const int _MAXIMUM_TRANSFER_BYTES = 8 * 1024 * 1024;
     private const string _TRANSFER_FORMAT = "AthanTime.MovementBreaks";
@@ -89,12 +93,13 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         using (var command = connection.CreateCommand())
         {
             command.Transaction = transaction;
-            command.CommandText = "SELECT enabled, interval_minutes, display_seconds FROM movement_settings WHERE id=1";
+            command.CommandText = "SELECT enabled, interval_minutes, display_seconds, language FROM movement_settings WHERE id=1";
             using var reader = command.ExecuteReader();
             if (!reader.Read()) throw new InvalidDataException("Movement preferences are missing.");
             preferences.Enabled = reader.GetInt32(0) != 0;
             preferences.IntervalMinutes = reader.GetInt32(1);
             preferences.DisplaySeconds = reader.GetInt32(2);
+            preferences.Language = reader.IsDBNull(3) ? null : reader.GetString(3);
         }
         var translations = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
         using (var command = connection.CreateCommand())
@@ -159,6 +164,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
             Enabled = snapshot.Enabled,
             IntervalMinutes = snapshot.IntervalMinutes,
             DisplaySeconds = snapshot.DisplaySeconds,
+            Language = snapshot.Language,
             Practices = snapshot.Practices
         };
         _writeAtomic(destination, document);
@@ -186,6 +192,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
                 Enabled = document.Enabled.Value,
                 IntervalMinutes = document.IntervalMinutes.Value,
                 DisplaySeconds = document.DisplaySeconds.Value,
+                Language = document.Language,
                 Practices = document.Practices
             });
         }
@@ -222,11 +229,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         try
         {
             connection.Open();
-            using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA user_version";
-            if (Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) != _SCHEMA_VERSION)
-                throw new InvalidDataException("The movement database version is not supported; its contents were kept.");
-            _upgradeLegacyTranslationOrder(connection);
+            _ensureSchema(connection);
             return connection;
         }
         catch { connection.Dispose(); throw; }
@@ -247,10 +250,10 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
                 using var transaction = connection.BeginTransaction();
                 using var command = connection.CreateCommand();
                 command.Transaction = transaction;
-                command.CommandText = """
+                command.CommandText = $$"""
                     CREATE TABLE movement_settings (
                         id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL,
-                        interval_minutes INTEGER NOT NULL, display_seconds INTEGER NOT NULL);
+                        interval_minutes INTEGER NOT NULL, display_seconds INTEGER NOT NULL, language TEXT);
                     CREATE TABLE movement_practices (
                         id TEXT PRIMARY KEY COLLATE NOCASE, position INTEGER NOT NULL UNIQUE CHECK(position>=0));
                     CREATE TABLE movement_texts (
@@ -259,7 +262,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
                         position INTEGER NOT NULL CHECK(position>=0),
                         UNIQUE(practice_id, position),
                         PRIMARY KEY(practice_id, language));
-                    PRAGMA user_version=1;
+                    PRAGMA user_version={{_SCHEMA_VERSION}};
                     """;
                 command.ExecuteNonQuery();
                 _write(connection, transaction, initial);
@@ -285,18 +288,32 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         DefaultTimeout = 2, ForeignKeys = true
     }.ToString());
 
-    private static void _upgradeLegacyTranslationOrder(SqliteConnection connection)
+    private void _ensureSchema(SqliteConnection connection)
     {
         using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version";
+        var version = command.ExecuteScalar();
+        if (version is long currentVersion && currentVersion == _SCHEMA_VERSION) return;
+        if (version is not 1L) throw new InvalidDataException("The movement database version is not supported; its contents were kept.");
+        using var transaction = connection.BeginTransaction();
+        command.Transaction = transaction;
+        // Another instance may have migrated while this connection waited for the write lock.
+        version = command.ExecuteScalar();
+        if (version is long upgradedVersion && upgradedVersion == _SCHEMA_VERSION) return;
+        if (version is not 1L) throw new InvalidDataException("The movement database version is not supported; its contents were kept.");
+        _upgradeLegacyTranslationOrder(command);
+        command.CommandText = $"ALTER TABLE movement_settings ADD COLUMN language TEXT; PRAGMA user_version={_SCHEMA_VERSION}";
+        command.ExecuteNonQuery();
+        transaction.Commit();
+        logger?.LogInformation("Upgraded movement reminder database to schema version {SchemaVersion}", _SCHEMA_VERSION);
+    }
+
+    private static void _upgradeLegacyTranslationOrder(SqliteCommand command)
+    {
         command.CommandText = "SELECT count(*) FROM pragma_table_info('movement_texts') WHERE name = 'position' COLLATE NOCASE";
         if (command.ExecuteScalar() is 1L) return;
 
-        // Early development databases stored translation insertion order only in rowid.
-        // Rebuild the small child table transactionally so custom text and fallback order survive.
-        using var transaction = connection.BeginTransaction();
-        command.Transaction = transaction;
-        // Another Debug instance may have migrated while this connection waited for the write lock.
-        if (command.ExecuteScalar() is 1L) return;
+        // Early databases stored translation order in rowid. Keep that fallback order.
         command.CommandText = """
             CREATE TABLE movement_texts_upgrade (
                 practice_id TEXT NOT NULL COLLATE NOCASE REFERENCES movement_practices(id) ON DELETE CASCADE,
@@ -312,7 +329,6 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
             ALTER TABLE movement_texts_upgrade RENAME TO movement_texts;
             """;
         command.ExecuteNonQuery();
-        transaction.Commit();
     }
 
     private static void _write(SqliteConnection connection, SqliteTransaction transaction, MovementBreakPreferences preferences)
@@ -320,10 +336,11 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "DELETE FROM movement_texts; DELETE FROM movement_practices; DELETE FROM movement_settings;"
-            + "INSERT INTO movement_settings VALUES(1,$enabled,$interval,$duration)";
+            + "INSERT INTO movement_settings(id,enabled,interval_minutes,display_seconds,language) VALUES(1,$enabled,$interval,$duration,$language)";
         command.Parameters.AddWithValue("$enabled", preferences.Enabled ? 1 : 0);
         command.Parameters.AddWithValue("$interval", preferences.IntervalMinutes);
         command.Parameters.AddWithValue("$duration", preferences.DisplaySeconds);
+        command.Parameters.AddWithValue("$language", (object?)preferences.Language ?? DBNull.Value);
         command.ExecuteNonQuery();
         for (var position = 0; position < preferences.Practices.Count; position++)
         {
@@ -399,6 +416,7 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         public bool? Enabled { get; set; }
         public int? IntervalMinutes { get; set; }
         public int? DisplaySeconds { get; set; }
+        public string? Language { get; set; }
         public List<MovementPractice>? Practices { get; set; }
     }
 
@@ -411,7 +429,8 @@ public sealed class MovementBreakRepository(string databasePath, string seedPath
         {
             Enabled = preferences.Enabled,
             IntervalMinutes = Math.Clamp(preferences.IntervalMinutes, 1, 1440),
-            DisplaySeconds = Math.Clamp(preferences.DisplaySeconds, 5, 600)
+            DisplaySeconds = Math.Clamp(preferences.DisplaySeconds, 5, 600),
+            Language = preferences.Language is { } language && _languages.Contains(language) ? language.ToLowerInvariant() : null
         };
         HashSet<string> ids = [with(capacity: preferences.Practices.Count, comparer: StringComparer.OrdinalIgnoreCase)];
         foreach (var practice in preferences.Practices)

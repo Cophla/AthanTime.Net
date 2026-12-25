@@ -54,6 +54,7 @@ public sealed class FileLogSink : ILogEventSink, IDisposable
     internal const string CleanupMarkerName = "athan-cleanup.utc";
     private readonly object _gate = new();
     private readonly string _directory;
+    private readonly string? _legacyDirectory;
     private readonly TimeProvider _clock;
     private Serilog.ILogger? _fileLogger;
     private ILogger<LoggingLevelController>? _cleanupLogger;
@@ -63,15 +64,22 @@ public sealed class FileLogSink : ILogEventSink, IDisposable
     private int _retentionDays = AppSettings.DefaultLogCleanupDays;
     private volatile bool _enabled;
 
-    /// <summary>Uses only the application's per-user Logs directory.</summary>
+    /// <summary>Uses the logs folder in the per-user application directory.</summary>
     public FileLogSink(string appDataDirectory, TimeProvider? clock = null)
     {
-        _directory = Path.Combine(Path.GetFullPath(appDataDirectory), "Logs");
+        var profile = Path.GetFullPath(appDataDirectory);
+        _directory = Path.Combine(profile, "logs");
+        // Windows resolves both names to the same location.
+        _legacyDirectory = OperatingSystem.IsWindows() ? null : Path.Combine(profile, "Logs");
         _clock = clock ?? TimeProvider.System;
     }
 
     /// <summary>Whether any app logging is currently allowed.</summary>
     public bool Enabled => _enabled;
+
+    /// <summary>Returns the existing log folder if it is safe to open.</summary>
+    public DirectoryInfo? GetLogDirectory() =>
+        _canCleanDirectory(_directory) ? new DirectoryInfo(_directory) : null;
 
     /// <summary>Creates or closes the file sink, deleting only app-owned log files when disabled.</summary>
     public void SetEnabled(bool enabled)
@@ -134,19 +142,30 @@ public sealed class FileLogSink : ILogEventSink, IDisposable
         lock (_gate)
         {
             if (!_enabled || !_canCleanDirectory(_directory)) return false;
-            var files = Directory.EnumerateFiles(_directory, "athan-*.log").Where(path => !_isLink(path)).ToArray();
-            if (files.Length == 0) return false;
+            var files = _exportFiles(_directory, string.Empty).ToList();
+            // On case-insensitive filesystems both names can refer to the same folder.
+            if (_legacyDirectory is { } legacy && _canCleanDirectory(legacy))
+            {
+                var folders = Directory.EnumerateDirectories(Path.GetDirectoryName(_directory)!).ToArray();
+                if (folders.Contains(_directory, StringComparer.Ordinal) && folders.Contains(legacy, StringComparer.Ordinal))
+                    files.AddRange(_exportFiles(legacy, "legacy/"));
+            }
+            if (files.Count == 0) return false;
             using var archive = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
-            foreach (var path in files)
+            foreach (var (path, name) in files)
             {
                 using var source = new FileStream(path, FileMode.Open, FileAccess.Read,
                     FileShare.ReadWrite | FileShare.Delete);
-                using var entry = archive.CreateEntry(Path.GetFileName(path), CompressionLevel.Fastest).Open();
+                using var entry = archive.CreateEntry(name, CompressionLevel.Fastest).Open();
                 source.CopyTo(entry);
             }
             return true;
         }
     }
+
+    private static IEnumerable<(string Path, string Name)> _exportFiles(string directory, string prefix) =>
+        Directory.EnumerateFiles(directory, "athan-*.log").Where(path => !_isLink(path))
+            .Select(path => (path, prefix + Path.GetFileName(path)));
 
     /// <inheritdoc />
     public void Dispose()
@@ -199,24 +218,15 @@ public sealed class FileLogSink : ILogEventSink, IDisposable
                     delay = TimeSpan.FromDays(_intervalDays);
                     var cutoff = now.UtcDateTime.AddDays(-_retentionDays);
                     _closeLogger();
-                    foreach (var path in Directory.EnumerateFiles(_directory, "athan-*.log"))
-                    {
-                        try
-                        {
-                            if (!_isLink(path) && File.GetLastWriteTimeUtc(path) < cutoff)
-                                File.Delete(path);
-                        }
-                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                        {
-                            _cleanupLogger?.LogWarning(exception, "Could not remove an expired app log");
-                        }
-                    }
+                    var removed = _deleteExpiredLogs(_directory, cutoff);
+                    if (_legacyDirectory is { } legacy) removed += _deleteExpiredLogs(legacy, cutoff);
                     File.WriteAllText(marker, now.UtcTicks.ToString(CultureInfo.InvariantCulture));
+                    if (removed > 0) _cleanupLogger?.LogDebug("Removed {Count} expired app logs", removed);
                 }
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
-                _cleanupLogger?.LogWarning(exception, "Automatic app log cleanup could not finish");
+                _cleanupLogger?.LogWarning("Automatic app log cleanup could not finish ({ErrorType})", exception.GetType().Name);
             }
             finally
             {
@@ -225,13 +235,30 @@ public sealed class FileLogSink : ILogEventSink, IDisposable
         }
     }
 
+    private int _deleteExpiredLogs(string directory, DateTime cutoff)
+    {
+        if (!_canCleanDirectory(directory)) return 0;
+        var removed = 0;
+        foreach (var path in Directory.EnumerateFiles(directory, "athan-*.log"))
+        {
+            try
+            {
+                if (_isLink(path) || File.GetLastWriteTimeUtc(path) >= cutoff) continue;
+                File.Delete(path);
+                removed++;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                _cleanupLogger?.LogWarning("Could not remove an expired app log ({ErrorType})", exception.GetType().Name);
+            }
+        }
+        return removed;
+    }
+
     private void _deleteLogs()
     {
         _deleteOwnLogs(_directory);
-        // Remove old lowercase output from earlier versions on case-sensitive systems.
-        var legacy = Path.Combine(Path.GetDirectoryName(_directory)!, "logs");
-        if (!legacy.Equals(_directory, OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) _deleteOwnLogs(legacy);
+        if (_legacyDirectory is { } legacy) _deleteOwnLogs(legacy);
     }
 
     private static void _deleteOwnLogs(string directory)

@@ -30,6 +30,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\athan-icon-desktop.png" />
     <AvaloniaResource Include="Assets\athan-icon.ico" />
+    <AvaloniaResource Include="Assets\Guide\*.png" />
     <Content Include="Assets\Audio\*.ogg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\athan-icon.ico" />
     <None Update="Data\GEONAMES-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -71,6 +72,7 @@
     <Error Condition="'$(RuntimeSuffix)' == ''" Text="Unsupported publish runtime: $(RuntimeIdentifier)." />
     <ItemGroup>
       <RequiredPayload Include="$(PublishDir)Assets/Audio/adhan.ogg;$(PublishDir)Assets/Audio/takbeer.ogg;$(PublishDir)NVorbis.dll;$(PublishDir)SoundFlow.dll" />
+      <RequiredPayload Include="$(PublishDir)Assets/Audio/alhamdu-lillah.ogg;$(PublishDir)Assets/Audio/astaghfirullah.ogg;$(PublishDir)licenses/ATHAN-THIRD-PARTY-NOTICES.md" />
       <RequiredPayload Include="$(PublishDir)licenses/SOUNDFLOW-LICENSE.md;$(PublishDir)licenses/SOUNDFLOW-THIRD-PARTY-NOTICES.txt" />
       <RequiredPayload Include="$(PublishDir)Adhan.dll;$(PublishDir)licenses/ADHAN-LICENSE.txt" />
       <RequiredPayload Include="$(PublishDir)$(AudioNative)" Condition="'$(AudioNative)' != ''" />

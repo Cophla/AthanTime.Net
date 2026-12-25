@@ -26,7 +26,7 @@ public sealed class WindowPositionService(ILogger<WindowPositionService> logger,
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { return null; }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning(exception, "Window position could not be loaded; centered startup is used");
+            _logger.LogWarning("Window position could not be loaded; centered startup is used ({ErrorType})", exception.GetType().Name);
             return null;
         }
     }
@@ -43,14 +43,14 @@ public sealed class WindowPositionService(ILogger<WindowPositionService> logger,
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning(exception, "Window position could not be saved");
+            _logger.LogWarning("Window position could not be saved ({ErrorType})", exception.GetType().Name);
             return false;
         }
         finally
         {
             try { File.Delete(_path + ".tmp"); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            { _logger.LogWarning(exception, "Temporary window-position file could not be removed"); }
+            { _logger.LogWarning("Temporary window-position file could not be removed ({ErrorType})", exception.GetType().Name); }
         }
     }
 
@@ -67,6 +67,11 @@ public sealed class WindowPositionService(ILogger<WindowPositionService> logger,
         return new PixelPoint(Math.Clamp(requested.X, area.X, Math.Max(area.X, area.Right - frame.Width)),
             Math.Clamp(requested.Y, area.Y, Math.Max(area.Y, area.Bottom - frame.Height)));
     }
+
+    /// <summary>Anchors a physical window frame inside the lower-right work-area edges.</summary>
+    public static PixelPoint BottomRight(PixelRect workArea, PixelSize frame, int margin) =>
+        new(Math.Max(workArea.X, workArea.Right - frame.Width - margin),
+            Math.Max(workArea.Y, workArea.Bottom - frame.Height - margin));
 
     /// <summary>Fits logical client/minimum sizes and physical position, reserving native frame decorations.</summary>
     public static (PixelPoint Position, Size ClientSize, Size MinimumSize)? Fit(

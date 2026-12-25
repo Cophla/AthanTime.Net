@@ -14,9 +14,9 @@ public sealed class FirstRunDefaults(ILocationRepository locations, IDateTimeZon
     {
         string zone = "UTC", country = "";
         try { zone = timeZones.GetSystemDefault().Id; }
-        catch (DateTimeZoneNotFoundException exception) { logger.LogWarning(exception, "OS time zone could not be mapped to TZDB"); }
+        catch (DateTimeZoneNotFoundException) { logger.LogWarning("First-run OS time zone could not be mapped to TZDB"); }
         try { country = RegionInfo.CurrentRegion.TwoLetterISORegionName; }
-        catch (ArgumentException exception) { logger.LogWarning(exception, "OS region is unavailable"); }
+        catch (ArgumentException) { logger.LogWarning("First-run OS region is unavailable"); }
         Apply(settings, CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture, country, zone);
     }
 
@@ -29,7 +29,11 @@ public sealed class FirstRunDefaults(ILocationRepository locations, IDateTimeZon
         settings.Use24HourClock = formatCulture.DateTimeFormat.ShortTimePattern.Contains('H');
         settings.LocationNeedsConfirmation = true;
         var aliases = TzdbDateTimeZoneSource.Default.CanonicalIdMap;
-        if (!aliases.TryGetValue(zone, out var canonical)) return;
+        if (!aliases.TryGetValue(zone, out var canonical))
+        {
+            logger.LogInformation("First-run regional defaults applied without a city suggestion because the time zone is unavailable");
+            return;
+        }
         var zones = aliases.Where(item => item.Value.Equals(canonical, StringComparison.OrdinalIgnoreCase))
             .Select(item => item.Key).ToArray();
         var suggestion = locations.Suggest(zones, country);

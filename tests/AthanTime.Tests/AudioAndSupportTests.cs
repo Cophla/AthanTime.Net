@@ -8,8 +8,7 @@ using Serilog;
 namespace AthanTime.Tests;
 
 /// <summary>Checks real Vorbis decoding and user-controlled email export without devices or mail clients.</summary>
-public sealed class AudioAndSupportTests(SupportService support, ILocalizationService localization,
-    ILogger<AudioPlayer> logger)
+public sealed class AudioAndSupportTests(SupportService support, ILocalizationService localization)
 {
     [Fact]
     public async Task PlayWhenIdleSkipsBusyAudioAndPlaysOnceIdle()
@@ -42,10 +41,16 @@ public sealed class AudioAndSupportTests(SupportService support, ILocalizationSe
     [Theory]
     [InlineData("bundled:adhan", "34119FC6EA6ADA68E9ED20336C656533C27D097E1C4DF338E186C02F6EB952C7")]
     [InlineData("bundled:takbeer", "D31FFDC368003681DA302A3EE8ABBF89A2C9351F38F2C9CB3EF6A6653AC35A2F")]
-    public void DefaultRecordingsMatchUserSuppliedAudio(string identifier, string expectedHash)
+    [InlineData("bundled:alhamdu-lillah", "F67B63B46EBFE17A77A52FCAD6A070CBDFBFBC0FC97DE0337A02D9DA0DC4488D")]
+    [InlineData("bundled:astaghfirullah", "EE8273446E552EC3833957EBF0ADE46071D3307B0E4388D62A1448E34C3F04F0")]
+    public void DefaultRecordingsMatchApprovedAudioAndDecode(string identifier, string expectedHash)
     {
-        using var stream = File.OpenRead(BundledAudio.Resolve(identifier));
+        var path = BundledAudio.Resolve(identifier);
+        using var stream = File.OpenRead(path);
         Assert.Equal(expectedHash, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)));
+        using var provider = new VorbisAudioProvider(path);
+        Assert.True(provider.ReadBytes(new float[4096]) > 0);
+        Assert.Null(provider.Error);
     }
 
     [Fact]
@@ -135,12 +140,18 @@ public sealed class AudioAndSupportTests(SupportService support, ILocalizationSe
         {
             var path = Path.Combine(directory, "broken.ogg");
             File.WriteAllText(path, "not an Ogg recording");
-            using var player = new AudioPlayer(logger);
+            var diagnostics = new RecordingLogger<AudioPlayer>();
+            using var player = new AudioPlayer(diagnostics);
             var statuses = new List<string>();
             player.StatusChanged += (_, status) => statuses.Add(status);
             await player.PlayAsync(path, 80);
             Assert.Contains("AudioError", statuses);
             Assert.False(player.IsBusy);
+            var failure = Assert.Single(diagnostics.Entries);
+            Assert.Equal(LogLevel.Error, failure.Level);
+            Assert.Contains("failed while opening the recording", failure.Message);
+            Assert.DoesNotContain(path, failure.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Null(failure.Exception);
         }
         finally { Directory.Delete(directory, true); }
     }
@@ -155,7 +166,7 @@ public sealed class AudioAndSupportTests(SupportService support, ILocalizationSe
             sink.SetEnabled(true);
             using var fileLogger = new LoggerConfiguration().MinimumLevel.Debug().WriteTo.Sink(sink).CreateLogger();
             fileLogger.Debug("Diagnostic export test");
-            File.WriteAllText(Path.Combine(directory, "Logs", "private.txt"), "Do not export");
+            File.WriteAllText(Path.Combine(directory, "logs", "private.txt"), "Do not export");
             using var destination = new MemoryStream();
             Assert.True(sink.Export(destination));
             destination.Position = 0;
