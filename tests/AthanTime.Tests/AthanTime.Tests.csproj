@@ -36,6 +36,7 @@
       <!-- Include the extensionless macOS/Linux apphost as well as Windows and managed files. -->
       <ProbeFiles Include="../SingleInstanceProbe/bin/$(Configuration)/$(TargetFramework)/SingleInstanceProbe*" />
     </ItemGroup>
-    <Copy SourceFiles="@(ProbeFiles)" DestinationFolder="$(TargetDir)SingleInstanceProbe" />
+    <!-- The SDK also copies the extensionless Unix apphost into TargetDir. -->
+    <Copy SourceFiles="@(ProbeFiles)" DestinationFolder="$(TargetDir)SingleInstanceProbeFiles" />
   </Target>
 </Project>

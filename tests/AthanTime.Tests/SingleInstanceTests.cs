@@ -414,7 +414,7 @@ public sealed class SingleInstanceTests
     private static Process _start(string name, bool abandon = false, bool startup = false, string? activationMode = null, bool delayed = false, bool appHost = false)
     {
         var start = new ProcessStartInfo(appHost
-            ? Path.Combine(AppContext.BaseDirectory, "SingleInstanceProbe", OperatingSystem.IsWindows() ? "SingleInstanceProbe.exe" : "SingleInstanceProbe")
+            ? Path.Combine(AppContext.BaseDirectory, "SingleInstanceProbeFiles", OperatingSystem.IsWindows() ? "SingleInstanceProbe.exe" : "SingleInstanceProbe")
             : "dotnet")
         {
             UseShellExecute = false,
@@ -423,7 +423,7 @@ public sealed class SingleInstanceTests
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        if (!appHost) start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "SingleInstanceProbe", "SingleInstanceProbe.dll"));
+        if (!appHost) start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "SingleInstanceProbeFiles", "SingleInstanceProbe.dll"));
         start.ArgumentList.Add(name);
         if (abandon) start.ArgumentList.Add("abandon");
         if (activationMode is not null) start.ArgumentList.Add(activationMode);
